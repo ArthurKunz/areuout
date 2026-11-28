@@ -32,8 +32,12 @@ import type { LegalDocument, LegalSection } from './types'
 //                         (get_party_poll_data, is_party_member)
 //   Explore               get_explore_parties: alle Partys bis 24 h nach dem Ende,
 //                         öffentliche wie private, private mit verwischtem Punkt
-//   Gästeliste            get_party_guest_list ohne Zugangsprüfung — jeder Angemeldete,
-//                         auch bei privaten Partys. Bewusst so gelassen (11.10.2026)
+//   Gästeliste            get_party_guest_list: private Party jeder Angemeldete (bewusst so
+//                         gelassen, 11.10.2026), öffentliche Party nur der Host
+//                         (private.may_see_guest_list, 28.11.2026)
+//   Warteliste            rsvps.status 'waitlisted' nur bei voller Party vor Beginn
+//                         (guard_waitlist); promote_waitlist rückt nach, mit Push. Nur in
+//                         der iOS-App (Warteliste Plan D4)
 //   Anfragen              request_to_join: nur private Partys, höchstens 10 offene;
 //                         accept_join_request legt eine Zusage an, Ablehnen löscht
 //   Antwort ändern        RsvpControl.tsx — einen Knopf zum Verlassen gibt es nicht mehr,
@@ -153,8 +157,9 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '7. Wenn du auf eine Einladung antwortest',
     paragraphs: [
-      'Deine Antwort (zugesagt, vielleicht, abgesagt) steht mit deinem Vor- und Nachnamen und deinem Bild beziehungsweise deinen Initialen auf der Gästeliste. Diese Liste kann jede angemeldete Person öffnen, die die Party in der App sieht, auch bei einer privaten Party.',
+      'Deine Antwort (zugesagt, vielleicht, abgesagt oder Warteliste) steht mit deinem Vor- und Nachnamen und deinem Bild beziehungsweise deinen Initialen auf der Gästeliste. Bei einer privaten Party kann diese Liste jede angemeldete Person öffnen, die die Party in der App sieht. Bei einer öffentlichen Party sieht sie nur der Gastgeber.',
       'Ein Anspruch auf einen Platz besteht nicht. Hat der Gastgeber eine Gästezahl gesetzt und ist sie erreicht, wird deine Zusage abgelehnt — auch dann, wenn du sie im selben Moment abschickst wie jemand anderes.',
+      'In der iOS-App kannst du dich bei einer vollen Party, auf die du antworten kannst, stattdessen auf die Warteliste setzen. Wird bis zum Beginn der Party ein Platz frei, rückt automatisch nach, wer am längsten wartet, und ist damit zugesagt. Wechselst du auf „vielleicht" oder „abgesagt", verlierst du deine Stelle. Einen Anspruch auf das Nachrücken gibt es nicht.',
       'Der Gastgeber kann dich jederzeit von seiner Gästeliste entfernen. Der Einladungslink funktioniert danach weiter, du könntest also erneut zusagen — ob das gewollt ist, klärt ihr unter euch, nicht über uns.',
       'Du kannst deine Antwort jederzeit über den runden Knopf in der Party ändern, bis sie vorbei ist, auch auf „abgesagt". Ganz von der Gästeliste nehmen kann dich nur der Gastgeber.',
       'Die Zeit, Zusagen und Absagen zu koordinieren, ersetzt keine Absprache: Ob eine Party stattfindet, wie sie abläuft und wer hineinkommt, entscheidet der Gastgeber, nicht die App.',
@@ -290,6 +295,6 @@ const SECTIONS: LegalSection[] = [
 
 export const NUTZUNGSBEDINGUNGEN: LegalDocument = {
   title: 'Nutzungsbedingungen',
-  updated: '2. November 2026',
+  updated: '28. November 2026',
   sections: SECTIONS,
 }
