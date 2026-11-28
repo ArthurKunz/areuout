@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, CircleQuestionMark, Users, X } from 'lucide-react'
+import { Check, CircleQuestionMark, Clock, Users, X } from 'lucide-react'
 import Avatar from '@/components/shared/Avatar'
 import LoadError from '@/components/shared/LoadError'
 import SearchInput from '@/components/shared/SearchInput'
@@ -16,7 +16,7 @@ import type { ProfileUser } from './ProfilePage'
 
 type Guest = { user_id: string; firstname: string; lastname: string; avatar_url: string; avatar_color: string; status: string }
 
-const STATUS_ICON = { going: Check, maybe: CircleQuestionMark, not_going: X } as const
+const STATUS_ICON = { going: Check, maybe: CircleQuestionMark, not_going: X, waitlisted: Clock } as const
 
 const fullName = (guest: Guest) => [guest.firstname, guest.lastname].filter(Boolean).join(' ') || 'Unbekannt'
 
