@@ -136,7 +136,7 @@ struct PlaceholderCard: View {
                             Image(systemName: "chevron.right")
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color(.label))
+                        .foregroundStyle(.white)
                     }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
