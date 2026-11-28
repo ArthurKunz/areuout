@@ -126,10 +126,8 @@ struct PlaceholderCard: View {
                     switch kind {
                     case .create:
                         Image(systemName: "plus")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(Color(.label))
-                            .frame(width: 44, height: 44)
-                            .background(Color(.systemBackground), in: Circle())
+                            .font(.system(size: 28, weight: .bold))
+                            .foregroundStyle(.white)
                     case .explore:
                         HStack(spacing: 4) {
                             Text("Entdecken")
