@@ -429,6 +429,22 @@ any user id, which let a signed-in user probe whether someone holds a place on a
 party; since `answer_party_has_room_only_for_yourself` a foreign id always gets false.
 Every caller passes its own id anyway (the two RSVP policies, `request_to_join`).
 
+**Waitlist** (migration `20261128202656_add_the_waitlist`, vault `Warteliste Plan`). `rsvps.status` takes a
+fourth value, `waitlisted`, written through the same RLS path as any answer. The BEFORE
+trigger `rsvps_guard_waitlist` (`private.guard_waitlist`) allows it only on a full party
+before its start, under the capacity lock, and owns `rsvps.waitlisted_at`: set on
+entering, kept when `waitlisted` is saved again, cleared on leaving. `going` on a full
+party is still refused by `rsvps_enforce_capacity`. `private.promote_waitlist(event_id)`
+moves the longest-waiting rows to `going` (order `waitlisted_at`, then `user_id`) while
+places are free, only before the start and not on a cancelled agent event, and pushes
+`Du bist dabei – ein Platz ist frei geworden`. It runs after a `going` row changes or is
+deleted (block, removal, account deletion included) and after `max_guests` or
+`event_date` change; while a party is being deleted it finds no event and does nothing.
+`get_my_waitlist_position(event_id)` returns the caller's own place or null.
+`get_rsvp_counts_by_status` returns `waitlist_count` as a fourth column. The guest list
+sorts waiting people last, in queue order. Change and cancel pushes include them. Join
+requests to a full party stay refused.
+
 **Accepting** is `accept_join_request(event_id, user_id)`: the caller must be the
 party's host (42501 otherwise, checked inside), the party's lock, the cutoff, then the
 request is deleted (refused if it is gone) and an RSVP `going` inserted, in one
