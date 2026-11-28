@@ -40,12 +40,16 @@ struct MainTabView: View {
                 ExploreView().toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: TabID.parties) {
-                PartiesView { selection = .profile }
+                PartiesView(
+                    openProfile: { selection = .profile },
+                    openExplore: { selection = .explore },
+                    create: { showCreate = true }
+                )
                     .tabBarClearance()
                     .toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: TabID.profile) {
-                ProfileView()
+                ProfileView(openExplore: { selection = .explore }, create: { showCreate = true })
                     .tabBarClearance()
                     .toolbarVisibility(.hidden, for: .tabBar)
             }

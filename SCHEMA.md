@@ -781,7 +781,10 @@ which answers only for public, still visible agent events and only for signed-in
   motto and price, not tied to the address); `create_party` and `update_party` take
   `p_organizer_name` with the same keep rule as the website (NULL keeps, `''` removes). An
   agent event keeps its organiser in `agent_event_details.organizer_name` (≤ 200); the app
-  shows that one when `events.organizer_name` is empty.
+  shows that one when `events.organizer_name` is empty. `get_explore_parties`,
+  `get_my_parties` and `get_hosting_parties` return the same choice as their last column
+  `organizer_name` (Parties tab, cards `Clubs` and `Highlights`); the agent's name only for
+  public parties, like `get_agent_event_details`.
 
 **Admins.** `private.admins (user_id)` and `private.is_admin()`; no role column on
 `profiles`. Every admin function (agent step 4) checks `private.is_admin()` first.

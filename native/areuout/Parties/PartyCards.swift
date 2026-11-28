@@ -1,0 +1,310 @@
+import SwiftUI
+
+// Bausteine der Parties-Seite (Figma, Arthur 2026-11-28), auch im Profil benutzt: Foto-Karten
+// mit Weichzeichnung unten, waagerechte Reihen, Highlights und die grauen Platzhalter.
+
+/// Das Partybild. Darüber liegt dieselbe Aufnahme weichgezeichnet, nach unten zunehmend
+/// sichtbar: oben 0, unten voll. Keine Farbe, nur Unschärfe, damit der weiße Text lesbar ist.
+struct BlurredPhoto: View {
+    let url: URL?
+    /// Ab welcher Höhe (0 oben, 1 unten) die Unschärfe einsetzt.
+    var blurFrom: CGFloat = 0.4
+
+    var body: some View {
+        Color.appPlaceholder.overlay {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    ZStack {
+                        Color.clear.overlay { image.resizable().scaledToFill() }
+                        Color.clear
+                            .overlay { image.resizable().scaledToFill().blur(radius: 20, opaque: true) }
+                            .clipped()
+                            .mask {
+                                LinearGradient(
+                                    stops: [.init(color: .clear, location: blurFrom), .init(color: .black, location: 1)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Foto-Karte: Bild mit Weichzeichnung, unten links kleine Zeile, Titel, zweite kleine Zeile.
+/// Oben links wahlweise das Profilbild des Hosts oder ein Label, unten rechts ein Label.
+struct PhotoCard: View {
+    let party: PartySummary
+    /// Breite durch Höhe.
+    var ratio: CGFloat = 0.68
+    var cornerRadius: CGFloat = 20
+    var blurFrom: CGFloat = 0.4
+    var caption: String?
+    var subtitle: String?
+    var titleFont: Font = .subheadline.bold()
+    var showsHost = false
+    var topLabel: String?
+    var trailingLabel: String?
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(ratio, contentMode: .fit)
+            .background { BlurredPhoto(url: party.imageURL, blurFrom: blurFrom) }
+            .overlay(alignment: .bottomLeading) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let caption {
+                            Text(caption).font(.caption2.weight(.medium)).opacity(0.9)
+                        }
+                        Text(party.title).font(titleFont)
+                        if let subtitle {
+                            Text(subtitle).font(.caption2.weight(.medium)).opacity(0.9)
+                        }
+                    }
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    if let trailingLabel {
+                        CardLabel(text: trailingLabel)
+                    }
+                }
+                .padding(12)
+            }
+            .overlay(alignment: .topLeading) {
+                Group {
+                    if showsHost {
+                        AvatarView(
+                            url: party.hostAvatarURL,
+                            color: party.hostAvatarColor ?? "#C4C4C6",
+                            initials: party.hostInitials,
+                            size: 26
+                        )
+                        .overlay { Circle().stroke(.white.opacity(0.8), lineWidth: 1.5) }
+                    } else if let topLabel {
+                        CardLabel(text: topLabel)
+                    }
+                }
+                .padding(10)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// Kleine Glas-Kapsel auf einer Karte: `in 5h`, `1 von 5`.
+private struct CardLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Color(.label))
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .glassEffect(.regular, in: Capsule())
+    }
+}
+
+/// Grauer Platzhalter am Ende einer Reihe: Plus (Party erstellen) oder `Entdecken ›`.
+struct PlaceholderCard: View {
+    enum Kind { case create, explore }
+
+    let kind: Kind
+    var ratio: CGFloat = 0.68
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.appPlaceholder)
+                .aspectRatio(ratio, contentMode: .fit)
+                .overlay {
+                    switch kind {
+                    case .create:
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(Color(.label))
+                            .frame(width: 44, height: 44)
+                            .background(Color(.systemBackground), in: Circle())
+                    case .explore:
+                        HStack(spacing: 4) {
+                            Text("Entdecken")
+                            Image(systemName: "chevron.right")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(.label))
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(kind == .create ? "Party erstellen" : "Partys entdecken")
+    }
+}
+
+/// Überschrift einer Reihe.
+struct SectionTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.title3.bold())
+            .foregroundStyle(Color(.label))
+            .padding(.horizontal, 20)
+    }
+}
+
+/// Waagerechte Reihe aus Karten. `count`/`span` legen die Kartenbreite fest: bei 5/2 passen
+/// zwei ganze Karten auf die Seite, die dritte ist angeschnitten.
+struct CardRow<Card: View, Trailing: View>: View {
+    let title: String
+    let parties: [PartySummary]
+    var count = 5
+    var span = 2
+    let open: (PartySummary) -> Void
+    let card: (PartySummary) -> Card
+    let trailing: () -> Trailing
+
+    init(
+        title: String,
+        parties: [PartySummary],
+        count: Int = 5,
+        span: Int = 2,
+        open: @escaping (PartySummary) -> Void,
+        @ViewBuilder card: @escaping (PartySummary) -> Card,
+        @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }
+    ) {
+        (self.title, self.parties, self.count, self.span, self.open) = (title, parties, count, span, open)
+        (self.card, self.trailing) = (card, trailing)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: title)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(parties) { party in
+                        Button { open(party) } label: { card(party) }
+                            .buttonStyle(.plain)
+                            .containerRelativeFrame(.horizontal, count: count, span: span, spacing: 12)
+                    }
+                    trailing()
+                        .containerRelativeFrame(.horizontal, count: count, span: span, spacing: 12)
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
+/// `Going`: quadratische Karten mit Host, Tag und Uhrzeit. Leer: `Entdecken ›`.
+struct GoingRow: View {
+    let parties: [PartySummary]
+    let open: (PartySummary) -> Void
+    let explore: () -> Void
+
+    var body: some View {
+        CardRow(title: "Going", parties: parties, span: 3, open: open) { party in
+            PhotoCard(
+                party: party,
+                ratio: 1,
+                blurFrom: 0.35,
+                subtitle: "\(party.hostName) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
+                showsHost: true
+            )
+        } trailing: {
+            if parties.isEmpty {
+                PlaceholderCard(kind: .explore, ratio: 1, action: explore)
+            }
+        }
+    }
+}
+
+/// Eigene Partys mit Tag und Titel, rechts daneben das Plus zum Erstellen.
+struct HostingRow: View {
+    let title: String
+    let parties: [PartySummary]
+    let open: (PartySummary) -> Void
+    let create: () -> Void
+
+    var body: some View {
+        CardRow(title: title, parties: parties, open: open) { party in
+            PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate))
+        } trailing: {
+            PlaceholderCard(kind: .create, action: create)
+        }
+    }
+}
+
+/// `Highlights im Dezember`: fünf große Karten zum Wischen, oben `1 von 5`, darunter Punkte.
+struct HighlightsSection: View {
+    let month: String
+    let parties: [PartySummary]
+    let open: (PartySummary) -> Void
+    @State private var current: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Highlights im \(month)")
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 12) {
+                    ForEach(Array(parties.enumerated()), id: \.element.id) { index, party in
+                        Button { open(party) } label: {
+                            PhotoCard(
+                                party: party,
+                                ratio: 0.72,
+                                cornerRadius: 28,
+                                blurFrom: 0.55,
+                                subtitle: "\(party.organizer) · \(PartyFormat.shortDay(party.eventDate))",
+                                titleFont: .title2.bold(),
+                                topLabel: "\(index + 1) von \(parties.count)"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .containerRelativeFrame(.horizontal)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+            .scrollPosition(id: $current)
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollIndicators(.hidden)
+
+            HStack(spacing: 6) {
+                ForEach(parties) { party in
+                    Capsule()
+                        .fill(party.id == (current ?? parties.first?.id) ? Color(.label) : Color(.tertiaryLabel))
+                        .frame(width: party.id == (current ?? parties.first?.id) ? 16 : 6, height: 6)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .animation(.snappy, value: current)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+extension PartySummary {
+    /// Vor- und Nachname des Hosts. Bei Agent-Events ist das der areuout-Account.
+    var hostName: String {
+        [hostFirstname, hostLastname].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    var hostInitials: String {
+        [hostFirstname, hostLastname].compactMap { $0?.first.map(String.init) }.joined().uppercased()
+    }
+
+    /// Der eingetragene Veranstalter (z. B. der Club), sonst der Host.
+    var organizer: String {
+        if let organizerName, !organizerName.isEmpty { return organizerName }
+        return hostName
+    }
+}

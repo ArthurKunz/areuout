@@ -1,7 +1,9 @@
 import PhotosUI
+import Supabase
 import SwiftUI
 
-/// Profil-Tab (Native Redesign 5.4): Bild mit Stift, Name, eine Liste mit Sheets.
+/// Profil-Tab (Native Redesign 5.4): Bild mit Stift, Name, eine Liste mit Sheets, darunter
+/// die Reihen `Going` und `Deine Parties` wie im Parties-Tab (Figma, Arthur 2026-11-28).
 struct ProfileView: View {
     enum Sheet: String, Identifiable {
         case name, password, blocked, account, legal, admin
@@ -9,6 +11,12 @@ struct ProfileView: View {
     }
 
     @Environment(ProfileStore.self) private var profile
+    @Environment(PartyFeed.self) private var feed
+    var openExplore: () -> Void = {}
+    var create: () -> Void = {}
+    @State private var going: [PartySummary] = []
+    @State private var hosting: [PartySummary] = []
+    @State private var selected: PartySummary?
     @State private var sheet: Sheet?
     @State private var photoItem: PhotosPickerItem?
     @State private var isUploading = false
@@ -36,10 +44,26 @@ struct ProfileView: View {
                     row("Neue Events", sheet: .admin)
                 }
             }
+
+            Section {
+                GoingRow(parties: going, open: { selected = $0 }, explore: openExplore)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+
+            Section {
+                HostingRow(title: "Deine Parties", parties: hosting, open: { selected = $0 }, create: create)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Color.appBackground)
+        .task(id: feed.version) { await loadParties() }
+        .sheet(item: $selected) { party in
+            PartyDetailView(partyID: party.id) { feed.changed() }
+        }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .name: NameSheet()
@@ -122,6 +146,17 @@ struct ProfileView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color(.label))
             }
+        }
+    }
+
+    /// Dieselben Listen wie im Parties-Tab. Schlägt das Laden fehl, bleiben die Reihen bei
+    /// ihren Platzhaltern; der Parties-Tab zeigt den Fehler.
+    private func loadParties() async {
+        async let mine: [PartySummary] = supabase.rpc("get_my_parties").execute().value
+        async let hosted: [PartySummary] = supabase.rpc("get_hosting_parties").execute().value
+        if let (mine, hosted) = try? await (mine, hosted) {
+            going = mine.filter { $0.myStatus != "not_going" }
+            hosting = hosted
         }
     }
 

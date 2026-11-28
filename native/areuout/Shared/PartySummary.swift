@@ -24,6 +24,8 @@ nonisolated struct PartySummary: Decodable, Identifiable, Hashable {
     let category: String?
     let categoryOther: String?
     let isAllDay: Bool?
+    /// Veranstalter, bei Agent-Events aus agent_event_details. Nil: die Karten zeigen den Host.
+    let organizerName: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, lat, lng, category
@@ -40,6 +42,7 @@ nonisolated struct PartySummary: Decodable, Identifiable, Hashable {
         case myStatus = "my_status"
         case categoryOther = "category_other"
         case isAllDay = "is_all_day"
+        case organizerName = "organizer_name"
     }
 
     var coordinate: CLLocationCoordinate2D {

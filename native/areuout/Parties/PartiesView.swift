@@ -1,12 +1,16 @@
 import Supabase
 import SwiftUI
 
-/// Parties-Tab (Native Redesign 5.3): Titel, Filter und Profilbild oben, darunter die Reihen
-/// `Upcoming`, `Going` und `Hosting` mit großen Foto-Karten.
+/// Parties-Tab (Figma, Arthur 2026-11-28): Titel, Filter und Profilbild oben, darunter
+/// `Deine nächste Party`, `Upcoming`, `Highlights im <Monat>`, `Clubs`, `Private Parties`,
+/// `Going` und `Meine Parties`. Leere Reihen fallen weg, außer Going (`Entdecken ›`) und
+/// Meine Parties (Plus).
 struct PartiesView: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
     let openProfile: () -> Void
+    var openExplore: () -> Void = {}
+    var create: () -> Void = {}
     /// Nur im Simulator ohne Login (-uiPreviewParties): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
@@ -36,19 +40,15 @@ struct PartiesView: View {
                     } actions: {
                         Button("Nochmal versuchen") { Task { await load() } }
                     }
-                } else if rows.allSatisfy({ $0.parties.isEmpty }) {
+                } else if isFiltering && shownUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
                     ContentUnavailableView(
-                        isFiltering ? "Nichts gefunden" : "Noch keine Partys",
+                        "Nichts gefunden",
                         systemImage: "party.popper",
-                        description: Text(isFiltering ? (day != nil && !filter.isActive ? "An diesem Tag gibt es keine Party." : "Keine Party passt zu deinem Filter.") : "Sobald es Partys gibt, findest du sie hier.")
+                        description: Text(day != nil && !filter.isActive ? "An diesem Tag gibt es keine Party." : "Keine Party passt zu deinem Filter.")
                     )
                     .padding(.top, 40)
                 } else {
-                    ForEach(rows, id: \.title) { row in
-                        if !row.parties.isEmpty {
-                            PartyRow(title: row.title, parties: row.parties, badge: row.badge) { selected = $0 }
-                        }
-                    }
+                    sections
                 }
             }
             .padding(.bottom, 24)
@@ -83,21 +83,91 @@ struct PartiesView: View {
         .padding(.top, 8)
     }
 
+    // MARK: Abschnitte
+
+    @ViewBuilder
+    private var sections: some View {
+        let open: (PartySummary) -> Void = { selected = $0 }
+
+        if let next = nextParty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle(text: "Deine nächste Party")
+                Button { open(next) } label: {
+                    PhotoCard(
+                        party: next,
+                        ratio: 1.8,
+                        cornerRadius: 24,
+                        blurFrom: 0.3,
+                        subtitle: "\(next.hostName) · \(PartyFormat.dayAndTime(next.eventDate, allDay: next.isAllDay ?? false))",
+                        titleFont: .title3.bold(),
+                        trailingLabel: PartyFormat.countdown(next.eventDate)
+                    )
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
+            }
+        }
+
+        if !shownUpcoming.isEmpty {
+            CardRow(title: "Upcoming", parties: shownUpcoming, open: open) { party in
+                PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate))
+            }
+        }
+
+        if let highlights {
+            HighlightsSection(month: highlights.month, parties: highlights.parties, open: open)
+        }
+
+        let clubs = shownUpcoming.filter { $0.category == "club" }
+        if !clubs.isEmpty {
+            CardRow(title: "Clubs", parties: clubs, open: open) { party in
+                PhotoCard(party: party, caption: party.organizer)
+            }
+        }
+
+        let privateParties = shownUpcoming.filter { !$0.isPublic }
+        if !privateParties.isEmpty {
+            CardRow(title: "Private Parties", parties: privateParties, open: open) { party in
+                PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate), showsHost: true)
+            }
+        }
+
+        GoingRow(parties: shownGoing, open: open, explore: openExplore)
+        HostingRow(title: "Meine Parties", parties: shownHosting, open: open, create: create)
+    }
+
     // MARK: Daten
 
-    private var rows: [(title: String, parties: [PartySummary], badge: PartyCard.Badge)] {
-        [
-            ("Upcoming", filter.apply(upcoming).on(day), .days),
-            ("Going", filter.apply(going).on(day), .status),
-            ("Hosting", filter.apply(hosting).on(day), .none),
-        ]
+    private var shownUpcoming: [PartySummary] { filter.apply(upcoming).on(day) }
+    /// Abgesagte Partys gehören nicht unter Going.
+    private var shownGoing: [PartySummary] { filter.apply(going).on(day).filter { $0.myStatus != "not_going" } }
+    private var shownHosting: [PartySummary] { filter.apply(hosting).on(day) }
+
+    /// Die früheste zugesagte Party, die noch nicht vorbei ist (ohne Ende: 6 Stunden nach Beginn).
+    private var nextParty: PartySummary? {
+        shownGoing
+            .filter { $0.myStatus == "going" && ($0.endsAt ?? $0.eventDate.addingTimeInterval(6 * 3600)) > .now }
+            .min { $0.eventDate < $1.eventDate }
+    }
+
+    /// Bis die KI auswählt: die ersten fünf öffentlichen Partys im Monat der nächsten
+    /// öffentlichen Party (so ist die Reihe am Monatsende nicht leer).
+    private var highlights: (month: String, parties: [PartySummary])? {
+        let candidates = shownUpcoming.filter { $0.isPublic && $0.eventDate > .now }.sorted { $0.eventDate < $1.eventDate }
+        guard let first = candidates.first else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let inMonth = candidates.filter { calendar.isDate($0.eventDate, equalTo: first.eventDate, toGranularity: .month) }
+        return (PartyFormat.month(first.eventDate), Array(inMonth.prefix(5)))
     }
 
     private var isFiltering: Bool { filter.isActive || day != nil }
 
     private func load() async {
         if let sample {
-            (upcoming, going, hosting) = (sample, Array(sample.prefix(2)), Array(sample.suffix(1)))
+            upcoming = sample
+            going = sample.filter { $0.myStatus != nil }
+            hosting = sample.filter { $0.hostFirstname == "Arthur" }
             isLoading = false
             return
         }
@@ -178,124 +248,26 @@ private struct FilterMenu: View {
     }
 }
 
-// MARK: Reihen und Karten
-
-private struct PartyRow: View {
-    let title: String
-    let parties: [PartySummary]
-    let badge: PartyCard.Badge
-    let open: (PartySummary) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.title3.bold())
-                .padding(.horizontal, 20)
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 12) {
-                    ForEach(parties) { party in
-                        Button { open(party) } label: {
-                            PartyCard(party: party, badge: badge)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 20, for: .scrollContent)
-            .scrollIndicators(.hidden)
-        }
-    }
-}
-
-/// Große Foto-Karte: Kategorie oben links, rechts Tage oder Status, unten Titel und Datum
-/// auf Glas (Mockup `Parties`).
-struct PartyCard: View {
-    enum Badge {
-        case days, status, none
-    }
-
-    let party: PartySummary
-    let badge: Badge
-
-    var body: some View {
-        Color.appPlaceholder
-            .overlay {
-                AsyncImage(url: party.imageURL) { $0.resizable().scaledToFill() } placeholder: { Color.appPlaceholder }
-            }
-            .frame(width: 300, height: 360)
-            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .overlay(alignment: .topLeading) {
-                if let category = PartyFormat.category(party.category, other: party.categoryOther) {
-                    Text(category)
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .frame(height: 30)
-                        .glassEffect(.regular, in: Capsule())
-                        .padding(14)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                badgeView.padding(14)
-            }
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 4) {
-                    Text(party.title)
-                        .font(.title3.bold())
-                        .lineLimit(1)
-                    Text(PartyFormat.cardDate(party.eventDate, allDay: party.isAllDay ?? false))
-                        .font(.caption.weight(.medium))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(8)
-            }
-            .foregroundStyle(Color(.label))
-            .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var badgeView: some View {
-        switch badge {
-        case .days:
-            Text("\(PartyFormat.daysUntil(party.eventDate))")
-                .font(.subheadline.weight(.bold))
-                .frame(width: 34, height: 34)
-                .glassEffect(.regular, in: Circle())
-                .accessibilityLabel("in \(PartyFormat.daysUntil(party.eventDate)) Tagen")
-        case .status:
-            Image(systemName: statusIcon)
-                .font(.subheadline.weight(.bold))
-                .frame(width: 34, height: 34)
-                .glassEffect(.regular, in: Circle())
-        case .none:
-            EmptyView()
-        }
-    }
-
-    /// ✓ zugesagt, ? vielleicht, ✗ abgesagt, Uhr bei offener Anfrage.
-    private var statusIcon: String {
-        switch party.myStatus {
-        case "going": "checkmark"
-        case "maybe": "questionmark"
-        case "not_going": "xmark"
-        default: "clock"
-        }
-    }
-}
-
 #if DEBUG
 extension PartySummary {
+    /// Beispieldaten relativ zu jetzt, damit `in 5h`, `Morgen` und die Highlights stimmen.
     static func samples() -> [PartySummary] {
-        let json = """
-        [{"id":"00000000-0000-4000-8000-000000000011","title":"Davids Hausparty","background_url":"/backgrounds/bg-2.jpg","event_date":"2026-11-23T17:00:00+00:00","ends_at":null,"is_public":true,"host_id":"00000000-0000-4000-8000-000000000002","host_firstname":"David","host_lastname":"M","host_avatar_url":null,"host_avatar_color":"#1E5CFF","lat":51.3,"lng":12.3,"is_exact":true,"my_status":"going","category":"house","category_other":null,"is_all_day":false},
-         {"id":"00000000-0000-4000-8000-000000000012","title":"Open-air Veltet","background_url":"/backgrounds/bg-3.jpg","event_date":"2026-11-26T19:00:00+00:00","ends_at":null,"is_public":false,"host_id":"00000000-0000-4000-8000-000000000003","host_firstname":"A","host_lastname":"B","host_avatar_url":null,"host_avatar_color":"#1E5CFF","lat":51.3,"lng":12.3,"is_exact":false,"my_status":"requested","category":"open_air","category_other":null,"is_all_day":false},
-         {"id":"00000000-0000-4000-8000-000000000013","title":"Arthur's Geburtstag","background_url":"/backgrounds/bg-4.jpg","event_date":"2026-11-25T21:00:00+00:00","ends_at":null,"is_public":false,"host_id":"00000000-0000-4000-8000-000000000004","host_firstname":"Arthur","host_lastname":"Kunz","host_avatar_url":null,"host_avatar_color":"#1E5CFF","lat":51.3,"lng":12.3,"is_exact":true,"my_status":null,"category":"other","category_other":"Geburtstag","is_all_day":false}]
-        """
+        func party(_ n: Int, _ title: String, image: Int, hours: Double, isPublic: Bool, host: (String, String), status: String?, category: String, organizer: String? = nil) -> String {
+            let date = ISO8601DateFormatter().string(from: Date().addingTimeInterval(hours * 3600))
+            let organizerJSON = organizer.map { "\"\($0)\"" } ?? "null"
+            let statusJSON = status.map { "\"\($0)\"" } ?? "null"
+            return """
+            {"id":"00000000-0000-4000-8000-0000000000\(10 + n)","title":"\(title)","background_url":"/backgrounds/bg-\(image).jpg","event_date":"\(date)","ends_at":null,"is_public":\(isPublic),"host_id":"00000000-0000-4000-8000-00000000000\(n)","host_firstname":"\(host.0)","host_lastname":"\(host.1)","host_avatar_url":null,"host_avatar_color":"#1E5CFF","lat":51.3,"lng":12.3,"is_exact":true,"my_status":\(statusJSON),"category":"\(category)","category_other":null,"is_all_day":false,"organizer_name":\(organizerJSON)}
+            """
+        }
+        let json = "[" + [
+            party(1, "Alfreds Hausparty", image: 2, hours: 5, isPublic: false, host: ("Alfred", "Klemm"), status: "going", category: "house"),
+            party(2, "Open-air Velvet", image: 3, hours: 50, isPublic: true, host: ("areuout", ""), status: "going", category: "open_air", organizer: "Velvet"),
+            party(3, "Halloweenparty", image: 4, hours: 80, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Velvet"),
+            party(4, "Techno Night", image: 5, hours: 120, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Twenty-One"),
+            party(5, "Davids Hausparty", image: 6, hours: 150, isPublic: false, host: ("David", "Meier"), status: "requested", category: "house"),
+            party(6, "Arthurs Geburtstag", image: 2, hours: 200, isPublic: false, host: ("Arthur", "Kunz"), status: nil, category: "other"),
+        ].joined(separator: ",") + "]"
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return (try? decoder.decode([PartySummary].self, from: Data(json.utf8))) ?? []
