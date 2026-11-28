@@ -168,7 +168,7 @@ private struct BottomBar: View {
             .frame(maxWidth: .infinity)
             .frame(height: 54)
             .background {
-                if isSelected { Capsule().fill(Color.black.opacity(0.07)) }
+                if isSelected { Capsule().fill(Color.appSelectedFill) }
             }
             .contentShape(Capsule())
         }

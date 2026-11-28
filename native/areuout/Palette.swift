@@ -2,16 +2,29 @@ import SwiftUI
 
 /// Farbrollen aus Native Redesign Abschnitt 9. Die Akzentfarbe (Elektroblau #1E5CFF) ist
 /// AccentColor im Asset-Katalog und kommt über .tint / .accentColor.
+///
+/// Jede Rolle hat einen hellen und einen dunklen Wert. Die dunklen Werte folgen Apples
+/// Systemfarben für gruppierte Listen: Hintergrund Schwarz, Flächen #1C1C1E, Grautöne aus
+/// systemGray3 bis 5 (Dark Mode, Arthur 2026-11-28).
 extension Color {
-    static let appBackground = Color(hex: 0xF5F5F7)
-    static let appSurface = Color(hex: 0xFFFFFF)
-    static let appSeparator = Color(hex: 0xDFE1E6)
-    static let appPrimaryButton = Color(hex: 0x2C2C2E)
-    static let appPlaceholder = Color(hex: 0xC4C4C6)
-    static let appDestructive = Color(hex: 0xEA3323)
+    static let appBackground = Color(light: 0xF5F5F7, dark: 0x000000)
+    static let appSurface = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let appSeparator = Color(light: 0xDFE1E6, dark: 0x38383A)
+    /// Der neutrale Hauptknopf: hell fast schwarz, dunkel fast weiß, wie Apple es umkehrt.
+    static let appPrimaryButton = Color(light: 0x2C2C2E, dark: 0xF2F2F7)
+    /// Schrift und Kreisel auf `appPrimaryButton`.
+    static let appOnPrimaryButton = Color(light: 0xFFFFFF, dark: 0x000000)
+    static let appPlaceholder = Color(light: 0xC4C4C6, dark: 0x48484A)
+    static let appDestructive = Color(light: 0xEA3323, dark: 0xFF453A)
     static let brandTint = Color(hex: 0x6E93FF)
+    /// Hinterlegung eines gewählten Tabs in der Tab-Leiste.
+    static let appSelectedFill = Color(light: 0x000000, lightAlpha: 0.07, dark: 0xFFFFFF, darkAlpha: 0.14)
+    /// Die gedrehten Flächen im Hintergrund der Startseite.
+    static let appBackgroundShape = Color(light: 0x000000, lightAlpha: 0.035, dark: 0xFFFFFF, darkAlpha: 0.06)
+    /// Tönung des Glas-Kreises am Stift im Profil.
+    static let appGlassTint = Color(light: 0xD9D9D9, dark: 0x3A3A3C)
 
-    // Icon-Farben der Karten und Module.
+    // Icon-Farben der Karten und Module. Weißes Symbol auf der Farbe, darum in beiden Modi gleich.
     static let iconDate = Color(hex: 0xC83E2E)
     static let iconTime = Color(hex: 0x65C466)
     static let iconLocation = Color(hex: 0x6E93FF)
@@ -29,11 +42,26 @@ extension Color {
     }
 
     init(hex: UInt32) {
+        self.init(uiColor: UIColor(hex: hex))
+    }
+
+    /// Eine Farbe, die mit Hell und Dunkel wechselt, auch in Sheets und Menüs.
+    init(light: UInt32, lightAlpha: CGFloat = 1, dark: UInt32, darkAlpha: CGFloat = 1) {
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(hex: dark, alpha: darkAlpha)
+                : UIColor(hex: light, alpha: lightAlpha)
+        })
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32, alpha: CGFloat = 1) {
         self.init(
-            .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
         )
     }
 }

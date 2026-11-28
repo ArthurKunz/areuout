@@ -26,19 +26,19 @@ struct WelcomeView: View {
 
                 // Apple und Google mit demselben Knopf-Stil, damit Schrift und Größe gleich sind
                 // (Arthur, 2026-11-22). Apple erlaubt einen eigenen Knopf mit seinem Logo.
-                WelcomeButton(title: "Mit Apple fortfahren", tint: .black, foreground: .white) {
+                WelcomeButton(title: "Mit Apple fortfahren", tint: Color(light: 0x000000, dark: 0xFFFFFF), foreground: .appOnPrimaryButton) {
                     Image(systemName: "apple.logo").font(.system(size: 18, weight: .medium))
                 } action: {
                     Task { await signInWithApple() }
                 }
 
-                WelcomeButton(title: "Mit Google fortfahren", tint: .appPrimaryButton, foreground: .white) {
+                WelcomeButton(title: "Mit Google fortfahren", tint: .appPrimaryButton, foreground: .appOnPrimaryButton) {
                     Image("GoogleLogo").resizable().frame(width: 18, height: 18)
                 } action: {
                     Task { await signInWithGoogle() }
                 }
 
-                WelcomeButton(title: "Weiter mit Email", tint: .appSeparator, foreground: .black) {
+                WelcomeButton(title: "Weiter mit Email", tint: .appSeparator, foreground: Color(.label)) {
                     EmptyView()
                 } action: {
                     showEmail = true
@@ -137,7 +137,7 @@ private struct BackgroundShapes: View {
 
     private func shape(size: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-            .fill(Color.black.opacity(0.035))
+            .fill(Color.appBackgroundShape)
             .frame(width: size, height: size)
             .rotationEffect(.degrees(-20))
     }

@@ -13,6 +13,7 @@ struct ProfileView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var isUploading = false
     @State private var errorMessage: String?
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
     var body: some View {
         List {
@@ -27,6 +28,7 @@ struct ProfileView: View {
                 if profile.hasPassword {
                     row("Password", sheet: .password)
                 }
+                appearanceRow
                 row("Blockierte Personen", sheet: .blocked)
                 row("Account verwalten", sheet: .account)
                 row("Rechtliches", sheet: .legal)
@@ -81,7 +83,7 @@ struct ProfileView: View {
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Color(.label))
                         .frame(width: 44, height: 44)
-                        .glassEffect(.regular.tint(Color(hex: 0xD9D9D9)).interactive(), in: Circle())
+                        .glassEffect(.regular.tint(Color.appGlassTint).interactive(), in: Circle())
                 }
                 .accessibilityLabel("Profilbild ändern")
                 .disabled(isUploading)
@@ -94,6 +96,19 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 32)
         .padding(.bottom, 8)
+    }
+
+    /// Wie in Apples Einstellungen: Wert rechts, Antippen öffnet das Menü direkt an der Zeile.
+    private var appearanceRow: some View {
+        Picker(selection: $appearance) {
+            ForEach(Appearance.allCases) { option in
+                Label(option.title, systemImage: option.icon).tag(option)
+            }
+        } label: {
+            Text("Darstellung").foregroundStyle(Color(.label))
+        }
+        .pickerStyle(.menu)
+        .tint(Color(.secondaryLabel))
     }
 
     private func row(_ title: String, sheet target: Sheet) -> some View {

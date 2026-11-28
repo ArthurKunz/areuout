@@ -10,6 +10,7 @@ struct AreuoutApp: App {
         WindowGroup {
             RootView()
                 .environment(links)
+                .appliesAppearance()
                 .onOpenURL { url in
                     // Links zu areuout öffnen eine Party; alles andere ist Googles Rückweg nach dem Login.
                     if !links.handle(url) {

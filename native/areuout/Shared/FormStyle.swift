@@ -21,10 +21,11 @@ struct PrimaryButton: View {
             // Der Kreisel liegt über dem Text statt daneben: so bleibt der Knopf beim Laden
             // genau so groß wie vorher (Arthur, 2026-11-22).
             Text(title)
+                .foregroundStyle(Color.appOnPrimaryButton)
                 .opacity(isLoading ? 0 : 1)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    if isLoading { ProgressView().controlSize(.regular).tint(.white) }
+                    if isLoading { ProgressView().controlSize(.regular).tint(Color.appOnPrimaryButton) }
                 }
         }
         .buttonStyle(.borderedProminent)
