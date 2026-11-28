@@ -24,6 +24,7 @@ struct PartyFormView: View {
 
     @State private var draft: PartyDraft
     @State private var editor: Editor?
+    @Namespace private var zoom
     @State private var photoItem: PhotosPickerItem?
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -80,8 +81,9 @@ struct PartyFormView: View {
             }
             .disabled(isSaving)
         }
+        // Jedes Feld öffnet seinen Editor aus seiner Karte heraus.
         .sheet(item: $editor) { editor in
-            editorSheet(editor)
+            editorSheet(editor).zoomDestination(editor, in: zoom)
         }
         .onChange(of: photoItem) { _, item in
             Task {
@@ -134,11 +136,14 @@ struct PartyFormView: View {
                 icon: "calendar", color: .iconDate, name: "Datum und Uhrzeit",
                 value: dateText, open: { editor = .dateTime }
             )
+            .zoomSource(Editor.dateTime, in: zoom, cornerRadius: 22)
             ModuleCard(icon: "shoeprints.fill", color: .iconLocation, name: "Location", value: draft.location?.label, open: { editor = .location })
+                .zoomSource(Editor.location, in: zoom, cornerRadius: 22)
             ModuleCard(
                 icon: "tag.fill", color: .iconCategory, name: "Kategorie",
                 value: PartyFormat.category(draft.category, other: draft.categoryOther), open: { editor = .category }
             )
+            .zoomSource(Editor.category, in: zoom, cornerRadius: 22)
         }
     }
 
@@ -155,6 +160,7 @@ struct PartyFormView: View {
                 clear: draft.cleanedPolls.isEmpty ? nil : { draft.polls = [] },
                 preview: draft.cleanedPolls.isEmpty ? nil : AnyView(PollsPreview(polls: draft.cleanedPolls))
             )
+            .zoomSource(Editor.polls, in: zoom, cornerRadius: 22)
             module("eurosign", .iconParticipants, "Preis", draft.price.map { PartyFormat.price($0) }, .price) { draft.price = nil }
             module("link", .iconParticipants, "Website", draft.websiteTitle ?? draft.websiteURL, .website) {
                 draft.websiteURL = nil
@@ -166,6 +172,7 @@ struct PartyFormView: View {
 
     private func module(_ icon: String, _ color: Color, _ name: String, _ value: String?, _ editor: Editor, clear: @escaping () -> Void) -> some View {
         ModuleCard(icon: icon, color: color, name: name, value: value, open: { self.editor = editor }, clear: value == nil ? nil : clear)
+            .zoomSource(editor, in: zoom, cornerRadius: 22)
     }
 
     private var dateText: String? {

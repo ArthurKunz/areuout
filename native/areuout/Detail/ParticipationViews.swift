@@ -325,6 +325,7 @@ struct GuestListSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }
         }
+        .motion(value: isLoading)
         .task { await load() }
         .alert(blocking.map { "\($0.name) blockieren?" } ?? "", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } })) {
             Button("Abbrechen", role: .cancel) {}

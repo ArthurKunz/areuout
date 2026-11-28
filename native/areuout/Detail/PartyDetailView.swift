@@ -27,6 +27,7 @@ struct PartyDetailView: View {
     @State private var showGuests = false
     @State private var votesFor: PollData?
     @State private var editDraft: PartyDraft?
+    @Namespace private var zoom
 
     init(partyID: UUID, onChange: @escaping () -> Void = {}) {
         _model = State(initialValue: PartyDetailModel(partyID: partyID))
@@ -75,6 +76,13 @@ struct PartyDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground)
+        // Laden → Party blendet über; eine neue Antwort lässt Hinweis, Position und Karten
+        // gleiten, mit einem leichten Tick wie bei Apples Segmenten.
+        .motion(value: model.detail == nil)
+        .motion(.snappy, value: model.myStatus)
+        .motion(.snappy, value: model.waitlistPosition)
+        .motion(value: model.requests.map(\.userID))
+        .sensoryFeedback(.selection, trigger: model.myStatus)
         // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
         // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
         .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
@@ -104,19 +112,22 @@ struct PartyDetailView: View {
             }
             Button("Abbrechen", role: .cancel) {}
         }
+        // Sheets wachsen aus dem, was sie öffnet: ⋯-Knopf, Teilnehmer-Karte, Umfrage.
         .sheet(isPresented: $showNewLink) {
-            NewLinkSheet(url: model.inviteURL)
+            NewLinkSheet(url: model.inviteURL).zoomDestination("menu", in: zoom)
         }
         .sheet(isPresented: $showGuests) {
             GuestListSheet(partyID: model.partyID, maxGuests: model.detail?.maxGuests, isHost: role == .host) {
                 Task { await reload() }
             }
+            .zoomDestination("Teilnehmer", in: zoom)
         }
-        .sheet(item: $votesFor) { poll in VotesSheet(poll: poll) }
+        .sheet(item: $votesFor) { poll in VotesSheet(poll: poll).zoomDestination(poll.poolID, in: zoom) }
         .sheet(item: $editDraft) { draft in
             PartyFormView(mode: .edit(partyID: model.partyID), draft: draft) { _ in
                 Task { await reload() }
             }
+            .zoomDestination("menu", in: zoom)
         }
 
         .alert("\(hostName) blockieren?", isPresented: $askBlockHost) {
@@ -224,6 +235,7 @@ struct PartyDetailView: View {
             }
             .font(.system(size: 17, weight: .semibold))
             .glassEffect(.regular.interactive(), in: Capsule())
+            .zoomSource("menu", in: zoom, cornerRadius: 22)
         }
         // Der Chip steht in der Mitte der ganzen Seite, nicht zwischen den Knöpfen.
         .overlay {
@@ -328,6 +340,7 @@ struct PartyDetailView: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(row, id: \.title) { item in
                         DetailCard(item: item)
+                            .zoomSource(item.title, in: zoom, cornerRadius: 22)
                     }
                 }
             }
@@ -344,6 +357,7 @@ struct PartyDetailView: View {
                 PollCard(poll: poll, myUserID: profile.userID, canVote: canTakePart && role != .host,
                          vote: { option in Task { await vote(option, in: poll) } },
                          showVotes: { votesFor = poll })
+                    .zoomSource(poll.poolID, in: zoom, cornerRadius: 22)
             }
         }
     }

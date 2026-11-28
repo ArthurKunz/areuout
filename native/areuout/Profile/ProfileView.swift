@@ -16,7 +16,8 @@ struct ProfileView: View {
     var create: () -> Void = {}
     @State private var going: [PartySummary] = []
     @State private var hosting: [PartySummary] = []
-    @State private var selected: PartySummary?
+    @State private var selected: OpenedParty?
+    @Namespace private var zoom
     @State private var sheet: Sheet?
     @State private var photoItem: PhotosPickerItem?
     @State private var isUploading = false
@@ -46,13 +47,13 @@ struct ProfileView: View {
             }
 
             Section {
-                GoingRow(parties: going, open: { selected = $0 }, explore: openExplore)
+                GoingRow(parties: going, open: { selected = OpenedParty(party: $0, row: "Going") }, explore: openExplore)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
 
             Section {
-                HostingRow(title: "Deine Parties", parties: hosting, open: { selected = $0 }, create: create)
+                HostingRow(title: "Deine Parties", parties: hosting, open: { selected = OpenedParty(party: $0, row: "Deine Parties") }, create: create)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -60,19 +61,27 @@ struct ProfileView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Color.appBackground)
+        .environment(\.zoomNamespace, zoom)
+        .environment(\.createSource, ZoomSource(row: "create-profile"))
+        .motion(value: going.map(\.id) + hosting.map(\.id))
         .task(id: feed.version) { await loadParties() }
-        .sheet(item: $selected) { party in
-            PartyDetailView(partyID: party.id) { feed.changed() }
+        .sheet(item: $selected) { opened in
+            PartyDetailView(partyID: opened.party.id) { feed.changed() }
+                .zoomDestination(opened.id, in: zoom)
         }
+        // Jede Zeile öffnet ihr Sheet aus sich heraus (Herkunft).
         .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .name: NameSheet()
-            case .password: PasswordSheet()
-            case .blocked: BlockedSheet()
-            case .account: AccountSheet()
-            case .legal: LegalSheet()
-            case .admin: AdminView()
+            Group {
+                switch sheet {
+                case .name: NameSheet()
+                case .password: PasswordSheet()
+                case .blocked: BlockedSheet()
+                case .account: AccountSheet()
+                case .legal: LegalSheet()
+                case .admin: AdminView()
+                }
             }
+            .zoomDestination(sheet, in: zoom)
         }
         // Über die Mitteilung des Agents kann das vor dem Profil ankommen, darum auch isAdmin beobachten.
         .onChange(of: profile.showAdmin, initial: true) { openAdminIfAsked() }
@@ -147,6 +156,7 @@ struct ProfileView: View {
                     .foregroundStyle(Color(.label))
             }
         }
+        .zoomSource(target, in: zoom, cornerRadius: 12)
     }
 
     /// Dieselben Listen wie im Parties-Tab. Schlägt das Laden fehl, bleiben die Reihen bei

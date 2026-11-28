@@ -15,6 +15,7 @@ struct ExploreView: View {
     @State private var position: MapCameraPosition = .region(leipzig)
     @State private var parties: [PartySummary] = []
     @State private var selected: PartySummary?
+    @Namespace private var zoom
     @State private var loadFailed = false
     @State private var isLoading = true
     @State private var day: Date?
@@ -32,6 +33,8 @@ struct ExploreView: View {
                         PartyCircle(url: party.imageURL)
                     }
                     .buttonStyle(.plain)
+                    // Die Party öffnet sich aus ihrem Kreis auf der Karte.
+                    .zoomSource(party.id, in: zoom, cornerRadius: 23)
                     .accessibilityLabel(party.title)
                 }
                 .annotationTitles(.hidden)
@@ -77,9 +80,14 @@ struct ExploreView: View {
                     .padding(.top, 8)
                 }
             }
+            // Hinweise unter der Datumsleiste blenden ein und aus statt zu springen.
+            .motion(value: isLoading)
+            .motion(value: loadFailed)
+            .motion(value: shown.map(\.id))
         }
         .sheet(item: $selected) { party in
             PartyDetailView(partyID: party.id) { feed.changed() }
+                .zoomDestination(party.id, in: zoom)
         }
         .task(id: feed.version) { await load() }
     }

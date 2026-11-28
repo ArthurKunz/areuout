@@ -116,6 +116,8 @@ struct PlaceholderCard: View {
     let kind: Kind
     var ratio: CGFloat = 0.68
     let action: () -> Void
+    @Environment(\.createNamespace) private var createZoom
+    @Environment(\.createSource) private var createSource
 
     var body: some View {
         Button(action: action) {
@@ -140,6 +142,8 @@ struct PlaceholderCard: View {
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
+        // Das Erstellen-Sheet wächst aus dem Plus (Herkunft).
+        .zoomSource(createSource, in: kind == .create && createSource != nil ? createZoom : nil)
         .accessibilityLabel(kind == .create ? "Party erstellen" : "Partys entdecken")
     }
 }
@@ -166,6 +170,7 @@ struct CardRow<Card: View, Trailing: View>: View {
     let open: (PartySummary) -> Void
     let card: (PartySummary) -> Card
     let trailing: () -> Trailing
+    @Environment(\.zoomNamespace) private var zoom
 
     init(
         title: String,
@@ -188,6 +193,7 @@ struct CardRow<Card: View, Trailing: View>: View {
                     ForEach(parties) { party in
                         Button { open(party) } label: { card(party) }
                             .buttonStyle(.plain)
+                            .zoomSource(ZoomSource(row: title, party: party.id), in: zoom)
                             .containerRelativeFrame(.horizontal, count: count, span: span, spacing: 12)
                     }
                     trailing()
@@ -248,6 +254,7 @@ struct HighlightsSection: View {
     let parties: [PartySummary]
     let open: (PartySummary) -> Void
     @State private var current: UUID?
+    @Environment(\.zoomNamespace) private var zoom
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -267,6 +274,7 @@ struct HighlightsSection: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .zoomSource(ZoomSource(row: "Highlights", party: party.id), in: zoom, cornerRadius: 28)
                         .containerRelativeFrame(.horizontal)
                     }
                 }

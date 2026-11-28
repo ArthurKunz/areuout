@@ -19,7 +19,8 @@ struct PartiesView: View {
     @State private var hosting: [PartySummary] = []
     @State private var isLoading = true
     @State private var loadFailed = false
-    @State private var selected: PartySummary?
+    @State private var selected: OpenedParty?
+    @Namespace private var zoom
     @State private var filter = PartyFilter()
     @State private var day: Date?
 
@@ -52,12 +53,19 @@ struct PartiesView: View {
                 }
             }
             .padding(.bottom, 24)
+            // Laden → Inhalt blendet über, Filter und Tag ordnen die Reihen gleitend neu.
+            .motion(value: isLoading)
+            .motion(.snappy, value: day)
+            .motion(.snappy, value: filter)
         }
         .background(Color.appBackground)
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
-        .sheet(item: $selected) { party in
-            PartyDetailView(partyID: party.id) { feed.changed() }
+        .environment(\.zoomNamespace, zoom)
+        .environment(\.createSource, ZoomSource(row: "create-parties"))
+        .sheet(item: $selected) { opened in
+            PartyDetailView(partyID: opened.party.id) { feed.changed() }
+                .zoomDestination(opened.id, in: zoom)
         }
     }
 
@@ -87,12 +95,13 @@ struct PartiesView: View {
 
     @ViewBuilder
     private var sections: some View {
-        let open: (PartySummary) -> Void = { selected = $0 }
+        // Jede Reihe öffnet unter ihrem Namen, damit die Party aus genau dieser Karte zoomt.
+        let open: (String) -> (PartySummary) -> Void = { row in { selected = OpenedParty(party: $0, row: row) } }
 
         if let next = nextParty {
             VStack(alignment: .leading, spacing: 10) {
                 SectionTitle(text: "Deine nächste Party")
-                Button { open(next) } label: {
+                Button { open("Next")(next) } label: {
                     PhotoCard(
                         party: next,
                         ratio: 1.8,
@@ -104,36 +113,37 @@ struct PartiesView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .zoomSource(ZoomSource(row: "Next", party: next.id), in: zoom, cornerRadius: 24)
                 .padding(.horizontal, 20)
             }
         }
 
         if !shownUpcoming.isEmpty {
-            CardRow(title: "Upcoming", parties: shownUpcoming, open: open) { party in
+            CardRow(title: "Upcoming", parties: shownUpcoming, open: open("Upcoming")) { party in
                 PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate))
             }
         }
 
         if let highlights {
-            HighlightsSection(month: highlights.month, parties: highlights.parties, open: open)
+            HighlightsSection(month: highlights.month, parties: highlights.parties, open: open("Highlights"))
         }
 
         let clubs = shownUpcoming.filter { $0.category == "club" }
         if !clubs.isEmpty {
-            CardRow(title: "Clubs", parties: clubs, open: open) { party in
+            CardRow(title: "Clubs", parties: clubs, open: open("Clubs")) { party in
                 PhotoCard(party: party, caption: party.organizer)
             }
         }
 
         let privateParties = shownUpcoming.filter { !$0.isPublic }
         if !privateParties.isEmpty {
-            CardRow(title: "Private Parties", parties: privateParties, open: open) { party in
+            CardRow(title: "Private Parties", parties: privateParties, open: open("Private Parties")) { party in
                 PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate), showsHost: true)
             }
         }
 
-        GoingRow(parties: shownGoing, open: open, explore: openExplore)
-        HostingRow(title: "Meine Parties", parties: shownHosting, open: open, create: create)
+        GoingRow(parties: shownGoing, open: open("Going"), explore: openExplore)
+        HostingRow(title: "Meine Parties", parties: shownHosting, open: open("Meine Parties"), create: create)
     }
 
     // MARK: Daten

@@ -23,6 +23,7 @@ struct DateFilterBar: View {
                 }
             }
             .padding(.vertical, 4)
+            .motion(.snappy, value: day)
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, 20, for: .scrollContent)
