@@ -362,13 +362,15 @@ struct PartyDetailView: View {
         if let motto = detail.motto {
             items.append(DetailCardItem(icon: "lightbulb.fill", color: .iconMotto, title: "Motto", value: motto, isHalf: true))
         }
-        // Die Gästeliste sieht der Host immer, Gäste nur bei privaten Partys (der Server prüft
-        // dasselbe: private.may_see_guest_list). Die Zahl der Zusagen sehen alle.
-        let maySeeGuests = role == .host || (role == .guest && !detail.isPublic)
-        items.append(DetailCardItem(
-            icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
-            link: maySeeGuests ? ("Gästeliste anzeigen", { showGuests = true }) : nil
-        ))
+        // Bei öffentlichen Partys gibt es die Teilnehmer-Karte nur für den Host. Bei privaten
+        // sehen sie alle; Fremde ohne Link zur Liste (Arthur, 2026-11-28; der Server prüft die
+        // Namen selbst: private.may_see_guest_list).
+        if role == .host || !detail.isPublic {
+            items.append(DetailCardItem(
+                icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
+                link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
+            ))
+        }
         if let description = detail.description {
             items.append(DetailCardItem(icon: "text.alignleft", color: .iconDescription, title: "Beschreibung", value: description))
         }

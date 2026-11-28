@@ -355,8 +355,9 @@ request. Members (host, any RSVP) read everything.
   nothing else. **Private party:** for every viewer, a stranger included (App Redesign
   3.6; the native app offers strangers no link). **Public party:** the host only,
   everyone else gets no rows (Arthur, 2026-11-28; `private.may_see_guest_list`, also in
-  `get_party_guests` and the three `get_event_attendees*` functions). The RSVP counts
-  stay visible. Not covered: poll voters below. Same rows as `get_party_guests` (section 8), which stays unchanged and
+  `get_party_guests` and the three `get_event_attendees*` functions). The native app shows
+  the whole `Teilnehmer` card of a public party to the host only; the count functions are
+  unchanged. Not covered: poll voters below. Same rows as `get_party_guests` (section 8), which stays unchanged and
   still shortens last names without access; the host name in `get_party_detail` and the
   map functions is still shortened that way too, until the Explore step decides it.
   `SECURITY DEFINER`, `authenticated` only.
