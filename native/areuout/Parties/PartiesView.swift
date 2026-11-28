@@ -48,7 +48,7 @@ struct PartiesView: View {
                     )
                     .padding(.top, 40)
                 } else {
-                    sections
+                    VStack(alignment: .leading, spacing: 36) { sections }
                 }
             }
             .padding(.bottom, 24)
