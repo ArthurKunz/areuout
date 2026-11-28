@@ -185,6 +185,7 @@ struct PartyDetailView: View {
                     isFull: model.isFull,
                     isBusy: isAnswering,
                     join: { Task { await answer(.going) } },
+                    waitlist: { Task { await answer(.waitlisted) } },
                     request: { Task { await requestToJoin() } }
                 )
             }
@@ -300,7 +301,9 @@ struct PartyDetailView: View {
             }
             .font(.subheadline)
             if role == .guest || hasInviteAccess, !model.isCancelled {
-                RSVPPicker(status: model.myStatus) { status in Task { await answer(status) } }
+                RSVPPicker(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
+                    Task { await answer(status) }
+                }
                     .disabled(isAnswering)
             }
             if model.agent?.cancelledAt != nil {
@@ -415,6 +418,7 @@ struct PartyDetailView: View {
         let going = model.counts?.goingCount ?? model.agent?.goingCount ?? 0
         var text = going == 1 ? "1 zugesagt" : "\(going) zugesagt"
         if let max = detail.maxGuests { text += " · max. \(max)" }
+        if let waiting = model.counts?.waitlistCount, waiting > 0 { text += " · \(waiting) auf der Warteliste" }
         return text
     }
 

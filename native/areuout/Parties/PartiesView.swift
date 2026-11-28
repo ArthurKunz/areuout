@@ -261,7 +261,7 @@ extension PartySummary {
             """
         }
         let json = "[" + [
-            party(1, "Alfreds Hausparty", image: 2, hours: 5, isPublic: false, host: ("Alfred", "Klemm"), status: "going", category: "house"),
+            party(1, "Alfreds Hausparty", image: 2, hours: 5, isPublic: false, host: ("Alfred", "Klemm"), status: "waitlisted", category: "house"),
             party(2, "Open-air Velvet", image: 3, hours: 50, isPublic: true, host: ("areuout", ""), status: "going", category: "open_air", organizer: "Velvet"),
             party(3, "Halloweenparty", image: 4, hours: 80, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Velvet"),
             party(4, "Techno Night", image: 5, hours: 120, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Twenty-One"),

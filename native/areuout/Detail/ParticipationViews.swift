@@ -46,35 +46,59 @@ struct CardLink: View {
 
 // MARK: Zusage
 
-/// Der Slider `zugesagt` · `vielleicht` · `abgesagt` für Gäste (Native Redesign 5.5).
+/// Der Slider `zugesagt` · `vielleicht` · `abgesagt` für Gäste (Native Redesign 5.5). Bei voller
+/// Party steht `Warteliste` an der Stelle von `zugesagt`, darunter die eigene Stelle.
 struct RSVPPicker: View {
     let status: RSVPStatus?
+    var isFull = false
+    var waitlistPosition: Int?
     let onChange: (RSVPStatus) -> Void
 
+    private var options: [RSVPStatus] {
+        let first: RSVPStatus = status == .waitlisted || (isFull && status != .going) ? .waitlisted : .going
+        return [first, .maybe, .notGoing]
+    }
+
     var body: some View {
-        Picker("Deine Antwort", selection: Binding(get: { status }, set: { if let new = $0 { onChange(new) } })) {
-            ForEach(RSVPStatus.allCases) { option in
-                Label(option.label, systemImage: option.icon).tag(Optional(option))
+        VStack(spacing: 8) {
+            Picker("Deine Antwort", selection: Binding(get: { status }, set: { if let new = $0 { onChange(new) } })) {
+                ForEach(options) { option in
+                    Label(option.label, systemImage: option.icon).tag(Optional(option))
+                }
+            }
+            .pickerStyle(.segmented)
+            if status == .waitlisted, let waitlistPosition {
+                Label("Du bist Nr. \(waitlistPosition) auf der Warteliste", systemImage: "clock")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(.secondaryLabel))
+            } else if isFull, status != .going {
+                Text("Die Party ist voll. Auf der Warteliste rückst du automatisch nach, sobald ein Platz frei wird.")
+                    .font(.footnote)
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .multilineTextAlignment(.center)
             }
         }
-        .pickerStyle(.segmented)
         .padding(.top, 4)
     }
 }
 
-/// Der Knopf unten für alle ohne Antwort (Join Request, App Redesign 3.5).
+/// Der Knopf unten für alle ohne Antwort (Join Request, App Redesign 3.5). Volle öffentliche
+/// Party: Warteliste. Volle private Party: Anfragen bleibt gesperrt (Warteliste Plan D2).
 struct JoinBar: View {
     let isPublic: Bool
     let isRequested: Bool
     let isFull: Bool
     let isBusy: Bool
     let join: () -> Void
+    let waitlist: () -> Void
     let request: () -> Void
 
     var body: some View {
         Group {
             if isRequested {
                 bar("Warten auf Bestätigung", enabled: false) {}
+            } else if isFull && isPublic {
+                bar("Auf Warteliste setzen", enabled: true, action: waitlist)
             } else if isFull {
                 bar("Diese Party ist voll", enabled: false) {}
             } else if isPublic {
@@ -236,6 +260,8 @@ struct GuestListSheet: View {
     let isHost: Bool
     var onChange: () -> Void = {}
 
+    /// Nur im Simulator ohne Login (-uiPreviewGuests).
+    var sample: [GuestRow]?
     @State private var guests: [GuestRow] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -251,6 +277,7 @@ struct GuestListSheet: View {
                         if let maxGuests { tile("Max. Teilnehmer", "max. \(maxGuests)") }
                         tile("Vielleicht", count(.maybe))
                         tile("Abgesagt", count(.notGoing))
+                        if count(.waitlisted) != "0" { tile("Warteliste", count(.waitlisted)) }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -266,6 +293,13 @@ struct GuestListSheet: View {
                             PersonRow(name: guest.name, avatarURL: guest.avatarURL, avatarColor: guest.avatarColor,
                                       first: guest.firstname, last: guest.lastname)
                             Spacer()
+                            // Die Wartenden kommen vom Server in ihrer Reihenfolge.
+                            if guest.status == RSVPStatus.waitlisted.rawValue,
+                               let place = guests.filter({ $0.status == guest.status }).firstIndex(where: { $0.userID == guest.userID }) {
+                                Text("Nr. \(place + 1)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
                             Image(systemName: RSVPStatus(rawValue: guest.status)?.icon ?? "circle")
                                 .foregroundStyle(.secondary)
                         }
@@ -333,6 +367,7 @@ struct GuestListSheet: View {
 
     private func load() async {
         defer { isLoading = false }
+        if let sample { guests = sample; return }
         guests = (try? await Participation.guestList(party: partyID)) ?? []
     }
 

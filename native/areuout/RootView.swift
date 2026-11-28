@@ -13,8 +13,13 @@ struct RootView: View {
             PartiesView(openProfile: {}, sample: PartySummary.samples())
                 .environment(ProfileStore())
                 .environment(PartyFeed())
-        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewDetail") {
-            PartyDetailView(model: .sample()).environment(ProfileStore())
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetail") {
+            let arguments = ProcessInfo.processInfo.arguments
+            let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
+            PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGuests") {
+            GuestListSheet(partyID: UUID(), maxGuests: 3, isHost: true, sample: GuestRow.samples())
+                .environment(ProfileStore())
         } else {
             content
         }

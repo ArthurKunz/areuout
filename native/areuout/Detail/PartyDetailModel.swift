@@ -68,7 +68,7 @@ nonisolated struct PartyDetail: Decodable {
 
     /// Hat der Nutzer eine Antwort (auch abgesagt)? Dann ist er Gast.
     var hasAnswer: Bool {
-        ["going", "maybe", "not_going"].contains(myStatus ?? "")
+        ["going", "maybe", "not_going", "waitlisted"].contains(myStatus ?? "")
     }
 }
 
@@ -89,11 +89,13 @@ nonisolated struct RSVPCounts: Decodable {
     let goingCount: Int
     let maybeCount: Int
     let notGoingCount: Int
+    var waitlistCount: Int?
 
     enum CodingKeys: String, CodingKey {
         case goingCount = "going_count"
         case maybeCount = "maybe_count"
         case notGoingCount = "not_going_count"
+        case waitlistCount = "waitlist_count"
     }
 }
 
@@ -128,23 +130,32 @@ final class PartyDetailModel {
     private(set) var isGone = false
     private(set) var polls: [PollData] = []
     private(set) var requests: [JoinRequestRow] = []
-    /// Nur für Fremde mit Teilnehmer-Grenze: ist noch Platz?
+    /// Teilnehmer-Grenze erreicht (für alle außer dem Host, der nicht antwortet). Wer selbst
+    /// zugesagt hat, hat immer Platz (party_has_room).
     private(set) var isFull = false
+    /// Die eigene Stelle auf der Warteliste.
+    private(set) var waitlistPosition: Int?
 
     init(partyID: UUID) {
         self.partyID = partyID
     }
 
     #if DEBUG
-    /// Nur zum Ansehen im Simulator ohne Login (Startargument -uiPreviewDetail).
-    static func sample() -> PartyDetailModel {
+    /// Nur im Simulator ohne Login: die Rolle, die die Vorschau zeigen soll.
+    private var previewRole: Role?
+
+    /// Nur zum Ansehen im Simulator ohne Login (Startargument -uiPreviewDetail, danach
+    /// wahlweise `full`, `waitlisted` oder `host` für die Warteliste).
+    static func sample(variant: String? = nil) -> PartyDetailModel {
+        let isPublic = variant != nil
+        let status = variant == "waitlisted" ? "\"waitlisted\"" : variant == nil ? "\"going\"" : "null"
         let json = """
         {"id":"00000000-0000-4000-8000-000000000001","host_id":"00000000-0000-4000-8000-000000000002",
          "host_firstname":"Arthur","host_lastname":"Kunz","host_avatar_url":null,"host_avatar_color":"#1E5CFF",
          "title":"Hausparty","description":"Ich feier meinen 18. Geburtstag. Wir feiern im Hinterhof.",
-         "motto":"Halloween","dresscode":"gruselig","event_date":"2026-11-26T10:00:00+00:00",
-         "ends_at":null,"background_url":"/backgrounds/bg-1.jpg","max_guests":50,"price":5.5,"is_public":false,
-         "lat":51.33,"lng":12.38,"is_exact":true,"location":"Bretschneiderstraße 14","my_status":"going",
+         "motto":"Halloween","dresscode":"gruselig","event_date":"2026-12-26T19:00:00+00:00",
+         "ends_at":null,"background_url":"/backgrounds/bg-1.jpg","max_guests":\(isPublic ? 12 : 50),"price":5.5,"is_public":\(isPublic),
+         "lat":51.33,"lng":12.38,"is_exact":true,"location":"Bretschneiderstraße 14","my_status":\(status),
          "website_url":"https://example.com","organizer_name":null,"category":"house","category_other":null,
          "is_all_day":false,"website_title":"Tickets"}
         """
@@ -152,7 +163,17 @@ final class PartyDetailModel {
         decoder.dateDecodingStrategy = .iso8601
         let model = PartyDetailModel(partyID: UUID())
         model.detail = try? decoder.decode(PartyDetail.self, from: Data(json.utf8))
-        model.counts = RSVPCounts(goingCount: 12, maybeCount: 3, notGoingCount: 1)
+        model.counts = isPublic
+            ? RSVPCounts(goingCount: 12, maybeCount: 4, notGoingCount: 2, waitlistCount: 3)
+            : RSVPCounts(goingCount: 12, maybeCount: 3, notGoingCount: 1)
+        model.isFull = isPublic
+        model.waitlistPosition = variant == "waitlisted" ? 2 : nil
+        model.previewRole = switch variant {
+        case "host": .host
+        case "full": .stranger
+        case "waitlisted": .guest
+        default: nil
+        }
         return model
     }
     #endif
@@ -160,6 +181,9 @@ final class PartyDetailModel {
     /// Partys des Agents verwaltet ein Admin wie ein Host; sie bleiben beim Systemkonto
     /// "areuout" (entschieden 2026-11-22).
     func role(for userID: UUID?, isAdmin: Bool = false) -> Role {
+        #if DEBUG
+        if let previewRole { return previewRole }
+        #endif
         guard let detail else { return .stranger }
         if detail.hostID == userID { return .host }
         if isAdmin && isAgentEvent { return .host }
@@ -198,12 +222,13 @@ final class PartyDetailModel {
             guard !isAgentEvent else { break }
             inviteCode = try? await supabase.rpc("get_party_invite_code", params: ["p_event_id": partyID]).execute().value
             requests = (try? await Participation.requests(party: partyID)) ?? []
-        case .stranger:
+        case .stranger, .guest:
             if detail?.maxGuests != nil, let userID {
                 isFull = !(await Participation.hasRoom(party: partyID, user: userID))
+            } else {
+                isFull = false
             }
-        case .guest:
-            break
+            waitlistPosition = myStatus == .waitlisted ? await Participation.waitlistPosition(party: partyID) : nil
         }
     }
 

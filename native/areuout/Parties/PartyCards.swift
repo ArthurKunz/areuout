@@ -215,7 +215,8 @@ struct GoingRow: View {
                 ratio: 1,
                 blurFrom: 0.35,
                 subtitle: "\(party.hostName) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
-                showsHost: true
+                showsHost: true,
+                trailingLabel: party.myStatus == "waitlisted" ? "Warteliste" : nil
             )
         } trailing: {
             if parties.isEmpty {
