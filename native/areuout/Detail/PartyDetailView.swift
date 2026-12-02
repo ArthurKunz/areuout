@@ -395,17 +395,17 @@ struct PartyDetailView: View {
             items.append(DetailCardItem(icon: "tag.fill", color: .iconCategory, title: "Kategorie", value: category, isHalf: true))
         }
         if let price = detail.price {
-            items.append(DetailCardItem(icon: "eurosign", color: .iconParticipants, title: "Preis", value: PartyFormat.price(price), isHalf: true))
+            items.append(DetailCardItem(icon: "eurosign", color: .iconPrice, title: "Preis", value: PartyFormat.price(price), isHalf: true))
         }
         if let website = detail.websiteURL, let url = URL(string: website) {
             items.append(DetailCardItem(
-                icon: "link", color: .iconParticipants, title: "Website",
+                icon: "link", color: .iconWebsite, title: "Website",
                 value: detail.websiteTitle ?? url.host(),
                 link: ("Öffnen", { openURL(url) })
             ))
         }
         if let organizer = detail.organizerName ?? model.agent?.organizerName {
-            items.append(DetailCardItem(icon: "person.crop.square.fill", color: .iconParticipants, title: "Veranstalter", value: organizer))
+            items.append(DetailCardItem(icon: "person.crop.square.fill", color: .iconOrganizer, title: "Veranstalter", value: organizer))
         }
         return items
     }
@@ -583,9 +583,10 @@ private struct NewLinkSheet: View {
                 .foregroundStyle(.secondary)
             if let url {
                 ShareLink(item: url) {
-                    Text("Teilen").frame(maxWidth: .infinity)
+                    Text("Teilen").frame(maxWidth: .infinity).foregroundStyle(Color.appOnPrimaryButton)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.appPrimaryButton)
                 .buttonBorderShape(.capsule)
                 .controlSize(.extraLarge)
             }

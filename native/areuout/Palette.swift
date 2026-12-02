@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Farbrollen aus Native Redesign Abschnitt 9. Die Akzentfarbe (Elektroblau #1E5CFF) ist
-/// AccentColor im Asset-Katalog und kommt über .tint / .accentColor.
+/// Farbrollen aus Native Redesign Abschnitt 9. Die Akzentfarbe ist AccentColor im
+/// Asset-Katalog und kommt über .tint / .accentColor. Vorerst keine Markenfarbe: hell fast
+/// Schwarz (#1C1C1E), dunkel Weiß. Das Elektroblau #1E5CFF ist raus (Arthur 2026-12-02).
 ///
 /// Jede Rolle hat einen hellen und einen dunklen Wert. Die dunklen Werte folgen Apples
 /// Systemfarben für gruppierte Listen: Hintergrund Schwarz, Flächen #1C1C1E, Grautöne aus
@@ -15,8 +16,14 @@ extension Color {
     /// Schrift und Kreisel auf `appPrimaryButton`.
     static let appOnPrimaryButton = Color(light: 0xFFFFFF, dark: 0x000000)
     static let appPlaceholder = Color(light: 0xC4C4C6, dark: 0x48484A)
+    /// Feiner Rand um Foto-Karten wie bei Apple TV: hebt die Kante vom Hintergrund ab,
+    /// vor allem bei dunklen Bildern im Dark Mode (Arthur 2026-12-02).
+    static let appCardBorder = Color(light: 0x000000, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.18)
     static let appDestructive = Color(light: 0xEA3323, dark: 0xFF453A)
-    static let brandTint = Color(hex: 0x6E93FF)
+    /// Tab-Leiste wie bei Netflix: aktiver Tab strahlend Weiß (hell Schwarz). Die anderen
+    /// dunkel in Hellgrau, hell in Dunkelgrau (Arthur 2026-12-02).
+    static let appTabSelected = Color(light: 0x000000, dark: 0xFFFFFF)
+    static let appTabInactive = Color(light: 0x48484A, dark: 0xB4B4B9)
     /// Hinterlegung eines gewählten Tabs in der Tab-Leiste.
     static let appSelectedFill = Color(light: 0x000000, lightAlpha: 0.07, dark: 0xFFFFFF, darkAlpha: 0.14)
     /// Die gedrehten Flächen im Hintergrund der Startseite.
@@ -25,16 +32,22 @@ extension Color {
     static let appGlassTint = Color(light: 0xD9D9D9, dark: 0x3A3A3C)
 
     // Icon-Farben der Karten und Module. Weißes Symbol auf der Farbe, darum in beiden Modi gleich.
-    static let iconDate = Color(hex: 0xC83E2E)
-    static let iconTime = Color(hex: 0x65C466)
-    static let iconLocation = Color(hex: 0x6E93FF)
-    static let iconCategory = Color(hex: 0x5AC5B3)
-    static let iconMotto = Color(hex: 0xC7622E)
-    static let iconDresscode = Color(hex: 0xB13A73)
-    static let iconPoll = Color(hex: 0x744AC0)
-    static let iconQuestion = Color(hex: 0xF7CE46)
-    static let iconParticipants = Color(hex: 0x1E5CFF)
-    static let iconDescription = Color(hex: 0x9A7B5B)
+    // Jedes Symbol hat seine eigene Farbe, gleichmäßig über den Farbkreis verteilt, damit sich
+    // keine zwei im Ton ähneln (Arthur 2026-12-02). Reihenfolge = Farbkreis.
+    static let iconDate = Color(hex: 0xC83E2E)          // Rot
+    static let iconMotto = Color(hex: 0xF29A2E)         // Orange
+    static let iconQuestion = Color(hex: 0xF7CE46)      // Gelb
+    static let iconPrice = Color(hex: 0xA3C93A)         // Limette
+    static let iconTime = Color(hex: 0x65C466)          // Grün
+    static let iconCategory = Color(hex: 0x5AC5B3)      // Türkis
+    static let iconWebsite = Color(hex: 0x3AB7E8)       // Cyan
+    static let iconLocation = Color(hex: 0x6E93FF)      // Hellblau
+    static let iconOrganizer = Color(hex: 0x5E5CE6)     // Indigo
+    static let iconPoll = Color(hex: 0xA855D8)          // Lila
+    static let iconDresscode = Color(hex: 0xB13A73)     // Magenta
+    static let iconParticipants = Color(hex: 0xF27BA6)  // Rosa
+    static let iconDescription = Color(hex: 0x9A7B5B)   // Braun
+    static let iconRequests = Color(hex: 0x8E8E93)      // Grau
 
     /// Aus "#RRGGBB", wie profiles.avatar_color es speichert.
     init(hexString: String) {

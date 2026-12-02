@@ -180,7 +180,7 @@ private struct BottomBar: View {
                 Text(tab.title)
                     .font(.system(size: 10, weight: .semibold))
             }
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .foregroundStyle(isSelected ? Color.appTabSelected : Color.appTabInactive)
             .frame(maxWidth: .infinity)
             .frame(height: 54)
             .background {

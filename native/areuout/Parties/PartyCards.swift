@@ -89,9 +89,21 @@ struct PhotoCard: View {
                 .padding(10)
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .cardBorder(cornerRadius: cornerRadius)
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// 1 pt Hairline innen an der Kante, wie bei den Karten in Apple TV.
+    func cardBorder(cornerRadius: CGFloat) -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Color.appCardBorder, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -123,6 +135,7 @@ struct PlaceholderCard: View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.appPlaceholder)
+                .cardBorder(cornerRadius: 20)
                 .aspectRatio(ratio, contentMode: .fit)
                 .overlay {
                     switch kind {

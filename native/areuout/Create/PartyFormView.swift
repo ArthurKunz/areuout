@@ -161,12 +161,12 @@ struct PartyFormView: View {
                 preview: draft.cleanedPolls.isEmpty ? nil : AnyView(PollsPreview(polls: draft.cleanedPolls))
             )
             .zoomSource(Editor.polls, in: zoom, cornerRadius: 22)
-            module("eurosign", .iconParticipants, "Preis", draft.price.map { PartyFormat.price($0) }, .price) { draft.price = nil }
-            module("link", .iconParticipants, "Website", draft.websiteTitle ?? draft.websiteURL, .website) {
+            module("eurosign", .iconPrice, "Preis", draft.price.map { PartyFormat.price($0) }, .price) { draft.price = nil }
+            module("link", .iconWebsite, "Website", draft.websiteTitle ?? draft.websiteURL, .website) {
                 draft.websiteURL = nil
                 draft.websiteTitle = nil
             }
-            module("person.crop.square.fill", .iconParticipants, "Veranstalter", draft.organizer, .organizer) { draft.organizer = nil }
+            module("person.crop.square.fill", .iconOrganizer, "Veranstalter", draft.organizer, .organizer) { draft.organizer = nil }
         }
     }
 

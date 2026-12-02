@@ -114,12 +114,13 @@ struct JoinBar: View {
     private func bar(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Text(title).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(.white) }
+                Text(title).foregroundStyle(Color.appOnPrimaryButton).opacity(isBusy ? 0 : 1)
+                if isBusy { ProgressView().tint(Color.appOnPrimaryButton) }
             }
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glassProminent)
+        .tint(Color.appPrimaryButton)
         .buttonBorderShape(.capsule)
         .controlSize(.extraLarge)
         .disabled(!enabled || isBusy)
@@ -134,7 +135,7 @@ struct RequestsCard: View {
     let decline: (JoinRequestRow) -> Void
 
     var body: some View {
-        DetailCardChrome(icon: "person.badge.clock.fill", color: .iconParticipants, title: "Anfragen") {
+        DetailCardChrome(icon: "person.badge.clock.fill", color: .iconRequests, title: "Anfragen") {
             ForEach(requests) { request in
                 HStack(spacing: 10) {
                     AvatarView(
@@ -154,8 +155,11 @@ struct RequestsCard: View {
                     .accessibilityLabel("Ablehnen")
                     Button { accept(request) } label: {
                         Image(systemName: "checkmark").fontWeight(.semibold)
+
+                            .foregroundStyle(Color.appOnPrimaryButton)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(Color.appPrimaryButton)
                     .accessibilityLabel("Annehmen")
                 }
                 .controlSize(.regular)
