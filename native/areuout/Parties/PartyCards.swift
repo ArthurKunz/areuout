@@ -33,7 +33,8 @@ struct BlurredPhoto: View {
     }
 }
 
-/// Foto-Karte: Bild mit Weichzeichnung, unten links kleine Zeile, Titel, zweite kleine Zeile.
+/// Foto-Karte: Bild mit Weichzeichnung, unten links Titel und darunter eine Unterzeile, wie bei
+/// Apple Music: beide gleich groß, Titel halbfett, Unterzeile normal und gedämpft (Arthur 2026-12-02).
 /// Oben links wahlweise das Profilbild des Hosts oder ein Label, unten rechts ein Label.
 struct PhotoCard: View {
     let party: PartySummary
@@ -41,9 +42,9 @@ struct PhotoCard: View {
     var ratio: CGFloat = 0.68
     var cornerRadius: CGFloat = 20
     var blurFrom: CGFloat = 0.4
-    var caption: String?
     var subtitle: String?
-    var titleFont: Font = .subheadline.bold()
+    /// `.large` für die großen Karten (Highlights, nächste Party), sonst `.regular`.
+    var size: Size = .regular
     var showsHost = false
     var topLabel: String?
     var trailingLabel: String?
@@ -54,13 +55,10 @@ struct PhotoCard: View {
             .background { BlurredPhoto(url: party.imageURL, blurFrom: blurFrom) }
             .overlay(alignment: .bottomLeading) {
                 HStack(alignment: .bottom, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let caption {
-                            Text(caption).font(.caption2.weight(.medium)).opacity(0.9)
-                        }
-                        Text(party.title).font(titleFont)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(party.title).font(size.font.weight(.semibold))
                         if let subtitle {
-                            Text(subtitle).font(.caption2.weight(.medium)).opacity(0.9)
+                            Text(subtitle).font(size.font).opacity(0.7)
                         }
                     }
                     .lineLimit(1)
@@ -93,6 +91,18 @@ struct PhotoCard: View {
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityElement(children: .combine)
+    }
+
+    enum Size {
+        case regular, large
+
+        /// Titel und Unterzeile teilen sich die Größe, nur das Gewicht unterscheidet sie.
+        var font: Font {
+            switch self {
+            case .regular: .footnote
+            case .large: .title3
+            }
+        }
     }
 }
 
@@ -254,7 +264,7 @@ struct HostingRow: View {
 
     var body: some View {
         CardRow(title: title, parties: parties, open: open) { party in
-            PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate))
+            PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
         } trailing: {
             PlaceholderCard(kind: .create, action: create)
         }
@@ -282,7 +292,7 @@ struct HighlightsSection: View {
                                 cornerRadius: 28,
                                 blurFrom: 0.55,
                                 subtitle: "\(party.organizer) · \(PartyFormat.shortDay(party.eventDate))",
-                                titleFont: .title2.bold(),
+                                size: .large,
                                 topLabel: "\(index + 1) von \(parties.count)"
                             )
                         }

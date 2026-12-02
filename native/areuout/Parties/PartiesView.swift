@@ -110,7 +110,7 @@ struct PartiesView: View {
                         cornerRadius: 24,
                         blurFrom: 0.3,
                         subtitle: "\(next.hostName) · \(PartyFormat.dayAndTime(next.eventDate, allDay: next.isAllDay ?? false))",
-                        titleFont: .title3.bold(),
+                        size: .large,
                         trailingLabel: PartyFormat.countdown(next.eventDate)
                     )
                 }
@@ -122,7 +122,7 @@ struct PartiesView: View {
 
         if !shownUpcoming.isEmpty {
             CardRow(title: "Upcoming", parties: shownUpcoming, open: open("Upcoming")) { party in
-                PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate))
+                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
             }
         }
 
@@ -133,14 +133,14 @@ struct PartiesView: View {
         let clubs = shownUpcoming.filter { $0.category == "club" }
         if !clubs.isEmpty {
             CardRow(title: "Clubs", parties: clubs, open: open("Clubs")) { party in
-                PhotoCard(party: party, caption: party.organizer)
+                PhotoCard(party: party, subtitle: party.organizer)
             }
         }
 
         let privateParties = shownUpcoming.filter { !$0.isPublic }
         if !privateParties.isEmpty {
             CardRow(title: "Private Parties", parties: privateParties, open: open("Private Parties")) { party in
-                PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate), showsHost: true)
+                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate), showsHost: true)
             }
         }
 
