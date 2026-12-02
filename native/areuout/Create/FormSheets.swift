@@ -207,7 +207,7 @@ struct CategorySheet: View {
     @State private var selection: String?
     @State private var other = ""
 
-    private let options = [("house", "Hausparty"), ("birthday", "Geburtstag"), ("club", "Club"), ("bar", "Bar / Kneipe"), ("open_air", "Open-air"), ("festival", "Festival")]
+    private let options = [("house", "Hausparty"), ("birthday", "Geburtstag"), ("club", "Club"), ("school", "Schul- / Uni-Party"), ("open_air", "Open-air"), ("festival", "Festival")]
 
     var body: some View {
         let otherOK = !other.trimmingCharacters(in: .whitespaces).isEmpty && other.count <= PartyDraft.Limits.categoryOther

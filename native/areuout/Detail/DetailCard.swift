@@ -134,7 +134,7 @@ enum PartyFormat {
         case "house": "Hausparty"
         case "birthday": "Geburtstag"
         case "club": "Club"
-        case "bar": "Bar / Kneipe"
+        case "school": "Schul- / Uni-Party"
         case "open_air": "Open-air"
         case "festival": "Festival"
         case "other": other ?? "Etwas anderes"

@@ -955,7 +955,8 @@ backwards compatible: the web app and the App Store version 1.0 call the functio
 without the new parameters and ignore the new columns.
 
 - `events.category` (`house`, `club`, `open_air`, `festival`, `other`; since
-  `20261202203841` also `birthday` and `bar`) and
+  `20261202203841` also `birthday`, and since `20261202204320` `school`
+  instead of the briefly allowed `bar`) and
   `events.category_other` (1–20 characters, set exactly when the category is `other`).
   Optional in the database, because the web app and older parties have none; the native
   app requires it. Own `GRANT SELECT`, not tied to the address.
