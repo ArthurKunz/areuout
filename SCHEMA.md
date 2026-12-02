@@ -954,7 +954,8 @@ Applied as `20261120091233` and `20261120091320`. The native iOS app (vault:
 backwards compatible: the web app and the App Store version 1.0 call the functions
 without the new parameters and ignore the new columns.
 
-- `events.category` (`house`, `club`, `open_air`, `festival`, `other`) and
+- `events.category` (`house`, `club`, `open_air`, `festival`, `other`; since
+  `20261202203841` also `birthday` and `bar`) and
   `events.category_other` (1–20 characters, set exactly when the category is `other`).
   Optional in the database, because the web app and older parties have none; the native
   app requires it. Own `GRANT SELECT`, not tied to the address.

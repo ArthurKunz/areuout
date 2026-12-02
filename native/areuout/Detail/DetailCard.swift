@@ -132,7 +132,9 @@ enum PartyFormat {
     static func category(_ value: String?, other: String?) -> String? {
         switch value {
         case "house": "Hausparty"
+        case "birthday": "Geburtstag"
         case "club": "Club"
+        case "bar": "Bar / Kneipe"
         case "open_air": "Open-air"
         case "festival": "Festival"
         case "other": other ?? "Etwas anderes"

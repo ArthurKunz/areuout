@@ -204,7 +204,7 @@ struct PartyFilter: Equatable {
     var visibility: Set<String> = []
     var categories: Set<String> = []
 
-    static let categoryOptions = [("house", "Hausparty"), ("club", "Club"), ("open_air", "Open-air"), ("festival", "Festival"), ("other", "Sonstiges")]
+    static let categoryOptions = [("house", "Hausparty"), ("birthday", "Geburtstag"), ("club", "Club"), ("bar", "Bar / Kneipe"), ("open_air", "Open-air"), ("festival", "Festival"), ("other", "Sonstiges")]
 
     var isActive: Bool { !visibility.isEmpty || !categories.isEmpty }
 
