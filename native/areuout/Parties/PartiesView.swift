@@ -10,7 +10,9 @@ struct PartiesView: View {
     @Environment(PartyFeed.self) private var feed
     let openProfile: () -> Void
     var openExplore: () -> Void = {}
-    var create: () -> Void = {}
+    /// Nach dem Erstellen: die neue Party zeigt die Tab-Leiste.
+    var onCreated: (UUID) -> Void = { _ in }
+    @State private var showCreate = false
     /// Nur im Simulator ohne Login (-uiPreviewParties): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
@@ -62,7 +64,7 @@ struct PartiesView: View {
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
         .environment(\.zoomNamespace, zoom)
-        .environment(\.createSource, ZoomSource(row: "create-parties"))
+        .createPartySheet(isPresented: $showCreate, from: ZoomSource.createCard, in: zoom, onCreated: onCreated)
         .sheet(item: $selected) { opened in
             PartyDetailView(partyID: opened.party.id) { feed.changed() }
                 .zoomDestination(opened.id, in: zoom)
@@ -143,7 +145,7 @@ struct PartiesView: View {
         }
 
         GoingRow(parties: shownGoing, open: open("Going"), explore: openExplore)
-        HostingRow(title: "Meine Parties", parties: shownHosting, open: open("Meine Parties"), create: create)
+        HostingRow(title: "Meine Parties", parties: shownHosting, open: open("Meine Parties"), create: { showCreate = true })
     }
 
     // MARK: Daten

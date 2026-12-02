@@ -13,7 +13,9 @@ struct ProfileView: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
     var openExplore: () -> Void = {}
-    var create: () -> Void = {}
+    /// Nach dem Erstellen: die neue Party zeigt die Tab-Leiste.
+    var onCreated: (UUID) -> Void = { _ in }
+    @State private var showCreate = false
     @State private var going: [PartySummary] = []
     @State private var hosting: [PartySummary] = []
     @State private var selected: OpenedParty?
@@ -53,7 +55,7 @@ struct ProfileView: View {
             .listRowInsets(EdgeInsets())
 
             Section {
-                HostingRow(title: "Deine Parties", parties: hosting, open: { selected = OpenedParty(party: $0, row: "Deine Parties") }, create: create)
+                HostingRow(title: "Deine Parties", parties: hosting, open: { selected = OpenedParty(party: $0, row: "Deine Parties") }, create: { showCreate = true })
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -62,7 +64,7 @@ struct ProfileView: View {
         .scrollContentBackground(.hidden)
         .background(Color.appBackground)
         .environment(\.zoomNamespace, zoom)
-        .environment(\.createSource, ZoomSource(row: "create-profile"))
+        .createPartySheet(isPresented: $showCreate, from: ZoomSource.createCard, in: zoom, onCreated: onCreated)
         .motion(value: going.map(\.id) + hosting.map(\.id))
         .task(id: feed.version) { await loadParties() }
         .sheet(item: $selected) { opened in

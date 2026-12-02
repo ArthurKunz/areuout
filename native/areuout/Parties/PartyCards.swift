@@ -128,15 +128,14 @@ struct PlaceholderCard: View {
     let kind: Kind
     var ratio: CGFloat = 0.68
     let action: () -> Void
-    @Environment(\.createNamespace) private var createZoom
-    @Environment(\.createSource) private var createSource
+    @Environment(\.zoomNamespace) private var zoom
 
     var body: some View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.appPlaceholder)
-                .cardBorder(cornerRadius: 20)
                 .aspectRatio(ratio, contentMode: .fit)
+                .cardBorder(cornerRadius: 20)
                 .overlay {
                     switch kind {
                     case .create:
@@ -155,8 +154,9 @@ struct PlaceholderCard: View {
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
-        // Das Erstellen-Sheet wächst aus dem Plus (Herkunft).
-        .zoomSource(createSource, in: kind == .create && createSource != nil ? createZoom : nil)
+        // Das Erstellen-Sheet wächst aus dem Plus (Herkunft). Die Seite öffnet es selbst,
+        // damit Quelle und Sheet im selben Namespace liegen.
+        .zoomSource(ZoomSource.createCard, in: kind == .create ? zoom : nil)
         .accessibilityLabel(kind == .create ? "Party erstellen" : "Partys entdecken")
     }
 }

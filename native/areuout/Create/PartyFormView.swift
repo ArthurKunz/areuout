@@ -321,3 +321,31 @@ struct PollsPreview: View {
         .foregroundStyle(Color(.label))
     }
 }
+
+extension View {
+    /// Das Erstellen-Sheet, aus der getippten Quelle gezoomt. Die neue Party meldet es erst,
+    /// wenn das Sheet ganz zu ist: erst dann darf die Tab-Leiste die Party zeigen.
+    func createPartySheet(isPresented: Binding<Bool>, from source: ZoomSource, in namespace: Namespace.ID, onCreated: @escaping (UUID) -> Void) -> some View {
+        modifier(CreatePartySheet(isPresented: isPresented, source: source, namespace: namespace, onCreated: onCreated))
+    }
+}
+
+private struct CreatePartySheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let source: ZoomSource
+    let namespace: Namespace.ID
+    let onCreated: (UUID) -> Void
+    @State private var created: UUID?
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: {
+            if let created {
+                self.created = nil
+                onCreated(created)
+            }
+        }) {
+            PartyFormView(mode: .create) { id in created = id }
+                .zoomDestination(source, in: namespace)
+        }
+    }
+}
