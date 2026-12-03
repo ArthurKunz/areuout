@@ -116,6 +116,9 @@ import type { LegalDocument, LegalSection } from './types'
 // (push_party_changes, push_party_cancelled: going, maybe, waitlisted), Erinnerung 48 h vorher
 // (send_party_reminders: maybe und geöffneter Link ohne Antwort), Nachrücken.
 //
+// Nachtrag 03.12.2026: Kategorie (events.category, category_other, Migration 20261120091233)
+// in Abschnitt 4 und 6 ergänzt.
+//
 // Kein Analytics, kein Tracking, keine Werbe-Cookies — im ganzen Projekt kein einziger
 // Treffer. Deshalb braucht die App auch kein Cookie-Banner: die einzigen Cookies sind die
 // Auth-Cookies von Supabase, und die sind technisch notwendig (§ 25 Abs. 2 Nr. 2 TDDDG).
@@ -158,7 +161,7 @@ const SECTIONS: LegalSection[] = [
     paragraphs: [
       'Konto: deine E-Mail-Adresse, dein Passwort, der Zeitpunkt der Anmeldung und der letzten Anmeldung sowie die Information, ob deine E-Mail-Adresse bestätigt ist und ob du dich per E-Mail, über Google oder Apple anmeldest. Das Passwort wird ausschließlich als kryptografischer Hash gespeichert, niemals im Klartext — auch wir können es nicht lesen.',
       'Profil: Vorname, Nachname, eine Avatar-Farbe und, wenn du eines hochlädst, ein Profilbild.',
-      'Partys, die du erstellst: Titel, Beschreibung, Motto, Dresscode, Beginn mit Datum und Uhrzeit, ein optionales Ende, das auch an einem späteren Tag liegen kann, Adresse samt Kartenposition, ob die Party öffentlich oder privat ist, optionale maximale Gästezahl, ein optionaler Preis, ein optionaler Link zu einer Website, ein optionaler Veranstalter (frei eingegebener Text, zum Beispiel der Name eines Clubs oder einer Person), ein Hintergrundbild — entweder eines der vorgegebenen Motive oder ein eigenes Foto — sowie ein zufällig erzeugter Einladungscode und der Erstellzeitpunkt.',
+      'Partys, die du erstellst: Titel, die Kategorie, sofern angegeben (bei „Sonstiges" mit einem frei eingegebenen Text), Beschreibung, Motto, Dresscode, Beginn mit Datum und Uhrzeit, ein optionales Ende, das auch an einem späteren Tag liegen kann, Adresse samt Kartenposition, ob die Party öffentlich oder privat ist, optionale maximale Gästezahl, ein optionaler Preis, ein optionaler Link zu einer Website, ein optionaler Veranstalter (frei eingegebener Text, zum Beispiel der Name eines Clubs oder einer Person), ein Hintergrundbild — entweder eines der vorgegebenen Motive oder ein eigenes Foto — sowie ein zufällig erzeugter Einladungscode und der Erstellzeitpunkt.',
       'Teilnahme: deine Antwort auf eine Einladung (zugesagt, vielleicht, abgesagt oder, bei einer vollen Party, Warteliste) und der Zeitpunkt, zu dem du sie gegeben hast; stehst du auf einer Warteliste, auch seit wann, denn danach richtet sich deine Stelle. Öffnest du angemeldet einen Einladungslink, wird gespeichert, dass du ihn geöffnet hast, bis der Gastgeber den Link zurücksetzt oder dich von der Gästeliste entfernt. Damit wird dir die Adresse angezeigt. Fragst du bei einer privaten Party an, speichern wir die Anfrage und ihren Zeitpunkt, bis der Gastgeber sie annimmt oder ablehnt, die Party gelöscht wird oder du dein Konto löschst — auch über das Ende der Party hinaus.',
       'Umfragen: die Fragen und Antwortmöglichkeiten, die ein Gastgeber stellt, und deine Auswahl beziehungsweise dein Freitext dazu.',
       'Meldungen und Blockierungen: Meldest du eine Party, eine Antwort oder eine Person, speichern wir, wer wen gemeldet hat, die Party, den gewählten Grund, den Zeitpunkt, ob die Meldung erledigt ist, und bei einer Antwort ihren Wortlaut zum Zeitpunkt der Meldung. Blockierst du jemanden, speichern wir, wen du blockiert hast, und seit wann.',
@@ -185,7 +188,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '6. Wer deine Daten in der App sieht',
     paragraphs: [
-      'Angemeldete Personen sehen in der App alle Partys, die noch nicht vorbei sind, öffentliche wie private, mit Titel, Hintergrundbild, Datum, Uhrzeit und dem Vor- und Nachnamen und Bild des Gastgebers. Öffnen sie eine Party, sehen sie zusätzlich Beschreibung, Motto, Dresscode, Preis, Veranstalter und Gästezahl. Den Website-Link einer Party sehen dieselben Personen wie ihre Adresse.',
+      'Angemeldete Personen sehen in der App alle Partys, die noch nicht vorbei sind, öffentliche wie private, mit Titel, Hintergrundbild, Datum, Uhrzeit und dem Vor- und Nachnamen und Bild des Gastgebers. Öffnen sie eine Party, sehen sie zusätzlich Kategorie, Beschreibung, Motto, Dresscode, Preis, Veranstalter und Gästezahl. Den Website-Link einer Party sehen dieselben Personen wie ihre Adresse.',
       'Die Gästeliste einer Party zeigt Vorname, Nachname, Profilbild beziehungsweise Initialen und die Antwort auf die Einladung; wer auf der Warteliste steht, steht dort in der Reihenfolge der Warteliste. Bei einer privaten Party ist sie für jede angemeldete Person sichtbar, die die Party öffnet. Bei einer öffentlichen Party sieht sie nur der Gastgeber. Bei Events, die areuout selbst listet („gelistet von areuout"), zeigt die App keine Namen, nur die Zahl der Zusagen.',
       'Die Adresse und den genauen Punkt auf der Karte einer öffentlichen Party sieht jede angemeldete Person. Bei einer privaten Party sehen sie nur der Gastgeber, wer auf die Einladung geantwortet hat und wer den Einladungslink angemeldet geöffnet hat, bis der Gastgeber den Link zurücksetzt oder die Person von der Gästeliste entfernt. Alle anderen sehen einen ungefähren Punkt.',
       'Antworten auf Umfragen stehen mit Namen und Bild daneben. Bei einer öffentlichen Party sieht sie jede angemeldete Person, bei einer privaten Party nur der Gastgeber und wer auf die Einladung geantwortet hat.',
@@ -308,6 +311,6 @@ const SECTIONS: LegalSection[] = [
 
 export const DATENSCHUTZ: LegalDocument = {
   title: 'Datenschutz',
-  updated: '28. November 2026',
+  updated: '3. Dezember 2026',
   sections: SECTIONS,
 }
