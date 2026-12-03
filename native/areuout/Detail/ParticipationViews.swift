@@ -46,35 +46,59 @@ struct CardLink: View {
 
 // MARK: Zusage
 
-/// Der Slider `zugesagt` · `vielleicht` · `abgesagt` für Gäste (Native Redesign 5.5).
+/// Der Slider `zugesagt` · `vielleicht` · `abgesagt` für Gäste (Native Redesign 5.5). Bei voller
+/// Party steht `Warteliste` an der Stelle von `zugesagt`, darunter die eigene Stelle.
 struct RSVPPicker: View {
     let status: RSVPStatus?
+    var isFull = false
+    var waitlistPosition: Int?
     let onChange: (RSVPStatus) -> Void
 
+    private var options: [RSVPStatus] {
+        let first: RSVPStatus = status == .waitlisted || (isFull && status != .going) ? .waitlisted : .going
+        return [first, .maybe, .notGoing]
+    }
+
     var body: some View {
-        Picker("Deine Antwort", selection: Binding(get: { status }, set: { if let new = $0 { onChange(new) } })) {
-            ForEach(RSVPStatus.allCases) { option in
-                Label(option.label, systemImage: option.icon).tag(Optional(option))
+        VStack(spacing: 8) {
+            Picker("Deine Antwort", selection: Binding(get: { status }, set: { if let new = $0 { onChange(new) } })) {
+                ForEach(options) { option in
+                    Label(option.label, systemImage: option.icon).tag(Optional(option))
+                }
+            }
+            .pickerStyle(.segmented)
+            if status == .waitlisted, let waitlistPosition {
+                Label("Du bist Nr. \(waitlistPosition) auf der Warteliste", systemImage: "clock")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(.secondaryLabel))
+            } else if isFull, status != .going {
+                Text("Die Party ist voll. Auf der Warteliste rückst du automatisch nach, sobald ein Platz frei wird.")
+                    .font(.footnote)
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .multilineTextAlignment(.center)
             }
         }
-        .pickerStyle(.segmented)
         .padding(.top, 4)
     }
 }
 
-/// Der Knopf unten für alle ohne Antwort (Join Request, App Redesign 3.5).
+/// Der Knopf unten für alle ohne Antwort (Join Request, App Redesign 3.5). Volle öffentliche
+/// Party: Warteliste. Volle private Party: Anfragen bleibt gesperrt (Warteliste Plan D2).
 struct JoinBar: View {
     let isPublic: Bool
     let isRequested: Bool
     let isFull: Bool
     let isBusy: Bool
     let join: () -> Void
+    let waitlist: () -> Void
     let request: () -> Void
 
     var body: some View {
         Group {
             if isRequested {
                 bar("Warten auf Bestätigung", enabled: false) {}
+            } else if isFull && isPublic {
+                bar("Auf Warteliste setzen", enabled: true, action: waitlist)
             } else if isFull {
                 bar("Diese Party ist voll", enabled: false) {}
             } else if isPublic {
@@ -121,14 +145,21 @@ struct RequestsCard: View {
                     )
                     Text(request.name).font(.subheadline)
                     Spacer()
-                    Button("Ablehnen") { decline(request) }
-                        .buttonStyle(.bordered)
-                        .tint(Color(.label))
-                    Button("Annehmen") { accept(request) }
-                        .buttonStyle(.borderedProminent)
+                    // Kreuz und Haken statt Text: „Ablehnen“ und „Annehmen“ brachen in zwei Zeilen um.
+                    Button { decline(request) } label: {
+                        Image(systemName: "xmark").fontWeight(.semibold)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(Color(.label))
+                    .accessibilityLabel("Ablehnen")
+                    Button { accept(request) } label: {
+                        Image(systemName: "checkmark").fontWeight(.semibold)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityLabel("Annehmen")
                 }
-                .controlSize(.small)
-                .buttonBorderShape(.capsule)
+                .controlSize(.regular)
+                .buttonBorderShape(.circle)
             }
         }
     }
@@ -172,6 +203,8 @@ struct PollCard: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canVote)
+                .accessibilityLabel("\(option.label), \(count) Stimmen")
+                .accessibilityAddTraits(mine.contains(option.optionID) ? .isSelected : [])
             }
             if poll.allowMultiple {
                 Text("Mehrere Antworten möglich").font(.caption).foregroundStyle(.secondary)
@@ -227,9 +260,13 @@ struct GuestListSheet: View {
     let isHost: Bool
     var onChange: () -> Void = {}
 
+    /// Nur im Simulator ohne Login (-uiPreviewGuests).
+    var sample: [GuestRow]?
     @State private var guests: [GuestRow] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var blocking: GuestRow?
+    @Environment(ProfileStore.self) private var profile
 
     var body: some View {
         NavigationStack {
@@ -240,6 +277,7 @@ struct GuestListSheet: View {
                         if let maxGuests { tile("Max. Teilnehmer", "max. \(maxGuests)") }
                         tile("Vielleicht", count(.maybe))
                         tile("Abgesagt", count(.notGoing))
+                        if count(.waitlisted) != "0" { tile("Warteliste", count(.waitlisted)) }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -255,12 +293,25 @@ struct GuestListSheet: View {
                             PersonRow(name: guest.name, avatarURL: guest.avatarURL, avatarColor: guest.avatarColor,
                                       first: guest.firstname, last: guest.lastname)
                             Spacer()
+                            // Die Wartenden kommen vom Server in ihrer Reihenfolge.
+                            if guest.status == RSVPStatus.waitlisted.rawValue,
+                               let place = guests.filter({ $0.status == guest.status }).firstIndex(where: { $0.userID == guest.userID }) {
+                                Text("Nr. \(place + 1)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
                             Image(systemName: RSVPStatus(rawValue: guest.status)?.icon ?? "circle")
                                 .foregroundStyle(.secondary)
                         }
                         .swipeActions {
                             if isHost {
                                 Button("Entfernen", role: .destructive) { Task { await remove(guest) } }
+                            }
+                        }
+                        // Blockieren per langem Druck, für alle außer einen selbst (Regel 1.2).
+                        .contextMenu {
+                            if guest.userID != profile.userID {
+                                Button("Blockieren", systemImage: "hand.raised", role: .destructive) { blocking = guest }
                             }
                         }
                     }
@@ -274,11 +325,30 @@ struct GuestListSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }
         }
+        .motion(value: isLoading)
         .task { await load() }
+        .alert(blocking.map { "\($0.name) blockieren?" } ?? "", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } })) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Blockieren", role: .destructive) {
+                if let guest = blocking { Task { await block(guest) } }
+            }
+        } message: {
+            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+        }
         .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    private func block(_ guest: GuestRow) async {
+        do {
+            try await Participation.block(guest.userID)
+            withAnimation { guests.removeAll { $0.userID == guest.userID } }
+            onChange()
+        } catch {
+            errorMessage = "\(guest.name) konnte nicht blockiert werden."
         }
     }
 
@@ -298,6 +368,7 @@ struct GuestListSheet: View {
 
     private func load() async {
         defer { isLoading = false }
+        if let sample { guests = sample; return }
         guests = (try? await Participation.guestList(party: partyID)) ?? []
     }
 

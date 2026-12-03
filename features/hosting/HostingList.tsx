@@ -20,6 +20,7 @@ const STATUS_ICON: Record<string, ReactNode> = {
   maybe: <span className='text-[22px] font-bold leading-none'>?</span>,
   not_going: <X size={22} />,
   requested: <Clock size={22} />,
+  waitlisted: <Clock size={22} />,
 }
 
 // A tab's parties, soonest first (App Redesign 3.4): the ones the signed-in user hosts

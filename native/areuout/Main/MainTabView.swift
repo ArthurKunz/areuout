@@ -27,6 +27,9 @@ struct MainTabView: View {
 
     @State private var selection: TabID = .explore
     @State private var showCreate = false
+    /// Woher Erstellen geöffnet wurde: Plus in der Leiste oder Plus-Karte einer Seite.
+    @State private var createFrom = ZoomSource(row: "create-bar")
+    @Namespace private var createZoom
     @State private var createdPartyID: UUID?
     @State private var linkedPartyID: UUID?
     @State private var linkMissing = false
@@ -40,20 +43,32 @@ struct MainTabView: View {
                 ExploreView().toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: TabID.parties) {
-                PartiesView { selection = .profile }.toolbarVisibility(.hidden, for: .tabBar)
+                PartiesView(
+                    openProfile: { selection = .profile },
+                    openExplore: { selection = .explore },
+                    create: { open(from: "create-parties") }
+                )
+                    .tabBarClearance()
+                    .toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: TabID.profile) {
-                ProfileView().toolbarVisibility(.hidden, for: .tabBar)
+                ProfileView(openExplore: { selection = .explore }, create: { open(from: "create-profile") })
+                    .tabBarClearance()
+                    .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomBar(selection: $selection) { showCreate = true }
+        // Die Leiste liegt über den Tabs. Der Platz darunter kommt pro Tab über
+        // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
+        .environment(\.createNamespace, createZoom)
+        .overlay(alignment: .bottom) {
+            BottomBar(selection: $selection, createZoom: createZoom) { open(from: "create-bar") }
         }
         .sheet(isPresented: $showCreate) {
             PartyFormView(mode: .create) { id in
                 feed.changed()
                 createdPartyID = id
             }
+            .zoomDestination(createFrom, in: createZoom)
         }
         .sheet(item: $createdPartyID) { id in
             // Nach dem Erstellen gleich die neue Party zeigen (Teilen-Knopf bereit).
@@ -68,18 +83,30 @@ struct MainTabView: View {
         }
         .environment(profile)
         .environment(feed)
-        .task { await profile.load() }
+        .task {
+            await profile.load()
+            PushManager.shared.refresh()
+        }
     }
 }
 
 extension MainTabView {
+    fileprivate func open(from row: String) {
+        createFrom = ZoomSource(row: row)
+        showCreate = true
+    }
+
     /// Einen wartenden Link öffnen, sobald die App eingeloggt ist.
     fileprivate func openLink() async {
         guard let target = links.pending else { return }
         links.pending = nil
         switch target {
         case .party(let id):
-            linkedPartyID = id
+            // Ist genau diese Party schon offen, lädt sie über scenePhase neu.
+            if linkedPartyID != id { linkedPartyID = id }
+        case .admin:
+            selection = .profile
+            profile.showAdmin = true
         case .invite(let code):
             if let id = await DeepLinkRouter.resolveInvite(code) {
                 feed.changed()
@@ -91,9 +118,21 @@ extension MainTabView {
     }
 }
 
+extension View {
+    /// Platz unter dem letzten Inhalt, damit die Tab-Leiste nichts verdeckt und darüber
+    /// noch etwas Luft bleibt (Arthur, 2026-11-23).
+    func tabBarClearance() -> some View {
+        contentMargins(.bottom, BottomBar.clearance, for: .scrollContent)
+    }
+}
+
 /// Die Glas-Kapsel mit den drei Tabs und der runde Plus-Knopf daneben.
 private struct BottomBar: View {
+    /// Leistenhöhe (62) minus Absenkung (10) plus 20 Luft.
+    static let clearance: CGFloat = 72
+
     @Binding var selection: MainTabView.TabID
+    let createZoom: Namespace.ID
     let create: () -> Void
 
     var body: some View {
@@ -116,11 +155,16 @@ private struct BottomBar: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: Circle())
+                .zoomSource(ZoomSource(row: "create-bar"), in: createZoom, cornerRadius: 31)
                 .accessibilityLabel("Party erstellen")
             }
         }
         .padding(.horizontal, 20)
-        .padding(.bottom, 4)
+        // 10 Punkte tiefer in den unteren Rand, näher an Apples eigene Tab-Leiste.
+        .padding(.bottom, -10)
+        // Wie Apples Tab-Leiste: wächst nur bis zu einer Grenze, bei großer Schrift zeigt
+        // langes Drücken das Symbol groß (Large Content Viewer).
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func tabButton(_ tab: MainTabView.TabID) -> some View {
@@ -140,11 +184,14 @@ private struct BottomBar: View {
             .frame(maxWidth: .infinity)
             .frame(height: 54)
             .background {
-                if isSelected { Capsule().fill(Color.black.opacity(0.07)) }
+                if isSelected { Capsule().fill(Color.appSelectedFill) }
             }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer {
+            Label(tab.title, systemImage: tab.icon)
+        }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -27,4 +27,5 @@ export type PartyDetail = {
   max_guests: number | null
 }
 
-export type RsvpStatus = 'going' | 'not_going' | 'maybe'
+// 'waitlisted' only on a full party; the web shows it but never offers it (Warteliste Plan D4).
+export type RsvpStatus = 'going' | 'not_going' | 'maybe' | 'waitlisted'

@@ -351,9 +351,13 @@ path — under RLS the host cannot delete other users' responses. The old
 user who only opened the invite link counts as one here, and so will a pending join
 request. Members (host, any RSVP) read everything.
 
-- **Guest list**: `get_party_guest_list(event_id)` for every viewer: full names,
-  pictures and answers, nothing else — a stranger on a private party included (App
-  Redesign 3.6). Same rows as `get_party_guests` (section 8), which stays unchanged and
+- **Guest list**: `get_party_guest_list(event_id)`: full names, pictures and answers,
+  nothing else. **Private party:** for every viewer, a stranger included (App Redesign
+  3.6; the native app offers strangers no link). **Public party:** the host only,
+  everyone else gets no rows (Arthur, 2026-11-28; `private.may_see_guest_list`, also in
+  `get_party_guests` and the three `get_event_attendees*` functions). The native app shows
+  the whole `Teilnehmer` card of a public party to the host only; the count functions are
+  unchanged. Not covered: poll voters below. Same rows as `get_party_guests` (section 8), which stays unchanged and
   still shortens last names without access; the host name in `get_party_detail` and the
   map functions is still shortened that way too, until the Explore step decides it.
   `SECURITY DEFINER`, `authenticated` only.
@@ -424,6 +428,22 @@ disabled `Diese Party ist voll` instead of `Anfragen`. That function used to ans
 any user id, which let a signed-in user probe whether someone holds a place on a full
 party; since `answer_party_has_room_only_for_yourself` a foreign id always gets false.
 Every caller passes its own id anyway (the two RSVP policies, `request_to_join`).
+
+**Waitlist** (migration `20261128202656_add_the_waitlist`, vault `Warteliste Plan`). `rsvps.status` takes a
+fourth value, `waitlisted`, written through the same RLS path as any answer. The BEFORE
+trigger `rsvps_guard_waitlist` (`private.guard_waitlist`) allows it only on a full party
+before its start, under the capacity lock, and owns `rsvps.waitlisted_at`: set on
+entering, kept when `waitlisted` is saved again, cleared on leaving. `going` on a full
+party is still refused by `rsvps_enforce_capacity`. `private.promote_waitlist(event_id)`
+moves the longest-waiting rows to `going` (order `waitlisted_at`, then `user_id`) while
+places are free, only before the start and not on a cancelled agent event, and pushes
+`Du bist dabei – ein Platz ist frei geworden`. It runs after a `going` row changes or is
+deleted (block, removal, account deletion included) and after `max_guests` or
+`event_date` change; while a party is being deleted it finds no event and does nothing.
+`get_my_waitlist_position(event_id)` returns the caller's own place or null.
+`get_rsvp_counts_by_status` returns `waitlist_count` as a fourth column. The guest list
+sorts waiting people last, in queue order. Change and cancel pushes include them. Join
+requests to a full party stay refused.
 
 **Accepting** is `accept_join_request(event_id, user_id)`: the caller must be the
 party's host (42501 otherwise, checked inside), the party's lock, the cutoff, then the
@@ -781,7 +801,10 @@ which answers only for public, still visible agent events and only for signed-in
   motto and price, not tied to the address); `create_party` and `update_party` take
   `p_organizer_name` with the same keep rule as the website (NULL keeps, `''` removes). An
   agent event keeps its organiser in `agent_event_details.organizer_name` (≤ 200); the app
-  shows that one when `events.organizer_name` is empty.
+  shows that one when `events.organizer_name` is empty. `get_explore_parties`,
+  `get_my_parties` and `get_hosting_parties` return the same choice as their last column
+  `organizer_name` (Parties tab, cards `Clubs` and `Highlights`); the agent's name only for
+  public parties, like `get_agent_event_details`.
 
 **Admins.** `private.admins (user_id)` and `private.is_admin()`; no role column on
 `profiles`. Every admin function (agent step 4) checks `private.is_admin()` first.
@@ -890,6 +913,8 @@ Verified 2026-11-14 in one rolled-back transaction on the live database (see
   (actor = system account): title = party title, body `Geändert: Datum, Uhrzeit, …` or
   `Die Party wurde abgesagt`, no name. Each call is caught, so the approval never fails on a
   push. Verwerfen uses `discard_agent_candidate`.
+  Since 2026-11-23 (section 9h) only the cancel path sends its own push; an approved change
+  pushes through the trigger `events_push_changes`.
 - The app shows `Abgesagt` and no RSVP button or bar when `cancelled_at` is set;
   `rsvp_is_open` (step 2) refuses the write anyway.
 
@@ -968,6 +993,50 @@ without the new parameters and ignore the new columns.
   is registered (decided by Arthur). Every call counts against 10 per IP and minute in
   `private.email_check_calls` (same pattern as `private.invite_lookup_misses`), then
   `PT429`.
+
+## 9h. Change push and 48-hour reminder (App 2.1, 2026-11-23)
+
+Migration `20261123123041_push_party_changes_and_reminder.sql`, rollback in
+`supabase/rollbacks/`. Every push goes through `private.queue_push` (section 9e), so the
+same rules hold: no name, address or time in the text, never to the actor, never across a
+block, never for a past party, and a failing push never fails the write.
+
+- **`events_push_changes`** (AFTER UPDATE OF `event_date`, `ends_at`, `is_all_day`,
+  `location`, `lat`, `lng`): every guest with `going` or `maybe` gets
+  `Geändert: Datum, Uhrzeit, Ende, Ort` (only the words that changed, Berlin time for date and
+  time). Actor = `auth.uid()`, or the host when there is none. Covers host edits, admin edits
+  of agent parties and approved agent proposals. Motto, dress code, picture, price and the
+  rest send nothing.
+- **`events_push_cancelled`** (BEFORE DELETE): every guest with `going` or `maybe` gets
+  `Die Party wurde abgesagt`. Covers the host deleting, `remove_agent_event` and the
+  cascade from a deleted host account. The push carries the party id; the app shows
+  "Diese Party gibt es nicht mehr" when the party is gone.
+- **`private.send_party_reminders()`**, cron job `party-reminders` at minute 15 of every hour:
+  parties starting in more than 47 and at most 48 hours that are not yet in
+  **`private.party_reminders`** (new, one row per party, cascade with the event) get one
+  push, `Bald ist es so weit. Bist du dabei?`, to guests with `maybe` and to everyone in
+  `private.invite_opens` without a row in `rsvps`. Actor = the host.
+
+## 9i. Admins follow a verified email (2026-11-23)
+
+Migration `20261123125446_make_admins_follow_a_verified_email.sql`, rollback in
+`supabase/rollbacks/`. `private.admins` still decides (`private.is_admin()`,
+`private.queue_admin_push` and all admin functions are unchanged), but its rows now
+come back by themselves: deleting an account removed its row (cascade from `profiles`),
+and a new account with the same address was no admin.
+
+- **`private.admin_emails`** (new; `email` lowercase, primary key; no grant for `anon` or
+  `authenticated`): the addresses whose account is an admin. Today: Arthur's address.
+- **`profiles_admin_from_email`** (AFTER INSERT on `profiles`, function
+  `private.admin_from_email()`): inserts the new profile into `private.admins` when the
+  user's address is in `admin_emails` and `email_confirmed_at` is set. An unconfirmed
+  sign-up with a foreign address never becomes an admin. Errors become a warning, so a
+  profile never fails because of it.
+- One backfill ran with the migration for existing profiles.
+- To add or remove an admin: insert into or delete from `private.admin_emails`, and for an
+  existing account also `private.admins`.
+- Apple "hide my email" addresses do not match; the admin must sign in with the listed
+  address (email or Google).
 
 ## 10. Checking this file against the database
 

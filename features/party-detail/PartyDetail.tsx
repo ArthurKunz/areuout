@@ -30,7 +30,7 @@ import RsvpControl from './RsvpControl'
 // my_status holds an answer, and ✗ alone with the bar at the bottom until then.
 export type Viewer = 'host' | 'guest' | 'stranger'
 
-const RSVP_STATUSES: readonly string[] = ['going', 'maybe', 'not_going'] satisfies RsvpStatus[]
+const RSVP_STATUSES: readonly string[] = ['going', 'maybe', 'not_going', 'waitlisted'] satisfies RsvpStatus[]
 export const isRsvpStatus = (status: string | null): status is RsvpStatus =>
   status !== null && RSVP_STATUSES.includes(status)
 

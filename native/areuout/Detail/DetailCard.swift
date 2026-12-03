@@ -81,6 +81,39 @@ enum PartyFormat {
         return allDay ? day : "\(day) um \(clock.string(from: date)) Uhr"
     }
 
+    private static let dayMonth = formatter("d. MMM")
+    private static let monthName = formatter("LLLL")
+
+    /// `18. Dez` (Karten im Parties-Tab).
+    static func shortDay(_ date: Date) -> String {
+        let text = dayMonth.string(from: date)
+        return text.hasSuffix(".") ? String(text.dropLast()) : text
+    }
+
+    /// `Heute, 23:00 Uhr`, `Morgen, 23:00 Uhr` oder `16. Dez, 23:00 Uhr`; ganztägig ohne Uhrzeit.
+    static func dayAndTime(_ date: Date, allDay: Bool) -> String {
+        let day = switch daysUntil(date) {
+        case 0: "Heute"
+        case 1: "Morgen"
+        default: shortDay(date)
+        }
+        return allDay ? day : "\(day), \(clock.string(from: date)) Uhr"
+    }
+
+    /// `Dezember`.
+    static func month(_ date: Date) -> String { monthName.string(from: date) }
+
+    /// `in 5h`, `in 3 Tagen`, `in 2 Wochen` (Label an „Deine nächste Party“).
+    static func countdown(_ date: Date) -> String {
+        let minutes = Int(date.timeIntervalSinceNow / 60)
+        if minutes <= 0 { return "Läuft" }
+        if minutes < 60 { return "in \(minutes) Min" }
+        if minutes < 24 * 60 { return "in \(minutes / 60)h" }
+        let days = max(1, daysUntil(date))
+        if days < 14 { return days == 1 ? "in 1 Tag" : "in \(days) Tagen" }
+        return "in \(days / 7) Wochen"
+    }
+
     /// Kalendertage bis zur Party (Berliner Zeit), 0 heißt heute.
     static func daysUntil(_ date: Date) -> Int {
         var calendar = Calendar(identifier: .gregorian)

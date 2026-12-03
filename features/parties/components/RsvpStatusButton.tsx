@@ -1,16 +1,18 @@
 'use client'
 
-import { Check, X } from 'lucide-react'
+import { Check, Clock, X } from 'lucide-react'
 import type { RsvpStatus } from '../types/parties.types'
 
 const STATUS_CLASS: Record<RsvpStatus, string> = {
   going: 'bg-green',
   maybe: 'bg-yellow',
   not_going: 'bg-red',
+  waitlisted: 'bg-orange',
 }
 
 // The 45x45 circle that shows and changes the viewer's RSVP status: green
-// check (zugesagt), yellow question mark (vielleicht), red cross (abgesagt).
+// check (zugesagt), yellow question mark (vielleicht), red cross (abgesagt), orange clock
+// (Warteliste, set in the native app).
 export default function RsvpStatusButton({
   status,
   onClick,
@@ -28,6 +30,7 @@ export default function RsvpStatusButton({
       {status === 'going' && <Check size={30} strokeWidth={2.5} />}
       {status === 'maybe' && <span className='text-[30px] font-bold leading-none'>?</span>}
       {status === 'not_going' && <X size={30} strokeWidth={2.5} />}
+      {status === 'waitlisted' && <Clock size={28} strokeWidth={2.5} />}
     </button>
   )
 }

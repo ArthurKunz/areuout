@@ -81,6 +81,23 @@ nonisolated struct GuestRow: Decodable, Identifiable {
     }
 }
 
+#if DEBUG
+extension GuestRow {
+    /// Gästeliste mit Warteliste, nur für -uiPreviewGuests.
+    static func samples() -> [GuestRow] {
+        let rows: [(String, String, String)] = [
+            ("Lena", "Hoffmann", "going"), ("Max", "Becker", "going"), ("Sophie", "Wagner", "going"),
+            ("Jonas", "Schulz", "maybe"), ("Mia", "Fischer", "not_going"),
+            ("Paul", "Weber", "waitlisted"), ("Emma", "Koch", "waitlisted"), ("Noah", "Richter", "waitlisted"),
+        ]
+        let json = "[" + rows.enumerated().map { index, row in
+            "{\"user_id\":\"00000000-0000-4000-8000-0000000001\(String(format: "%02d", index))\",\"firstname\":\"\(row.0)\",\"lastname\":\"\(row.1)\",\"avatar_url\":null,\"avatar_color\":\"#1E5CFF\",\"status\":\"\(row.2)\"}"
+        }.joined(separator: ",") + "]"
+        return (try? JSONDecoder().decode([GuestRow].self, from: Data(json.utf8))) ?? []
+    }
+}
+#endif
+
 nonisolated struct JoinRequestRow: Decodable, Identifiable {
     let userID: UUID
     let firstname: String?
@@ -99,9 +116,10 @@ nonisolated struct JoinRequestRow: Decodable, Identifiable {
     }
 }
 
-/// Die drei Antworten, wie rsvps.status sie speichert.
+/// Die Antworten, wie rsvps.status sie speichert. `waitlisted` nur bei voller Party
+/// (Warteliste, Migration 20261128202656).
 enum RSVPStatus: String, CaseIterable, Identifiable {
-    case going, maybe, notGoing = "not_going"
+    case going, maybe, notGoing = "not_going", waitlisted
 
     var id: String { rawValue }
 
@@ -110,6 +128,7 @@ enum RSVPStatus: String, CaseIterable, Identifiable {
         case .going: "zugesagt"
         case .maybe: "vielleicht"
         case .notGoing: "abgesagt"
+        case .waitlisted: "Warteliste"
         }
     }
 
@@ -118,6 +137,7 @@ enum RSVPStatus: String, CaseIterable, Identifiable {
         case .going: "checkmark"
         case .maybe: "questionmark"
         case .notGoing: "xmark"
+        case .waitlisted: "clock"
         }
     }
 }
@@ -168,6 +188,12 @@ enum Participation {
     }
 
     /// Antwort setzen oder ändern (upsert wie setRsvp der Web-App).
+    /// Blockieren (Regel 1.2 von Apple). Der Server entfernt dabei gegenseitige Zusagen und
+    /// Anfragen zwischen beiden und lehnt sich selbst und das Systemkonto areuout ab.
+    static func block(_ user: UUID) async throws {
+        try await supabase.rpc("block_user", params: ["p_user_id": user]).execute()
+    }
+
     static func setStatus(_ status: RSVPStatus, party: UUID, user: UUID) async throws {
         try await supabase
             .from("rsvps")
@@ -204,6 +230,11 @@ enum Participation {
         try await supabase.rpc("get_party_poll_data", params: ["p_event_id": party]).execute().value
     }
 
+    /// Die eigene Stelle auf der Warteliste, nil wenn man nicht wartet.
+    static func waitlistPosition(party: UUID) async -> Int? {
+        try? await supabase.rpc("get_my_waitlist_position", params: ["p_event_id": party]).execute().value
+    }
+
     static func guestList(party: UUID) async throws -> [GuestRow] {
         try await supabase.rpc("get_party_guest_list", params: ["p_event_id": party]).execute().value
     }
@@ -234,6 +265,10 @@ enum Participation {
     static func rsvpErrorText(_ error: Error) -> String {
         if let postgrest = error as? PostgrestError, postgrest.code == "42501" {
             return "Auf diese Party kannst du gerade nicht antworten."
+        }
+        // Voll, noch Platz frei, Warteliste geschlossen: die Datenbank schreibt den Satz selbst.
+        if let postgrest = error as? PostgrestError, ["P0001", "23514"].contains(postgrest.code ?? "") {
+            return postgrest.message
         }
         return "Deine Antwort konnte nicht gespeichert werden."
     }

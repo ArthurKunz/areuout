@@ -6,6 +6,8 @@ import SwiftUI
 struct PartyDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(ProfileStore.self) private var profile
 
     /// Wird nach Löschen oder Antwort-Löschen gerufen, damit Karte und Listen neu laden.
@@ -18,11 +20,14 @@ struct PartyDetailView: View {
     @State private var showNewLink = false
     @State private var notice: (title: String, message: String)?
     @State private var errorMessage: String?
+    @State private var askCalendar = false
+    @State private var askBlockHost = false
     @State private var isBusy = false
     @State private var isAnswering = false
     @State private var showGuests = false
     @State private var votesFor: PollData?
     @State private var editDraft: PartyDraft?
+    @Namespace private var zoom
 
     init(partyID: UUID, onChange: @escaping () -> Void = {}) {
         _model = State(initialValue: PartyDetailModel(partyID: partyID))
@@ -33,10 +38,11 @@ struct PartyDetailView: View {
         _model = State(initialValue: model)
     }
 
-    private var role: PartyDetailModel.Role { model.role(for: profile.userID) }
+    private var role: PartyDetailModel.Role { model.role(for: profile.userID, isAdmin: profile.isAdmin) }
 
     private var shareURL: URL? {
-        role == .host ? model.inviteURL : DeepLinkRouter.guestURL(for: model.partyID)
+        // Partys des Agents sind öffentlich und haben keinen Einladungslink zum Weitergeben.
+        role == .host && !model.isAgentEvent ? model.inviteURL : DeepLinkRouter.guestURL(for: model.partyID)
     }
 
     /// Über den Host-Link geöffnet: noch keine Antwort, aber schon Zugang zur privaten Party.
@@ -50,13 +56,19 @@ struct PartyDetailView: View {
         Group {
             if let detail = model.detail {
                 content(detail)
+            } else if model.isGone {
+                ContentUnavailableView(
+                    "Diese Party gibt es nicht mehr",
+                    systemImage: "party.popper",
+                    description: Text("Sie wurde abgesagt oder gelöscht.")
+                )
             } else if model.loadFailed {
                 ContentUnavailableView {
                     Label("Nicht geladen", systemImage: "wifi.exclamationmark")
                 } description: {
                     Text("Diese Party konnte nicht geladen werden.")
                 } actions: {
-                    Button("Nochmal versuchen") { Task { await model.load(userID: profile.userID) } }
+                    Button("Nochmal versuchen") { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
                 }
             } else {
                 ProgressView()
@@ -64,38 +76,73 @@ struct PartyDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground)
-        .task { await model.load(userID: profile.userID) }
-        .confirmationDialog("Möchtest du die Party wirklich löschen?", isPresented: $askDelete, titleVisibility: .visible) {
+        // Laden → Party blendet über; eine neue Antwort lässt Hinweis, Position und Karten
+        // gleiten, mit einem leichten Tick wie bei Apples Segmenten.
+        .motion(value: model.detail == nil)
+        .motion(.snappy, value: model.myStatus)
+        .motion(.snappy, value: model.waitlistPosition)
+        .motion(value: model.requests.map(\.userID))
+        .sensoryFeedback(.selection, trigger: model.myStatus)
+        // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
+        // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
+        .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
+        // Und jedes Mal, wenn die App wieder nach vorne kommt (etwa über eine neue Mitteilung).
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
+        }
+        // Alerts statt confirmationDialog: iOS 26 zeigt im Dialog keinen Abbrechen-Knopf,
+        // im Alert steht er grau neben oder unter dem roten (Arthur, 2026-11-22).
+        .alert("Möchtest du die Party wirklich löschen?", isPresented: $askDelete) {
             Button("Löschen", role: .destructive) { Task { await deleteTapped() } }
             Button("Abbrechen", role: .cancel) {}
+        } message: {
+            if role == .host && model.isAgentEvent {
+                Text("Das Event verschwindet für alle, und der Agent nimmt diese Quelle nicht wieder auf.")
+            }
         }
-        .confirmationDialog("Möchtest du den Link wirklich resetten?", isPresented: $askReset, titleVisibility: .visible) {
+        .alert("Möchtest du den Link wirklich resetten?", isPresented: $askReset) {
             Button("Link resetten", role: .destructive) { Task { await resetLink() } }
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text("Der alte Link funktioniert danach nicht mehr. Wer ihn schon hat, kommt nicht mehr rein.")
         }
-        .confirmationDialog("Weshalb meldest du die Party?", isPresented: $askReport, titleVisibility: .visible) {
+        .alert("Weshalb meldest du die Party?", isPresented: $askReport) {
             ForEach(reportReasons, id: \.self) { reason in
                 Button(reason.label, role: .destructive) { Task { await report(reason) } }
             }
             Button("Abbrechen", role: .cancel) {}
         }
+        // Sheets wachsen aus dem, was sie öffnet: ⋯-Knopf, Teilnehmer-Karte, Umfrage.
         .sheet(isPresented: $showNewLink) {
-            NewLinkSheet(url: model.inviteURL)
+            NewLinkSheet(url: model.inviteURL).zoomDestination("menu", in: zoom)
         }
         .sheet(isPresented: $showGuests) {
             GuestListSheet(partyID: model.partyID, maxGuests: model.detail?.maxGuests, isHost: role == .host) {
                 Task { await reload() }
             }
+            .zoomDestination("Teilnehmer", in: zoom)
         }
-        .sheet(item: $votesFor) { poll in VotesSheet(poll: poll) }
+        .sheet(item: $votesFor) { poll in VotesSheet(poll: poll).zoomDestination(poll.poolID, in: zoom) }
         .sheet(item: $editDraft) { draft in
             PartyFormView(mode: .edit(partyID: model.partyID), draft: draft) { _ in
                 Task { await reload() }
             }
+            .zoomDestination("menu", in: zoom)
         }
 
+        .alert("\(hostName) blockieren?", isPresented: $askBlockHost) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Blockieren", role: .destructive) { Task { await blockHost() } }
+        } message: {
+            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+        }
+        // App 2.1: nach dem Zusagen einmal pro Party anbieten, sie in den Kalender zu tragen.
+        .alert("Zum Kalender hinzufügen?", isPresented: $askCalendar) {
+            Button("Nein", role: .cancel) {}
+            Button("Hinzufügen") { Task { await addToCalendar() } }
+        } message: {
+            Text("Titel, Uhrzeit und Ort der Party kommen in deinen Kalender.")
+        }
         .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("Fertig") {}
         } message: {
@@ -138,7 +185,8 @@ struct PartyDetailView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .top) { topBar(detail) }
+        // Die Glas-Knöpfe wachsen wie Apples eigene Leisten nur bis zu einer Grenze mit.
+        .overlay(alignment: .top) { topBar(detail).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
         .safeAreaInset(edge: .bottom) {
             // Wer noch nicht geantwortet hat: Teilnehmen, Anfragen, Warten oder voll.
             if role == .stranger, !hasInviteAccess, !model.isCancelled {
@@ -148,6 +196,7 @@ struct PartyDetailView: View {
                     isFull: model.isFull,
                     isBusy: isAnswering,
                     join: { Task { await answer(.going) } },
+                    waitlist: { Task { await answer(.waitlisted) } },
                     request: { Task { await requestToJoin() } }
                 )
             }
@@ -186,6 +235,7 @@ struct PartyDetailView: View {
             }
             .font(.system(size: 17, weight: .semibold))
             .glassEffect(.regular.interactive(), in: Capsule())
+            .zoomSource("menu", in: zoom, cornerRadius: 22)
         }
         // Der Chip steht in der Mitte der ganzen Seite, nicht zwischen den Knöpfen.
         .overlay {
@@ -204,16 +254,45 @@ struct PartyDetailView: View {
     private var menuItems: some View {
         switch role {
         case .host:
-            Button("Link-reset", systemImage: "link") { askReset = true }
+            if !model.isAgentEvent {
+                Button("Link-reset", systemImage: "link") { askReset = true }
+            }
             Button("bearbeiten", systemImage: "pencil") {
                 if let detail = model.detail { editDraft = PartyDraft.from(detail, polls: model.polls) }
             }
             Button("Party löschen", systemImage: "trash", role: .destructive) { askDelete = true }
         case .guest:
             Button("Party melden", systemImage: "exclamationmark.bubble") { askReport = true }
+            blockHostButton
             Button("Party löschen", systemImage: "trash", role: .destructive) { askDelete = true }
         case .stranger:
             Button("Party melden", systemImage: "exclamationmark.bubble") { askReport = true }
+            blockHostButton
+        }
+    }
+
+    /// Nicht bei Agent-Partys: deren Host ist das Systemkonto areuout.
+    @ViewBuilder
+    private var blockHostButton: some View {
+        if !model.isAgentEvent {
+            Button("Host blockieren", systemImage: "hand.raised", role: .destructive) { askBlockHost = true }
+        }
+    }
+
+    private var hostName: String {
+        guard let detail = model.detail else { return "Host" }
+        let name = [detail.hostFirstname, detail.hostLastname].compactMap { $0 }.joined(separator: " ")
+        return name.isEmpty ? "Host" : name
+    }
+
+    private func blockHost() async {
+        guard let host = model.detail?.hostID else { return }
+        do {
+            try await Participation.block(host)
+            onChange()
+            dismiss()
+        } catch {
+            errorMessage = "\(hostName) konnte nicht blockiert werden."
         }
     }
 
@@ -234,7 +313,9 @@ struct PartyDetailView: View {
             }
             .font(.subheadline)
             if role == .guest || hasInviteAccess, !model.isCancelled {
-                RSVPPicker(status: model.myStatus) { status in Task { await answer(status) } }
+                RSVPPicker(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
+                    Task { await answer(status) }
+                }
                     .disabled(isAnswering)
             }
             if model.agent?.cancelledAt != nil {
@@ -259,6 +340,7 @@ struct PartyDetailView: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(row, id: \.title) { item in
                         DetailCard(item: item)
+                            .zoomSource(item.title, in: zoom, cornerRadius: 22)
                     }
                 }
             }
@@ -275,6 +357,7 @@ struct PartyDetailView: View {
                 PollCard(poll: poll, myUserID: profile.userID, canVote: canTakePart && role != .host,
                          vote: { option in Task { await vote(option, in: poll) } },
                          showVotes: { votesFor = poll })
+                    .zoomSource(poll.poolID, in: zoom, cornerRadius: 22)
             }
         }
     }
@@ -296,10 +379,15 @@ struct PartyDetailView: View {
         if let motto = detail.motto {
             items.append(DetailCardItem(icon: "lightbulb.fill", color: .iconMotto, title: "Motto", value: motto, isHalf: true))
         }
-        items.append(DetailCardItem(
-            icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
-            link: role == .stranger && !detail.isPublic ? nil : ("Gästeliste anzeigen", { showGuests = true })
-        ))
+        // Bei öffentlichen Partys gibt es die Teilnehmer-Karte nur für den Host. Bei privaten
+        // sehen sie alle; Fremde ohne Link zur Liste (Arthur, 2026-11-28; der Server prüft die
+        // Namen selbst: private.may_see_guest_list).
+        if role == .host || !detail.isPublic {
+            items.append(DetailCardItem(
+                icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
+                link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
+            ))
+        }
         if let description = detail.description {
             items.append(DetailCardItem(icon: "text.alignleft", color: .iconDescription, title: "Beschreibung", value: description))
         }
@@ -328,7 +416,8 @@ struct PartyDetailView: View {
         var index = 0
         while index < items.count {
             let item = items[index]
-            if item.isHalf, index + 1 < items.count, items[index + 1].isHalf {
+            // Bei sehr großer Schrift steht jede Karte allein, sonst brechen die Wörter.
+            if item.isHalf, !typeSize.isAccessibilitySize, index + 1 < items.count, items[index + 1].isHalf {
                 rows.append([item, items[index + 1]])
                 index += 2
             } else {
@@ -343,6 +432,7 @@ struct PartyDetailView: View {
         let going = model.counts?.goingCount ?? model.agent?.goingCount ?? 0
         var text = going == 1 ? "1 zugesagt" : "\(going) zugesagt"
         if let max = detail.maxGuests { text += " · max. \(max)" }
+        if let waiting = model.counts?.waitlistCount, waiting > 0 { text += " · \(waiting) auf der Warteliste" }
         return text
     }
 
@@ -366,14 +456,18 @@ struct PartyDetailView: View {
         do {
             switch role {
             case .host:
-                try await model.deleteParty()
+                if model.isAgentEvent {
+                    try await model.removeAgentEvent()
+                } else {
+                    try await model.deleteParty()
+                }
                 onChange()
                 dismiss()
             case .guest:
                 guard let userID = profile.userID else { return }
                 try await model.removeMyAnswer(userID: userID)
                 onChange()
-                await model.load(userID: profile.userID)
+                await model.load(userID: profile.userID, isAdmin: profile.isAdmin)
             case .stranger:
                 return
             }
@@ -383,7 +477,7 @@ struct PartyDetailView: View {
     }
 
     private func reload() async {
-        await model.load(userID: profile.userID)
+        await model.load(userID: profile.userID, isAdmin: profile.isAdmin)
         onChange()
     }
 
@@ -393,9 +487,27 @@ struct PartyDetailView: View {
         defer { isAnswering = false }
         do {
             try await Participation.setStatus(status, party: model.partyID, user: userID)
+            // Wie die Web-App: nach zugesagt oder vielleicht einmal um Mitteilungen bitten.
+            if status != .notGoing { PushManager.shared.ask() }
             await reload()
+            if status == .going, !PartyCalendar.wasOffered(model.partyID) {
+                PartyCalendar.markOffered(model.partyID)
+                askCalendar = true
+            }
         } catch {
             errorMessage = Participation.rsvpErrorText(error)
+        }
+    }
+
+    private func addToCalendar() async {
+        guard let detail = model.detail else { return }
+        do {
+            try await PartyCalendar.add(detail)
+            notice = ("Im Kalender", "Die Party steht jetzt in deinem Kalender.")
+        } catch PartyCalendar.Failure.noAccess {
+            errorMessage = "areuout darf nicht in deinen Kalender schreiben. Das kannst du in den Einstellungen unter areuout erlauben."
+        } catch {
+            errorMessage = "Die Party konnte nicht in deinen Kalender eingetragen werden."
         }
     }
 
@@ -404,6 +516,7 @@ struct PartyDetailView: View {
         defer { isAnswering = false }
         do {
             try await Participation.requestToJoin(party: model.partyID)
+            PushManager.shared.ask()
             await reload()
         } catch {
             errorMessage = "Deine Anfrage konnte nicht gesendet werden."
@@ -427,7 +540,7 @@ struct PartyDetailView: View {
         guard let userID = profile.userID else { return }
         do {
             try await Participation.vote(option, in: poll, user: userID)
-            await model.load(userID: userID)
+            await model.load(userID: userID, isAdmin: profile.isAdmin)
         } catch {
             errorMessage = "Deine Stimme konnte nicht gespeichert werden."
         }
