@@ -1096,3 +1096,9 @@ with its own migrations.
    step 12: granted to `anon` and `authenticated` only.
 5. **`delete_self` runs with `search_path = ''`, every other function with
    `search_path = public`.** The empty one is the hardened form.
+
+**Minimum age (2026-12-05).** Migration `20261205145539`: `events.min_age` (smallint, 16, 18
+or 21, else NULL), information only, nothing is checked. `create_party` and `update_party` take
+a last parameter `p_min_age` (DEFAULT NULL); in `update_party` NULL keeps the value and 0 clears
+it. `get_party_detail` returns `min_age` as its last column. Rollback:
+`supabase/rollbacks/20261205145539_add_a_minimum_age_to_a_party.sql`.
