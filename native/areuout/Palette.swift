@@ -7,9 +7,14 @@ import SwiftUI
 /// Jede Rolle hat einen hellen und einen dunklen Wert. Die dunklen Werte folgen Apples
 /// Systemfarben für gruppierte Listen: Hintergrund Schwarz, Flächen #1C1C1E, Grautöne aus
 /// systemGray3 bis 5 (Dark Mode, Arthur 2026-11-28).
+///
+/// Sheets wie bei Apple (Arthur 2026-12-05): Im Dark Mode liegt ein Sheet eine Stufe höher
+/// ("elevated", HIG Dark Mode) und ist heller als der Bildschirm dahinter. Hintergrund
+/// #1C1C1E statt Schwarz, Flächen #2C2C2E statt #1C1C1E, wie systemGroupedBackground und
+/// secondarySystemGroupedBackground. Hell ändert sich nichts.
 extension Color {
-    static let appBackground = Color(light: 0xF5F5F7, dark: 0x000000)
-    static let appSurface = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let appBackground = Color(light: 0xF5F5F7, dark: 0x000000, darkElevated: 0x1C1C1E)
+    static let appSurface = Color(light: 0xFFFFFF, dark: 0x1C1C1E, darkElevated: 0x2C2C2E)
     static let appSeparator = Color(light: 0xDFE1E6, dark: 0x38383A)
     /// Der neutrale Hauptknopf: hell fast schwarz, dunkel fast weiß, wie Apple es umkehrt.
     static let appPrimaryButton = Color(light: 0x2C2C2E, dark: 0xF2F2F7)
@@ -59,12 +64,15 @@ extension Color {
         self.init(uiColor: UIColor(hex: hex))
     }
 
-    /// Eine Farbe, die mit Hell und Dunkel wechselt, auch in Sheets und Menüs.
-    init(light: UInt32, lightAlpha: CGFloat = 1, dark: UInt32, darkAlpha: CGFloat = 1) {
+    /// Eine Farbe, die mit Hell und Dunkel wechselt, auch in Sheets und Menüs. Mit
+    /// `darkElevated` nimmt sie dunkel in Sheets und Popovers diesen helleren Wert.
+    init(light: UInt32, lightAlpha: CGFloat = 1, dark: UInt32, darkAlpha: CGFloat = 1, darkElevated: UInt32? = nil) {
         self.init(uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(hex: dark, alpha: darkAlpha)
-                : UIColor(hex: light, alpha: lightAlpha)
+            guard traits.userInterfaceStyle == .dark else { return UIColor(hex: light, alpha: lightAlpha) }
+            if let darkElevated, traits.userInterfaceLevel == .elevated {
+                return UIColor(hex: darkElevated, alpha: darkAlpha)
+            }
+            return UIColor(hex: dark, alpha: darkAlpha)
         })
     }
 }

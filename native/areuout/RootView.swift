@@ -13,6 +13,16 @@ struct RootView: View {
             PartiesView(openProfile: {}, sample: PartySummary.samples())
                 .environment(ProfileStore())
                 .environment(PartyFeed())
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetailSheet") {
+            // Wie -uiPreviewDetail, aber als echtes Sheet über der Party-Liste (elevated Farben).
+            let arguments = ProcessInfo.processInfo.arguments
+            let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
+            PartiesView(openProfile: {}, sample: PartySummary.samples())
+                .environment(ProfileStore())
+                .environment(PartyFeed())
+                .sheet(isPresented: .constant(true)) {
+                    PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+                }
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetail") {
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
