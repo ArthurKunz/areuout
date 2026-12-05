@@ -97,6 +97,7 @@ struct NameSheet: View {
 struct PasswordSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
+    @State private var email = ""
     @State private var isBusy = false
     @State private var errorMessage: String?
     @FocusState private var focused: Bool?
@@ -109,6 +110,9 @@ struct PasswordSheet: View {
             isBusy: isBusy
         ) {
             VStack(alignment: .leading, spacing: 8) {
+                if !email.isEmpty {
+                    UsernameField(email: email)
+                }
                 PasswordField(placeholder: "Neues Password", text: $password, contentType: .newPassword, focus: $focused, focusValue: true, onSubmit: save)
                 if let problem = PasswordRules.firstProblem(in: password), !password.isEmpty {
                     Text(problem).font(.footnote).foregroundStyle(.secondary).padding(.leading, 20)
@@ -117,6 +121,7 @@ struct PasswordSheet: View {
             .padding(24)
         }
         .focusSoon { focused = true }
+        .task { email = supabase.auth.currentUser?.email ?? "" }
         .alert("Das ging nicht", isPresented: errorBinding($errorMessage)) {
             Button("OK") {}
         } message: {

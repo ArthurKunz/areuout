@@ -36,6 +36,24 @@ struct PrimaryButton: View {
     }
 }
 
+/// Die E-Mail des Kontos, nur zum Lesen, über einem Passwortfeld. Stehen Benutzername und
+/// Passwort nicht auf demselben Bildschirm, füllt die Passwörter-App nichts aus und speichert
+/// neue Passwörter ohne Benutzernamen (Apple: Password AutoFill, Arthur 2026-12-05).
+struct UsernameField: View {
+    let email: String
+
+    var body: some View {
+        TextField("Email", text: .constant(email))
+            .textContentType(.username)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .foregroundStyle(Color(.secondaryLabel))
+            .disabled(true)
+            .capsuleField()
+    }
+}
+
 /// Passwortfeld mit Auge rechts: zeigt das Passwort an oder versteckt es wieder.
 /// Der Fokus bleibt beim Umschalten im Feld.
 struct PasswordField<Focus: Hashable>: View {
