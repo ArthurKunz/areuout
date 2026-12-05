@@ -43,7 +43,7 @@ struct PhotoCard: View {
     var cornerRadius: CGFloat = 20
     var blurFrom: CGFloat = 0.4
     var subtitle: String?
-    /// `.large` für die großen Karten (Highlights, nächste Party), sonst `.regular`.
+    /// `.large` für die Highlights, sonst `.regular` (auch die nächste Party, Arthur 2026-12-05).
     var size: Size = .regular
     var showsHost = false
     var topLabel: String?

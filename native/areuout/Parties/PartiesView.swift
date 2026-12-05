@@ -110,7 +110,7 @@ struct PartiesView: View {
                         cornerRadius: 24,
                         blurFrom: 0.3,
                         subtitle: "\(next.hostName) · \(PartyFormat.dayAndTime(next.eventDate, allDay: next.isAllDay ?? false))",
-                        size: .large,
+                        // Schrift wie bei Upcoming (Arthur 2026-12-05).
                         trailingLabel: PartyFormat.countdown(next.eventDate)
                     )
                 }
