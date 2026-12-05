@@ -1093,3 +1093,10 @@ with its own migrations.
    step 12: granted to `anon` and `authenticated` only.
 5. **`delete_self` runs with `search_path = ''`, every other function with
    `search_path = public`.** The empty one is the hardened form.
+
+**Guest count on private parties (2026-12-03).** Migration `20261203155812`:
+`get_rsvp_counts_by_status` answers party members and, in addition, everyone for whom
+`private.may_see_guest_list` holds (every signed-in user on a private party), unless they blocked
+the host. Before, a stranger saw `0 zugesagt` although the guest list was open to them. Public
+parties are unchanged. This replaces "answer only party members" further up. Rollback:
+`supabase/rollbacks/20261203155812_count_rsvps_for_whoever_sees_the_guest_list.sql`.
