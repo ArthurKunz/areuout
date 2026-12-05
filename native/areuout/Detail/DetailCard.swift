@@ -129,6 +129,9 @@ enum PartyFormat {
         return value.formatted(.currency(code: "EUR").locale(Locale(identifier: "de_DE")))
     }
 
+    /// `ab 18 Jahren`.
+    static func minAge(_ age: Int) -> String { "ab \(age) Jahren" }
+
     static func category(_ value: String?, other: String?) -> String? {
         switch value {
         case "house": "Hausparty"

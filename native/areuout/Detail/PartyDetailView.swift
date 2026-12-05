@@ -394,6 +394,9 @@ struct PartyDetailView: View {
         if let category = PartyFormat.category(detail.category, other: detail.categoryOther) {
             items.append(DetailCardItem(icon: "tag.fill", color: .iconCategory, title: "Kategorie", value: category, isHalf: true))
         }
+        if let minAge = detail.minAge {
+            items.append(DetailCardItem(icon: "person.text.rectangle.fill", color: .iconMinAge, title: "Mindestalter", value: PartyFormat.minAge(minAge), isHalf: true))
+        }
         if let price = detail.price {
             items.append(DetailCardItem(icon: "eurosign", color: .iconPrice, title: "Preis", value: PartyFormat.price(price), isHalf: true))
         }

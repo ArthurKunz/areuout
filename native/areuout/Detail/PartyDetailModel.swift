@@ -32,6 +32,7 @@ nonisolated struct PartyDetail: Decodable {
     let categoryOther: String?
     let isAllDay: Bool?
     let websiteTitle: String?
+    let minAge: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, motto, dresscode, price, lat, lng, location, category
@@ -52,6 +53,7 @@ nonisolated struct PartyDetail: Decodable {
         case categoryOther = "category_other"
         case isAllDay = "is_all_day"
         case websiteTitle = "website_title"
+        case minAge = "min_age"
     }
 
     var hostName: String {
@@ -157,7 +159,7 @@ final class PartyDetailModel {
          "ends_at":null,"background_url":"/backgrounds/bg-1.jpg","max_guests":\(isPublic ? 12 : 50),"price":5.5,"is_public":\(isPublic),
          "lat":51.33,"lng":12.38,"is_exact":true,"location":"Bretschneiderstraße 14","my_status":\(status),
          "website_url":"https://example.com","organizer_name":null,"category":"house","category_other":null,
-         "is_all_day":false,"website_title":"Tickets"}
+         "is_all_day":false,"website_title":"Tickets","min_age":18}
         """
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

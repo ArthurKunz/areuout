@@ -56,6 +56,8 @@ final class PartyDraft: Identifiable {
     var dresscode: String?
     var motto: String?
     var maxGuests: Int?
+    /// 16, 18 oder 21. Nur eine Angabe, die App prüft nichts (Arthur 2026-12-05).
+    var minAge: Int?
     var polls: [Poll] = []
     var questions: [String] = []
     var price: Double?
@@ -143,6 +145,7 @@ final class PartyDraft: Identifiable {
         draft.dresscode = detail.dresscode
         draft.motto = detail.motto
         draft.maxGuests = detail.maxGuests
+        draft.minAge = detail.minAge
         draft.price = detail.price
         draft.websiteURL = detail.websiteURL
         draft.websiteTitle = detail.websiteTitle
@@ -259,6 +262,7 @@ private nonisolated struct PartyParams: Encodable {
     let motto: String?
     let dresscode: String?
     let maxGuests: Int?
+    let minAge: Int?
     let polls: [PollJSON]
     let questions: [String]
     let price: Double?
@@ -291,6 +295,8 @@ private nonisolated struct PartyParams: Encodable {
         motto = clean(draft.motto)
         dresscode = clean(draft.dresscode)
         maxGuests = draft.maxGuests
+        // Beim Ändern heißt 0 "entfernen", NULL hieße "so lassen" (update_party).
+        minAge = isUpdate ? (draft.minAge ?? 0) : draft.minAge
         polls = draft.cleanedPolls.map { PollJSON(question: $0.question, options: $0.options, allow_multiple: $0.allowMultiple) }
         questions = draft.cleanedQuestions
         price = draft.price
@@ -328,6 +334,7 @@ private nonisolated struct PartyParams: Encodable {
         case categoryOther = "p_category_other"
         case isAllDay = "p_is_all_day"
         case websiteTitle = "p_website_title"
+        case minAge = "p_min_age"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -356,5 +363,6 @@ private nonisolated struct PartyParams: Encodable {
         try c.encode(categoryOther, forKey: .categoryOther)
         try c.encode(isAllDay, forKey: .isAllDay)
         try c.encode(websiteTitle, forKey: .websiteTitle)
+        try c.encode(minAge, forKey: .minAge)
     }
 }

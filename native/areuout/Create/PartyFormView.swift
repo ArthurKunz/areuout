@@ -11,7 +11,7 @@ struct PartyFormView: View {
 
     enum Editor: String, Identifiable {
         case dateTime, location, category
-        case description, dresscode, motto, maxGuests, polls, price, website, organizer
+        case description, dresscode, motto, maxGuests, minAge, polls, price, website, organizer
         var id: String { rawValue }
     }
 
@@ -153,6 +153,7 @@ struct PartyFormView: View {
             module("tshirt.fill", .iconDresscode, "Dresscode", draft.dresscode, .dresscode) { draft.dresscode = nil }
             module("lightbulb.fill", .iconMotto, "Motto", draft.motto, .motto) { draft.motto = nil }
             module("person.2.fill", .iconParticipants, "Max. Teilnehmer", draft.maxGuests.map { "\($0)" }, .maxGuests) { draft.maxGuests = nil }
+            module("person.text.rectangle.fill", .iconMinAge, "Mindestalter", draft.minAge.map(PartyFormat.minAge), .minAge) { draft.minAge = nil }
             ModuleCard(
                 icon: "list.bullet", color: .iconPoll, name: "Umfragen",
                 value: draft.cleanedPolls.isEmpty ? nil : "",
@@ -207,6 +208,7 @@ struct PartyFormView: View {
             TextModuleSheet(title: "Veranstalter", placeholder: "Veranstalter", limit: PartyDraft.Limits.organizer,
                             value: draft.organizer) { draft.organizer = $0 }
         case .maxGuests: MaxGuestsSheet(draft: draft)
+        case .minAge: MinAgeSheet(draft: draft)
         case .price: PriceSheet(draft: draft)
         case .website: WebsiteSheet(draft: draft)
         case .polls: PollsSheet(draft: draft)
