@@ -22,6 +22,12 @@ struct RootView: View {
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
             PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewChat") {
+            PartyChatView(
+                model: .sample(), title: "Hausparty", subtitle: "13 Personen",
+                imageURL: AppConfig.websiteURL.appending(path: "backgrounds/bg-1.jpg"),
+                myUserID: PartyChatModel.sampleMe
+            )
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGuests") {
             GuestListSheet(partyID: UUID(), maxGuests: 3, isHost: true, sample: GuestRow.samples())
                 .environment(ProfileStore())

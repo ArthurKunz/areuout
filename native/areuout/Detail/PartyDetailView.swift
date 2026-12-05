@@ -25,6 +25,7 @@ struct PartyDetailView: View {
     @State private var isBusy = false
     @State private var isAnswering = false
     @State private var showGuests = false
+    @State private var showChat = false
     @State private var votesFor: PollData?
     @State private var editDraft: PartyDraft?
     @Namespace private var zoom
@@ -123,6 +124,10 @@ struct PartyDetailView: View {
                 Task { await reload() }
             }
             .zoomDestination("Teilnehmer", in: zoom)
+        }
+        // Der Chat ist ein eigenes Fenster über dem Detail (Chat Plan 2a) und wächst aus seiner Karte.
+        .fullScreenCover(isPresented: $showChat, onDismiss: { Task { await model.loadChat() } }) {
+            chatView.zoomDestination("Chat", in: zoom)
         }
         .sheet(item: $votesFor) { poll in VotesSheet(poll: poll).zoomDestination(poll.poolID, in: zoom) }
         .sheet(item: $editDraft) { draft in
@@ -400,6 +405,14 @@ struct PartyDetailView: View {
                 link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
             ))
         }
+        // Chat direkt unter Teilnehmer, für Host und Gäste (Chat Plan 2a).
+        if let chat = model.chat, chat.canChat {
+            items.append(DetailCardItem(
+                icon: "bubble.left.and.bubble.right.fill", color: .iconChat, title: "Chat", value: chat.preview,
+                link: ("Chat öffnen", { showChat = true }),
+                badge: chat.unreadCount
+            ))
+        }
         if let description = detail.description {
             items.append(DetailCardItem(icon: "text.alignleft", color: .iconDescription, title: "Beschreibung", value: description))
         }
@@ -441,6 +454,35 @@ struct PartyDetailView: View {
             }
         }
         return rows
+    }
+
+    @ViewBuilder
+    private var chatView: some View {
+        if let detail = model.detail {
+            // Wie Apple: `13 Personen` unter dem Namen; die Zusagen plus der Host.
+            let people = (model.counts?.goingCount ?? 0) + 1
+            PartyChatView(
+                model: chatModel,
+                title: detail.title,
+                subtitle: people == 1 ? "1 Person" : "\(people) Personen",
+                imageURL: detail.imageURL,
+                myUserID: chatUserID
+            )
+        }
+    }
+
+    private var chatModel: PartyChatModel {
+        #if DEBUG
+        if model.isSample { return .sample() }
+        #endif
+        return PartyChatModel(partyID: model.partyID)
+    }
+
+    private var chatUserID: UUID? {
+        #if DEBUG
+        if model.isSample { return PartyChatModel.sampleMe }
+        #endif
+        return profile.userID
     }
 
     private func participantsText(_ detail: PartyDetail) -> String {
