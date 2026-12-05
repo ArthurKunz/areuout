@@ -10,6 +10,7 @@ import {
   Euro,
   Footprints,
   Globe,
+  IdCard,
   Info,
   Lightbulb,
   MessageCircleQuestion,
@@ -79,6 +80,7 @@ const ICON_CLASS = {
   slate: 'bg-slate',
   coral: 'bg-coral',
   teal: 'bg-teal',
+  petrol: 'bg-petrol',
 } as const
 
 const linkRow = 'flex h-11 w-full items-center justify-between text-text-2 text-blue transition-opacity duration-(--duration-press) ease-ios active:opacity-60'
@@ -216,6 +218,10 @@ export default function DetailCards({
   }
   if (party.motto) {
     half('motto', (wide) => <InfoCard icon={Lightbulb} color='orange' title='Motto' value={party.motto} wide={wide} />)
+  }
+  // Only a hint for the guests: the app never checks anyone's age (set in the iOS app).
+  if (party.min_age) {
+    half('mindestalter', (wide) => <InfoCard icon={IdCard} color='petrol' title='Mindestalter' value={`ab ${party.min_age} Jahren`} wide={wide} />)
   }
   if (party.price) {
     half('preis', (wide) => <InfoCard icon={Euro} color='slate' title='Preis' value={formatPrice(party.price)} wide={wide} />)
