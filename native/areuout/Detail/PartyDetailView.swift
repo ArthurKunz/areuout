@@ -76,6 +76,8 @@ struct PartyDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground)
+        // Aus Parties oder Profil geöffnet: kein Platz für die Tab-Leiste unter den Karten.
+        .withoutTabBarClearance()
         // Laden → Party blendet über; eine neue Antwort lässt Hinweis, Position und Karten
         // gleiten, mit einem leichten Tick wie bei Apples Segmenten.
         .motion(value: model.detail == nil)
@@ -157,6 +159,9 @@ struct PartyDetailView: View {
 
     // MARK: Inhalt
 
+    /// Wer noch nicht geantwortet hat, sieht unten Teilnehmen, Anfragen, Warten oder voll.
+    private var showsJoinBar: Bool { role == .stranger && !hasInviteAccess && !model.isCancelled }
+
     private func content(_ detail: PartyDetail) -> some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -171,6 +176,13 @@ struct PartyDetailView: View {
                         }
                     }
                     .clipped()
+                    // Federt die Seite oben nach, wächst das Bild mit: über dem Bild erscheint
+                    // nie die graue Sheet-Fläche (Arthur 2026-12-05). Nach unten gezogen schließt
+                    // das Sheet wie bei Apple.
+                    .visualEffect { content, proxy in
+                        let pull = max(0, proxy.frame(in: .scrollView).minY)
+                        return content.scaleEffect(1 + pull / 320, anchor: .bottom)
+                    }
 
                 VStack(spacing: 16) {
                     header(detail)
@@ -178,7 +190,8 @@ struct PartyDetailView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 20)
-                .padding(.bottom, 32)
+                // Mit Knopf unten: derselbe Abstand wie zwischen den Karten (Arthur 2026-12-05).
+                .padding(.bottom, showsJoinBar ? 12 : 32)
                 .background(Color.appBackground, in: UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
                 .offset(y: -32)
                 .padding(.bottom, -32)
@@ -187,9 +200,8 @@ struct PartyDetailView: View {
         .ignoresSafeArea(edges: .top)
         // Die Glas-Knöpfe wachsen wie Apples eigene Leisten nur bis zu einer Grenze mit.
         .overlay(alignment: .top) { topBar(detail).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
-        .safeAreaInset(edge: .bottom) {
-            // Wer noch nicht geantwortet hat: Teilnehmen, Anfragen, Warten oder voll.
-            if role == .stranger, !hasInviteAccess, !model.isCancelled {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsJoinBar {
                 JoinBar(
                     isPublic: detail.isPublic,
                     isRequested: model.isRequested,

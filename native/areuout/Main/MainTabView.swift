@@ -113,6 +113,13 @@ extension View {
     func tabBarClearance() -> some View {
         contentMargins(.bottom, BottomBar.clearance, for: .scrollContent)
     }
+
+    /// Für Sheets, die ein Tab öffnet: `tabBarClearance()` wird sonst bis ins Sheet vererbt,
+    /// und unter dem letzten Inhalt stünden 72 pt Leere, obwohl dort keine Tab-Leiste ist
+    /// (Arthur 2026-12-05, Lücke über `Teilnehmen` im Party-Detail).
+    func withoutTabBarClearance() -> some View {
+        contentMargins(.bottom, 0, for: .scrollContent)
+    }
 }
 
 /// Die Glas-Kapsel mit den drei Tabs und der runde Plus-Knopf daneben.

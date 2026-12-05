@@ -347,6 +347,7 @@ private struct CreatePartySheet: ViewModifier {
             }
         }) {
             PartyFormView(mode: .create) { id in created = id }
+                .withoutTabBarClearance()
                 .zoomDestination(source, in: namespace)
         }
     }

@@ -83,6 +83,7 @@ struct ProfileView: View {
                 case .admin: AdminView()
                 }
             }
+            .withoutTabBarClearance()
             .zoomDestination(sheet, in: zoom)
         }
         // Über die Mitteilung des Agents kann das vor dem Profil ankommen, darum auch isAdmin beobachten.

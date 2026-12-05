@@ -17,12 +17,7 @@ struct RootView: View {
             // Wie -uiPreviewDetail, aber als echtes Sheet über der Party-Liste (elevated Farben).
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
-            PartiesView(openProfile: {}, sample: PartySummary.samples())
-                .environment(ProfileStore())
-                .environment(PartyFeed())
-                .sheet(isPresented: .constant(true)) {
-                    PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
-                }
+            DetailSheetPreview(variant: variant)
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetail") {
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
@@ -62,6 +57,34 @@ struct RootView: View {
         .task { await auth.start() }
     }
 }
+
+#if DEBUG
+/// -uiPreviewDetailSheet: die Party-Liste mit dem Detail als Sheet darüber. Das Sheet lässt
+/// sich schließen wie echt; ein Tipp auf "Detail öffnen" zeigt es wieder.
+private struct DetailSheetPreview: View {
+    let variant: String?
+    @State private var isShown = false
+    @Namespace private var zoom
+
+    var body: some View {
+        PartiesView(openProfile: {}, sample: PartySummary.samples())
+            .environment(ProfileStore())
+            .environment(PartyFeed())
+            .overlay(alignment: .bottom) {
+                // Öffnet mit dem Zoom-Übergang wie eine Karte in der echten App.
+                Button("Detail öffnen") { isShown = true }
+                    .buttonStyle(.borderedProminent).tint(.blue)
+                    .matchedTransitionSource(id: "detail", in: zoom)
+                    .padding(.bottom, 100)
+            }
+            .sheet(isPresented: $isShown) {
+                PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+                    .navigationTransition(.zoom(sourceID: "detail", in: zoom))
+            }
+            .task { isShown = true }
+    }
+}
+#endif
 
 #Preview {
     RootView()
