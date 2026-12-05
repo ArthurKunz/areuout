@@ -103,6 +103,7 @@ export type Database = {
           lng: number | null
           location: string
           max_guests: number | null
+          min_age: number | null
           motto: string | null
           organizer_name: string | null
           price: number | null
@@ -130,6 +131,7 @@ export type Database = {
           lng?: number | null
           location: string
           max_guests?: number | null
+          min_age?: number | null
           motto?: string | null
           organizer_name?: string | null
           price?: number | null
@@ -157,6 +159,7 @@ export type Database = {
           lng?: number | null
           location?: string
           max_guests?: number | null
+          min_age?: number | null
           motto?: string | null
           organizer_name?: string | null
           price?: number | null
@@ -519,6 +522,7 @@ export type Database = {
           p_lng: number
           p_location: string
           p_max_guests: number
+          p_min_age?: number
           p_motto: string
           p_organizer_name?: string
           p_polls: Json
@@ -774,6 +778,7 @@ export type Database = {
           lng: number
           location: string
           max_guests: number
+          min_age: number
           motto: string
           my_status: string
           organizer_name: string
@@ -926,6 +931,7 @@ export type Database = {
           p_lng: number
           p_location: string
           p_max_guests: number
+          p_min_age?: number
           p_motto: string
           p_organizer_name?: string
           p_polls: Json

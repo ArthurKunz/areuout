@@ -1100,3 +1100,9 @@ with its own migrations.
 the host. Before, a stranger saw `0 zugesagt` although the guest list was open to them. Public
 parties are unchanged. This replaces "answer only party members" further up. Rollback:
 `supabase/rollbacks/20261203155812_count_rsvps_for_whoever_sees_the_guest_list.sql`.
+
+**Minimum age (2026-12-05).** Migration `20261205145539`: `events.min_age` (smallint, 16, 18
+or 21, else NULL), information only, nothing is checked. `create_party` and `update_party` take
+a last parameter `p_min_age` (DEFAULT NULL); in `update_party` NULL keeps the value and 0 clears
+it. `get_party_detail` returns `min_age` as its last column. Rollback:
+`supabase/rollbacks/20261205145539_add_a_minimum_age_to_a_party.sql`.
