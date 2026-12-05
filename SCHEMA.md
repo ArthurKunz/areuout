@@ -1035,6 +1035,34 @@ and a new account with the same address was no admin.
 - Apple "hide my email" addresses do not match; the admin must sign in with the listed
   address (email or Google).
 
+## 9j. Party chat (chat step 1, 2026-12-05)
+
+Migration `20261205153438_add_the_party_chat.sql`, rollback in `supabase/rollbacks/`.
+Plan in the vault: `Chat Plan`. Push, report and word filter come in later migrations.
+
+- **Who:** the host and everyone with a row in `rsvps` for the party (any status). Never on
+  agent events. Checked by **`private.may_use_chat(event_id)`** (security definer, no grant
+  for the API roles).
+- **`chat_messages`** (`id`, `event_id`, `sender_id`, `body` 1–500 characters and trimmed,
+  `reaction_counts` jsonb `{emoji: count}`, `created_at`; cascade with the event and the
+  profile). RLS: `authenticated` may only SELECT, through `chat_messages_members_read`
+  (`public.is_party_member` and not sent by someone the reader blocked). In the
+  `supabase_realtime` publication, the first table there, for live messages and reactions.
+- **`chat_reactions`** (`message_id`, `user_id`, `emoji` one of ❤️ 👍 👎 😂 ‼️ ❓; one per
+  person and message) and **`chat_state`** (`event_id`, `user_id`, `last_read_at`, `muted`):
+  RLS on, no policy, no grant. Only the functions read them; the app sees counts, never who
+  reacted.
+- **Functions** (security definer, `authenticated` and `service_role`):
+  - `get_chat_messages(event_id, before, limit)`: newest first, 50 by default, at most 100.
+    Last name as in the guest list (initial only on public parties, except for the host).
+    Includes `my_reaction`.
+  - `get_chat_summary(event_id)`: `can_chat`, last message with first name, `unread_count`
+    (others' messages after `last_read_at`), `muted`. For the chat card.
+  - `send_chat_message(event_id, body) → uuid`: also marks the chat as read for the sender.
+  - `delete_chat_message(message_id)`: own messages only.
+  - `set_chat_reaction(message_id, emoji)`: NULL removes; recounts `reaction_counts`.
+  - `mark_chat_read(event_id)`, `set_chat_muted(event_id, muted)`.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the
