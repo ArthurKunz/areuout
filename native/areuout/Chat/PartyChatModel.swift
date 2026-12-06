@@ -222,6 +222,11 @@ final class PartyChatModel {
         }
     }
 
+    func setMuted(_ muted: Bool) async throws {
+        guard !isSample else { return }
+        try await supabase.rpc("set_chat_muted", params: MuteParams(pEventID: partyID, pMuted: muted)).execute()
+    }
+
     func markRead() async {
         guard !isSample else { return }
         _ = try? await supabase.rpc("mark_chat_read", params: ["p_event_id": partyID]).execute()
@@ -264,6 +269,16 @@ nonisolated private struct FetchParams: Encodable {
         case pEventID = "p_event_id"
         case pBefore = "p_before"
         case pLimit = "p_limit"
+    }
+}
+
+nonisolated private struct MuteParams: Encodable {
+    let pEventID: UUID
+    let pMuted: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case pEventID = "p_event_id"
+        case pMuted = "p_muted"
     }
 }
 

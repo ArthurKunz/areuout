@@ -93,6 +93,10 @@ extension MainTabView {
         case .party(let id):
             // Ist genau diese Party schon offen, lädt sie über scenePhase neu.
             if linkedPartyID != id { linkedPartyID = id }
+        case .chat(let id):
+            // Das Detail öffnet den Chat selbst, auch wenn es schon offen ist.
+            links.chatToOpen = id
+            if linkedPartyID != id { linkedPartyID = id }
         case .admin:
             selection = .profile
             profile.showAdmin = true

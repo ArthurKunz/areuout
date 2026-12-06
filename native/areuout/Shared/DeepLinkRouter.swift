@@ -13,12 +13,16 @@ final class DeepLinkRouter {
 
     enum Target: Equatable {
         case party(UUID)
+        /// Mitteilung `Neue Nachricht im Chat`: die Party und darüber gleich ihr Chat.
+        case chat(UUID)
         case invite(String)
         /// Mitteilung des Agents an den Admin (path `/admin`).
         case admin
     }
 
     var pending: Target?
+    /// Die Party, deren Chat sich öffnen soll, sobald ihr Detail weiß, dass man darf.
+    var chatToOpen: UUID?
 
     /// true, wenn der Link zu areuout gehört (sonst ist er z. B. für Google).
     func handle(_ url: URL) -> Bool {

@@ -12,6 +12,7 @@ struct PartyChatView: View {
     let subtitle: String?
     let imageURL: URL?
     let myUserID: UUID?
+    @State private var isMuted: Bool
 
     @State private var text = ""
     @State private var isSending = false
@@ -20,7 +21,8 @@ struct PartyChatView: View {
     @State private var errorMessage: String?
     @FocusState private var isTyping: Bool
 
-    init(model: PartyChatModel, title: String, subtitle: String?, imageURL: URL?, myUserID: UUID?) {
+    init(model: PartyChatModel, title: String, subtitle: String?, imageURL: URL?, myUserID: UUID?, isMuted: Bool = false) {
+        _isMuted = State(initialValue: isMuted)
         _model = State(initialValue: model)
         self.title = title
         self.subtitle = subtitle
@@ -43,7 +45,12 @@ struct PartyChatView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await model.loadNewest(); await model.markRead() } }
             }
-            .onDisappear { Task { await model.markRead() } }
+            // Solange der Chat offen ist, keine Banner für ihn (PushManager).
+            .onAppear { PushManager.shared.openChatID = model.partyID }
+            .onDisappear {
+                if PushManager.shared.openChatID == model.partyID { PushManager.shared.openChatID = nil }
+                Task { await model.markRead() }
+            }
             .motion(.snappy, value: selected)
             .sensoryFeedback(.impact(weight: .medium), trigger: selected) { _, new in new != nil }
             .alert("Nachricht löschen?", isPresented: Binding(get: { askDelete != nil }, set: { if !$0 { askDelete = nil } })) {
@@ -88,6 +95,15 @@ struct PartyChatView: View {
                 .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel("Zurück")
                 Spacer()
+                // Stumm: keine Mitteilungen mehr für diesen Chat (Chat Plan, Push).
+                Button { Task { await toggleMute() } } label: {
+                    Image(systemName: isMuted ? "bell.slash.fill" : "bell.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
+                }
+                .glassEffect(.regular.interactive(), in: Circle())
+                .accessibilityLabel(isMuted ? "Mitteilungen einschalten" : "Stummschalten")
             }
 
             // Wie bei Apple: das Bild rund, darunter der Name in einer Glas-Kapsel.
@@ -343,6 +359,17 @@ struct PartyChatView: View {
         } catch {
             text = draft
             errorMessage = "Deine Nachricht konnte nicht gesendet werden."
+        }
+    }
+
+    private func toggleMute() async {
+        let muted = !isMuted
+        isMuted = muted
+        do {
+            try await model.setMuted(muted)
+        } catch {
+            isMuted = !muted
+            errorMessage = muted ? "Der Chat konnte nicht stummgeschaltet werden." : "Die Mitteilungen konnten nicht eingeschaltet werden."
         }
     }
 

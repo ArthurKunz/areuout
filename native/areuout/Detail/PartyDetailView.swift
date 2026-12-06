@@ -126,6 +126,9 @@ struct PartyDetailView: View {
             .zoomDestination("Teilnehmer", in: zoom)
         }
         // Der Chat ist ein eigenes Fenster über dem Detail (Chat Plan 2a) und wächst aus seiner Karte.
+        // Nach einem Tipp auf `Neue Nachricht im Chat` gleich in den Chat.
+        .onChange(of: model.chat?.canChat, initial: true) { openChatIfAsked() }
+        .onChange(of: DeepLinkRouter.shared.chatToOpen) { openChatIfAsked() }
         .fullScreenCover(isPresented: $showChat, onDismiss: { Task { await model.loadChat() } }) {
             chatView.zoomDestination("Chat", in: zoom)
         }
@@ -466,9 +469,16 @@ struct PartyDetailView: View {
                 title: detail.title,
                 subtitle: people == 1 ? "1 Person" : "\(people) Personen",
                 imageURL: detail.imageURL,
-                myUserID: chatUserID
+                myUserID: chatUserID,
+                isMuted: model.chat?.muted ?? false
             )
         }
+    }
+
+    private func openChatIfAsked() {
+        guard DeepLinkRouter.shared.chatToOpen == model.partyID, model.chat?.canChat == true else { return }
+        DeepLinkRouter.shared.chatToOpen = nil
+        showChat = true
     }
 
     private var chatModel: PartyChatModel {
