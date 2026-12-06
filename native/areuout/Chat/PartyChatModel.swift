@@ -222,6 +222,30 @@ final class PartyChatModel {
         }
     }
 
+    enum ReportReason: String, CaseIterable {
+        case spam, harassment, inappropriate, other
+
+        var label: String {
+            switch self {
+            case .spam: "Spam"
+            case .harassment: "Belästigung"
+            case .inappropriate: "Unangemessene Inhalte"
+            case .other: "Etwas anderes"
+            }
+        }
+    }
+
+    /// Der Server nimmt Absender, Party und Text selbst aus der Nachricht.
+    func report(_ message: ChatMessage, reason: ReportReason) async throws {
+        guard !isSample else { return }
+        try await supabase.rpc("report_chat_message", params: ReportParams(pMessageID: message.id, pReason: reason.rawValue)).execute()
+    }
+
+    /// Nach dem Blockieren sofort weg; der Server liefert sie ohnehin nicht mehr.
+    func hideMessages(from sender: UUID) {
+        messages.removeAll { $0.senderID == sender }
+    }
+
     func setMuted(_ muted: Bool) async throws {
         guard !isSample else { return }
         try await supabase.rpc("set_chat_muted", params: MuteParams(pEventID: partyID, pMuted: muted)).execute()
@@ -269,6 +293,16 @@ nonisolated private struct FetchParams: Encodable {
         case pEventID = "p_event_id"
         case pBefore = "p_before"
         case pLimit = "p_limit"
+    }
+}
+
+nonisolated private struct ReportParams: Encodable {
+    let pMessageID: UUID
+    let pReason: String
+
+    enum CodingKeys: String, CodingKey {
+        case pMessageID = "p_message_id"
+        case pReason = "p_reason"
     }
 }
 

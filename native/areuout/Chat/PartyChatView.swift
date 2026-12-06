@@ -1,3 +1,4 @@
+import Supabase
 import SwiftUI
 
 /// Chat einer Party wie Apples Nachrichten-App (Chat Plan 2a, Arthur 2026-12-05): das
@@ -18,6 +19,9 @@ struct PartyChatView: View {
     @State private var isSending = false
     @State private var selected: UUID?
     @State private var askDelete: ChatMessage?
+    @State private var askReport: ChatMessage?
+    @State private var askBlock: ChatMessage?
+    @State private var notice: (title: String, message: String)?
     @State private var errorMessage: String?
     @FocusState private var isTyping: Bool
 
@@ -60,6 +64,28 @@ struct PartyChatView: View {
                 }
             } message: {
                 Text("Sie verschwindet für alle im Chat.")
+            }
+            // Dieselben Gründe wie beim Melden einer Party, ohne `Ich bin der Veranstalter`.
+            .alert("Weshalb meldest du die Nachricht?", isPresented: Binding(get: { askReport != nil }, set: { if !$0 { askReport = nil } })) {
+                ForEach(PartyChatModel.ReportReason.allCases, id: \.self) { reason in
+                    Button(reason.label, role: .destructive) {
+                        if let message = askReport { Task { await report(message, reason) } }
+                    }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            }
+            .alert("\(askBlock?.name ?? "Person") blockieren?", isPresented: Binding(get: { askBlock != nil }, set: { if !$0 { askBlock = nil } })) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Blockieren", role: .destructive) {
+                    if let message = askBlock { Task { await block(message) } }
+                }
+            } message: {
+                Text("Ihr seht gegenseitig keine Partys und Nachrichten mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+            }
+            .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                Button("Fertig") {}
+            } message: {
+                Text(notice?.message ?? "")
             }
             .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("OK") {}
@@ -278,7 +304,7 @@ struct PartyChatView: View {
                 let width = proxy.size.width
                 let barX = clamp(isMine ? rect.maxX - ReactionBar.size.width / 2 : rect.minX + ReactionBar.size.width / 2,
                                  half: ReactionBar.size.width / 2, in: width)
-                let actionsHeight = ChatActions.height(canDelete: isMine)
+                let actionsHeight = ChatActions.height(rows: isMine ? 2 : 3)
                 let actionsX = clamp(isMine ? rect.maxX - ChatActions.width / 2 : rect.minX + ChatActions.width / 2,
                                      half: ChatActions.width / 2, in: width)
                 ZStack {
@@ -293,6 +319,14 @@ struct PartyChatView: View {
                         copy: {
                             UIPasteboard.general.string = message.body
                             selected = nil
+                        },
+                        report: isMine ? nil : {
+                            selected = nil
+                            askReport = message
+                        },
+                        block: isMine ? nil : {
+                            selected = nil
+                            askBlock = message
                         },
                         delete: isMine ? {
                             selected = nil
@@ -358,7 +392,12 @@ struct PartyChatView: View {
             try await model.send(draft)
         } catch {
             text = draft
-            errorMessage = "Deine Nachricht konnte nicht gesendet werden."
+            // Der Wortfilter und die Länge sagen selbst, was nicht geht (22023).
+            if let error = error as? PostgrestError, error.code == "22023" {
+                errorMessage = error.message
+            } else {
+                errorMessage = "Deine Nachricht konnte nicht gesendet werden."
+            }
         }
     }
 
@@ -370,6 +409,24 @@ struct PartyChatView: View {
         } catch {
             isMuted = !muted
             errorMessage = muted ? "Der Chat konnte nicht stummgeschaltet werden." : "Die Mitteilungen konnten nicht eingeschaltet werden."
+        }
+    }
+
+    private func report(_ message: ChatMessage, _ reason: PartyChatModel.ReportReason) async {
+        do {
+            try await model.report(message, reason: reason)
+            notice = ("Danke für deine Meldung", "Wir sehen sie uns innerhalb von 24 Stunden an. Die gemeldete Person erfährt nicht, dass die Meldung von dir kommt.")
+        } catch {
+            errorMessage = "Deine Meldung konnte nicht gesendet werden."
+        }
+    }
+
+    private func block(_ message: ChatMessage) async {
+        do {
+            try await Participation.block(message.senderID)
+            model.hideMessages(from: message.senderID)
+        } catch {
+            errorMessage = "\(message.name.isEmpty ? "Die Person" : message.name) konnte nicht blockiert werden."
         }
     }
 
@@ -443,34 +500,45 @@ private struct ChatBubble: View {
 /// Kopieren und, bei eigenen Nachrichten, Löschen.
 private struct ChatActions: View {
     static let width: CGFloat = 200
-    static func height(canDelete: Bool) -> CGFloat { canDelete ? 89 : 44 }
+    /// 44 pt pro Zeile, dazwischen je eine Trennlinie.
+    static func height(rows: Int) -> CGFloat { CGFloat(rows) * 44 + CGFloat(rows - 1) }
 
     let copy: () -> Void
+    /// Fremde Nachrichten: melden und den Absender blockieren. Eigene: löschen.
+    let report: (() -> Void)?
+    let block: (() -> Void)?
     let delete: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
-            Button(action: copy) {
-                Label("Kopieren", systemImage: "doc.on.doc")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .frame(height: 44)
+            row("Kopieren", icon: "doc.on.doc", action: copy)
+            if let report {
+                Divider()
+                row("Melden", icon: "exclamationmark.bubble", isDestructive: true, action: report)
+            }
+            if let block {
+                Divider()
+                row("Blockieren", icon: "hand.raised", isDestructive: true, action: block)
             }
             if let delete {
                 Divider()
-                Button(role: .destructive, action: delete) {
-                    Label("Löschen", systemImage: "trash")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .frame(height: 44)
-                }
-                .foregroundStyle(Color.appDestructive)
+                row("Löschen", icon: "trash", isDestructive: true, action: delete)
             }
         }
         .foregroundStyle(.white)
         .frame(width: Self.width)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .fixedSize()
+    }
+
+    private func row(_ title: String, icon: String, isDestructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(role: isDestructive ? .destructive : nil, action: action) {
+            Label(title, systemImage: icon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+        }
+        .foregroundStyle(isDestructive ? Color.appDestructive : .white)
     }
 }
 
