@@ -1078,6 +1078,24 @@ Migration `20261206155715_push_new_chat_messages.sql`, rollback in `supabase/rol
   is read again: only when `pushed_at` is null or not after `last_read_at`. Errors become
   a warning; the message is always saved.
 
+## 9l. Chat report and word filter (chat step 4, 2026-12-06)
+
+Migration `20261206160154_report_chat_messages_and_filter_words.sql`, rollback in
+`supabase/rollbacks/`.
+
+- **`reports`** gets `kind = 'message'`, `message_id` (FK to `chat_messages`, `on delete set
+  null`) and `message_text` (copy of the message, max 500, set only for `message`).
+  `reports_once_per_target` now includes `message_id`: one report per message and person.
+  Same reasons, daily limit and email to Arthur as the other kinds.
+- **`report_chat_message(message_id, reason)`** (authenticated): the server takes sender,
+  party and text from the message. Only people who may use the chat; not one's own message;
+  reasons `spam`, `harassment`, `inappropriate`, `other`. A second report is ignored.
+- **`private.chat_blocked_words`** (25 words and phrases, no API access) and
+  **`private.has_blocked_word(text)`**: whole words, case ignored (`\m … \M`).
+- **`send_chat_message`** rejects a message with a blocked word (`22023`, German message the
+  app shows as is).
+- Blocking needs nothing new: `block_user` already hides the blocked person's messages.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the
