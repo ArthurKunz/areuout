@@ -1063,6 +1063,21 @@ Plan in the vault: `Chat Plan`. Push, report and word filter come in later migra
   - `set_chat_reaction(message_id, emoji)`: NULL removes; recounts `reaction_counts`.
   - `mark_chat_read(event_id)`, `set_chat_muted(event_id, muted)`.
 
+## 9k. Chat push (chat step 3, 2026-12-06)
+
+Migration `20261206155715_push_new_chat_messages.sql`, rollback in `supabase/rollbacks/`.
+
+- **`private.queue_push`** has a fifth, optional `p_open text`: when set, the push carries
+  `data.open` next to `data.event_id`. The native app opens the chat for `open = 'chat'`.
+  Every existing call with four values is unchanged.
+- **`chat_state.pushed_at`** (new): when this person last got a chat push for this party.
+- **`chat_messages_push`** (AFTER INSERT on `chat_messages`, function
+  `private.push_chat_message()`): the host and every guest with `going`, `maybe` or
+  `waitlisted` get `Neue Nachricht im Chat` (title = party title, no name, no text), except
+  the sender, a muted chat, and anyone blocked either way. At most one push until the chat
+  is read again: only when `pushed_at` is null or not after `last_read_at`. Errors become
+  a warning; the message is always saved.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the
