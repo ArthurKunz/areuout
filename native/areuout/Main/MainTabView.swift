@@ -104,6 +104,9 @@ extension MainTabView {
         case .admin:
             selection = .profile
             profile.showAdmin = true
+        case .news:
+            selection = .profile
+            profile.showNews = true
         case .invite(let code):
             if let id = await DeepLinkRouter.resolveInvite(code) {
                 feed.changed()

@@ -85,11 +85,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     /// Tipp auf eine Mitteilung: event_id öffnet die Party (mit open = `chat` gleich den Chat),
-    /// path `/admin` den Admin-Bereich.
+    /// path `/admin` den Admin-Bereich, open = `news` die News, open = `profile` mit user_id
+    /// das Profil (Freundschaftsanfrage angenommen).
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let eventID = (info["event_id"] as? String).flatMap(UUID.init(uuidString:))
         let path = info["path"] as? String
+        let open = info["open"] as? String
+        let userID = (info["user_id"] as? String).flatMap(UUID.init(uuidString:))
         await MainActor.run {
             if let eventID, info["open"] as? String == "chat" {
                 DeepLinkRouter.shared.pending = .chat(eventID)
@@ -97,6 +100,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 DeepLinkRouter.shared.pending = .party(eventID)
             } else if path == "/admin" {
                 DeepLinkRouter.shared.pending = .admin
+            } else if open == "news" {
+                DeepLinkRouter.shared.pending = .news
+            } else if open == "profile", let userID {
+                DeepLinkRouter.shared.pending = .profile(userID)
             }
         }
     }

@@ -1131,6 +1131,19 @@ Migration `20261207215701_add_friends_and_saved_parties.sql`, rollback in `supab
 - Account deletion: both tables cascade from `profiles`.
 - No push for friend requests yet (`queue_push` needs a party).
 
+**Push for friend requests (2026-12-07, `20261207222242_push_friend_requests`).** Trigger
+`friendships_push` (AFTER INSERT or UPDATE OF status, `private.push_friendship`) calls
+`private.queue_user_push(recipient, actor, body, data)`, which works like `queue_push` (tokens,
+block check, Vault `push_secret`, `send-push`) but has no party: title is always `areuout`.
+A new pending request pushes `Neue Freundschaftsanfrage` to the addressee with data
+`{ "open": "news" }`, at most once per requester and addressee per 24 hours
+(`private.friend_request_pushes`, no client access). Accepting pushes `Deine
+Freundschaftsanfrage wurde angenommen` to the requester with data
+`{ "open": "profile", "user_id": <addressee> }`. Declining, withdrawing and removing push
+nothing. Errors become warnings; the friendship stays. Verified in a rolled-back transaction:
+request 1 push, re-request 0, accept 1, blocked 0. Rollback:
+`supabase/rollbacks/20261207222242_push_friend_requests.sql`.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the

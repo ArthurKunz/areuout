@@ -92,6 +92,12 @@ struct ProfileView: View {
         // Über die Mitteilung des Agents kann das vor dem Profil ankommen, darum auch isAdmin beobachten.
         .onChange(of: profile.showAdmin, initial: true) { openAdminIfAsked() }
         .onChange(of: profile.isAdmin) { openAdminIfAsked() }
+        .onChange(of: profile.showNews, initial: true) {
+            if profile.showNews {
+                sheet = .news
+                profile.showNews = false
+            }
+        }
     }
 
     // MARK: Tabs

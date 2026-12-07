@@ -21,6 +21,8 @@ final class DeepLinkRouter {
         case profile(UUID)
         /// Mitteilung des Agents an den Admin (path `/admin`).
         case admin
+        /// Mitteilung `Neue Freundschaftsanfrage` (open = `news`).
+        case news
     }
 
     var pending: Target?

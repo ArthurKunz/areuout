@@ -27,6 +27,8 @@ final class ProfileStore {
     private(set) var isAdmin = false
     /// Von einer Mitteilung des Agents gesetzt: den Admin-Bereich öffnen.
     var showAdmin = false
+    /// Von einer Mitteilung `Neue Freundschaftsanfrage` gesetzt: News öffnen.
+    var showNews = false
     private(set) var usesApple = false
 
     var fullName: String {
