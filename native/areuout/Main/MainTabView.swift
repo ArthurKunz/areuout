@@ -29,6 +29,7 @@ struct MainTabView: View {
     @State private var createdPartyID: UUID?
     @State private var linkedPartyID: UUID?
     @State private var linkMissing = false
+    @State private var linkedUserID: UUID?
     @Environment(DeepLinkRouter.self) private var links
     @State private var feed = PartyFeed()
     @State private var profile = ProfileStore()
@@ -65,6 +66,7 @@ struct MainTabView: View {
         .sheet(item: $linkedPartyID) { id in
             PartyDetailView(partyID: id) { feed.changed() }
         }
+        .profileSheet(user: $linkedUserID)
         .task(id: links.pending) { await openLink() }
         .alert("Diese Party existiert nicht (mehr).", isPresented: $linkMissing) {
             Button("OK") {}
@@ -97,6 +99,8 @@ extension MainTabView {
             // Das Detail öffnet den Chat selbst, auch wenn es schon offen ist.
             links.chatToOpen = id
             if linkedPartyID != id { linkedPartyID = id }
+        case .profile(let id):
+            linkedUserID = id
         case .admin:
             selection = .profile
             profile.showAdmin = true

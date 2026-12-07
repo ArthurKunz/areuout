@@ -28,6 +28,9 @@ struct PartyDetailView: View {
     @State private var showChat = false
     @State private var votesFor: PollData?
     @State private var editDraft: PartyDraft?
+    /// Gemerkt (Stern neben Teilnehmen). Nil, bis es geladen ist.
+    @State private var isSaved: Bool?
+    @State private var shownProfile: UUID?
     @Namespace private var zoom
 
     init(partyID: UUID, onChange: @escaping () -> Void = {}) {
@@ -89,6 +92,8 @@ struct PartyDetailView: View {
         // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
         // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
         .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
+        .task { isSaved = model.isSample ? false : await SavedParties.isSaved(model.partyID) }
+        .profileSheet(user: $shownProfile)
         // Und jedes Mal, wenn die App wieder nach vorne kommt (etwa über eine neue Mitteilung).
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
@@ -144,7 +149,7 @@ struct PartyDetailView: View {
             Button("Abbrechen", role: .cancel) {}
             Button("Blockieren", role: .destructive) { Task { await blockHost() } }
         } message: {
-            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
         }
         // App 2.1: nach dem Zusagen einmal pro Party anbieten, sie in den Kalender zu tragen.
         .alert("Zum Kalender hinzufügen?", isPresented: $askCalendar) {
@@ -217,7 +222,9 @@ struct PartyDetailView: View {
                     isBusy: isAnswering,
                     join: { Task { await answer(.going) } },
                     waitlist: { Task { await answer(.waitlisted) } },
-                    request: { Task { await requestToJoin() } }
+                    request: { Task { await requestToJoin() } },
+                    isSaved: isSaved,
+                    toggleSave: { Task { await toggleSave() } }
                 )
             }
         }
@@ -321,17 +328,22 @@ struct PartyDetailView: View {
             Text(detail.title)
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
-            HStack(spacing: 6) {
-                Text("von")
-                AvatarView(
-                    url: detail.hostAvatarURL,
-                    color: detail.hostAvatarColor ?? "#C4C4C6",
-                    initials: FullName.initials(first: detail.hostFirstname, last: detail.hostLastname),
-                    size: 20
-                )
-                Text(detail.hostName)
+            // Der Host öffnet sein Profil (Arthur 2026-12-07), außer bei Partys des Agents.
+            Button { if !model.isAgentEvent { shownProfile = detail.hostID } } label: {
+                HStack(spacing: 6) {
+                    Text("von")
+                    AvatarView(
+                        url: detail.hostAvatarURL,
+                        color: detail.hostAvatarColor ?? "#C4C4C6",
+                        initials: FullName.initials(first: detail.hostFirstname, last: detail.hostLastname),
+                        size: 20
+                    )
+                    Text(detail.hostName)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color(.label))
             }
-            .font(.subheadline)
+            .buttonStyle(.plain)
             if role == .guest || hasInviteAccess, !model.isCancelled {
                 RSVPPicker(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
                     Task { await answer(status) }
@@ -578,7 +590,23 @@ struct PartyDetailView: View {
         }
     }
 
-    private func requestToJoin() async {
+    private func toggleSave() async {
+        guard let current = isSaved else { return }
+        isSaved = !current
+        do {
+            if current {
+                try await SavedParties.remove(model.partyID)
+            } else {
+                try await SavedParties.save(model.partyID)
+            }
+            onChange()
+        } catch {
+            isSaved = current
+            errorMessage = "Das hat nicht geklappt. Versuch es nochmal."
+        }
+    }
+
+        private func requestToJoin() async {
         isAnswering = true
         defer { isAnswering = false }
         do {

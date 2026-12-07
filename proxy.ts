@@ -19,7 +19,8 @@ const LEGAL = [/^\/impressum(\/|$)/, /^\/datenschutz(\/|$)/, /^\/nutzungsbedingu
 // visitor is meant to see the party there and be offered the sign-up sheet — and the
 // three legal texts above.
 // /p/ is the guest link of the iOS app: without the app it only asks for the app.
-const PUBLIC_PATHS = [/^\/login(\/|$)/, /^\/forgot-password(\/|$)/, /^\/callback(\/|$)/, /^\/e\//, /^\/p\//, ...LEGAL]
+// /u/ is the profile link of the iOS app, the same way.
+const PUBLIC_PATHS = [/^\/login(\/|$)/, /^\/forgot-password(\/|$)/, /^\/callback(\/|$)/, /^\/e\//, /^\/p\//, /^\/u\//, ...LEGAL]
 
 const LOGIN = /^\/login(\/|$)/
 const ONBOARDING = /^\/onboarding(\/|$)/

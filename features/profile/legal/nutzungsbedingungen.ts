@@ -94,6 +94,10 @@ import type { LegalDocument, LegalSection } from './types'
 // Prüfung außer dem Wortfilter), § 14 und § 18. Nur in der iOS-App, nur bei Partys von
 // Nutzerinnen und Nutzern (private.may_use_chat), löschen nur eigene Nachrichten.
 //
+// Am 07.12.2026 das Profil-Redesign ergänzt (SCHEMA.md 9m): § 1, § 9 (Profile, Freunde,
+// Personensuche, gemerkte Partys; die Daten von Freunden gelten wie Gästelisten) und § 18
+// (Pfad „Profil → Einstellungen → Account verwalten"). Nur in der iOS-App.
+//
 // Kein Gerichtsstand (gegenüber Verbrauchern unwirksam), keine Verbraucherschlichtung
 // (§ 36 VSBG greift nicht, die EU-ODR-Plattform ist seit dem 20.07.2025 abgeschaltet),
 // keine Linkhaftung — dieselbe Streichung wie im Impressum am 23.08.
@@ -107,7 +111,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '1. Was areuout ist',
     paragraphs: [
-      'areuout ist eine App, mit der du Partys erstellen, per Link teilen und Zu- oder Absagen verwalten kannst. Eine Party ist entweder öffentlich oder privat. Dazu kommen Umfragen, die ein Gastgeber seinen Gästen stellen kann, und in der iOS-App ein Chat für jede Party.',
+      'areuout ist eine App, mit der du Partys erstellen, per Link teilen und Zu- oder Absagen verwalten kannst. Eine Party ist entweder öffentlich oder privat. Dazu kommen Umfragen, die ein Gastgeber seinen Gästen stellen kann, und in der iOS-App ein Chat für jede Party, Profile, denen du folgen kannst, und gemerkte Partys.',
       'Anbieter ist Arthur Kunz, Bretschneiderstraße 14, 04229 Leipzig. Das Angebot ist kostenlos und wird ohne Gewinnerzielungsabsicht von einer Privatperson bereitgestellt — es gibt keine Werbung, keine kostenpflichtigen Funktionen und keine Bezahlvorgänge.',
       'Wir sind nicht Veranstalter der über die App organisierten Partys und nicht Vertragspartner zwischen Gastgeber und Gästen. Wir stellen nur das Werkzeug bereit.',
     ],
@@ -185,6 +189,7 @@ const SECTIONS: LegalSection[] = [
     heading: '9. Die Daten der anderen Gäste',
     paragraphs: [
       'In einer Gästeliste siehst du die Namen, Bilder und Antworten anderer Menschen. Diese Angaben sind dir für diese eine Party anvertraut.',
+      'In der iOS-App hat jede Person ein Profil mit Namen, Bild, drei Zahlen (Freunde, besuchte und gehostete Partys) und ihren kommenden Partys als Gastgeber. Du findest Profile über die Personensuche, über einen geteilten Link und überall, wo jemand mit einer Party verbunden ist. Über „Folgen" schickst du eine Freundschaftsanfrage; nimmt die Person an, seid ihr Freunde und seht gegenseitig eure Freunde und alle Partys, zu denen ihr zugesagt oder die ihr gehostet habt, auch öffentliche und vergangene. Was du so über deine Freunde erfährst, gilt wie eine Gästeliste: nur für dich, nicht zum Weitergeben. Freundschaften und Anfragen kannst du jederzeit entfernen. Mit dem Stern merkst du dir eine Party; das sieht niemand außer dir.',
       'Du darfst sie nicht kopieren, sammeln, veröffentlichen, an Dritte weitergeben oder für etwas anderes verwenden als für die Party, zu der sie gehören. Dasselbe gilt für die Adresse einer Party: Sie ist regelmäßig die Wohnung von jemandem und gehört weder in ein Chatprotokoll noch in ein soziales Netzwerk.',
       'Fotografierst oder filmst du auf einer Party, gelten die üblichen Regeln über Bildaufnahmen — die App ändert daran nichts.',
     ],
@@ -259,8 +264,8 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '18. Beendigung',
     paragraphs: [
-      'Du kannst dein Konto jederzeit ohne Angabe von Gründen unter „Profil → Account verwalten" löschen. Das geschieht sofort und ist nicht rückgängig zu machen.',
-      'Gelöscht werden dabei dein Profil, deine Bilder, deine Antworten auf fremde Einladungen, deine Chat-Nachrichten in allen Chats — und alle Partys, die du erstellt hast, samt deren Zusagen, Umfragen, Antworten und Chat. Deine Gäste verlieren diese Partys damit ebenfalls, und ihre Einladungslinks führen ins Leere. Sag ihnen vorher Bescheid, wenn eine Party noch bevorsteht.',
+      'Du kannst dein Konto jederzeit ohne Angabe von Gründen unter „Profil → Einstellungen → Account verwalten" löschen. Das geschieht sofort und ist nicht rückgängig zu machen.',
+      'Gelöscht werden dabei dein Profil, deine Freundschaften, deine gemerkten Partys, deine Bilder, deine Antworten auf fremde Einladungen, deine Chat-Nachrichten in allen Chats — und alle Partys, die du erstellt hast, samt deren Zusagen, Umfragen, Antworten und Chat. Deine Gäste verlieren diese Partys damit ebenfalls, und ihre Einladungslinks führen ins Leere. Sag ihnen vorher Bescheid, wenn eine Party noch bevorsteht.',
       'Wir können ein Konto nach § 14 sperren oder löschen. Außerdem können wir den Nutzungsvertrag mit einer Frist von 14 Tagen ordentlich kündigen; die Kündigung geht an die E-Mail-Adresse deines Kontos.',
     ],
   },
@@ -304,6 +309,6 @@ const SECTIONS: LegalSection[] = [
 
 export const NUTZUNGSBEDINGUNGEN: LegalDocument = {
   title: 'Nutzungsbedingungen',
-  updated: '6. Dezember 2026',
+  updated: '7. Dezember 2026',
   sections: SECTIONS,
 }

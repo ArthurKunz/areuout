@@ -92,8 +92,32 @@ struct JoinBar: View {
     let join: () -> Void
     let waitlist: () -> Void
     let request: () -> Void
+    /// Der runde Stern daneben: Party merken (Arthur 2026-12-07). Nil: kein Stern.
+    var isSaved: Bool?
+    var toggleSave: () -> Void = {}
 
     var body: some View {
+        HStack(spacing: 8) {
+            mainButton
+            if let isSaved {
+                Button(action: toggleSave) {
+                    Image(systemName: isSaved ? "star.fill" : "star")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Color(.label))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 54, height: 54)
+                }
+                .glassEffect(.regular.interactive(), in: Circle())
+                .sensoryFeedback(.selection, trigger: isSaved)
+                .accessibilityLabel(isSaved ? "Nicht mehr merken" : "Merken")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private var mainButton: some View {
         Group {
             if isRequested {
                 bar("Warten auf Bestätigung", enabled: false) {}
@@ -107,8 +131,6 @@ struct JoinBar: View {
                 bar("Anfragen", enabled: true, action: request)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
     }
 
     private func bar(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -293,6 +315,8 @@ struct GuestListSheet: View {
                         Text("Noch keine Gäste").foregroundStyle(.secondary)
                     }
                     ForEach(guests) { guest in
+                        // Ein Tipp öffnet das Profil (Arthur 2026-12-07).
+                        NavigationLink(value: ProfileRoute.user(guest.userID)) {
                         HStack {
                             PersonRow(name: guest.name, avatarURL: guest.avatarURL, avatarColor: guest.avatarColor,
                                       first: guest.firstname, last: guest.lastname)
@@ -306,6 +330,7 @@ struct GuestListSheet: View {
                             }
                             Image(systemName: RSVPStatus(rawValue: guest.status)?.icon ?? "circle")
                                 .foregroundStyle(.secondary)
+                        }
                         }
                         .swipeActions {
                             if isHost {
@@ -325,6 +350,7 @@ struct GuestListSheet: View {
             .background(Color.appBackground)
             .navigationTitle("Teilnehmer")
             .navigationBarTitleDisplayMode(.inline)
+            .profileRoutes()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }
@@ -337,7 +363,7 @@ struct GuestListSheet: View {
                 if let guest = blocking { Task { await block(guest) } }
             }
         } message: {
-            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
         }
         .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}

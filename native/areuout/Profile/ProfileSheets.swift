@@ -1,4 +1,5 @@
 import AuthenticationServices
+import PhotosUI
 import Supabase
 import SwiftUI
 
@@ -420,6 +421,170 @@ private struct LegalDocumentView: View {
             document = try JSONDecoder().decode(LegalDocument.self, from: data)
         } catch {
             failed = true
+        }
+    }
+}
+
+// MARK: Bearbeiten
+
+/// `Bearbeiten` im Profil (Arthur 2026-12-07): Bild und Name an einer Stelle.
+struct EditProfileSheet: View {
+    @Environment(ProfileStore.self) private var profile
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var photoItem: PhotosPickerItem?
+    @State private var isUploading = false
+    @State private var isBusy = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        ProfileSheetFrame(title: "Profil bearbeiten", confirm: save, canConfirm: FullName.problem(in: text) == nil && !isUploading, isBusy: isBusy) {
+            VStack(spacing: 24) {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    VStack(spacing: 10) {
+                        AvatarView(
+                            url: profile.profile?.avatarURL,
+                            color: profile.profile?.avatarColor ?? "#C4C4C6",
+                            initials: profile.initials,
+                            size: 120
+                        )
+                        .overlay {
+                            if isUploading { ProgressView().controlSize(.large) }
+                        }
+                        Text("Bild ändern").font(.subheadline.weight(.semibold))
+                    }
+                }
+                .disabled(isUploading)
+                .accessibilityLabel("Profilbild ändern")
+
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Vor- und Nachname", text: $text)
+                        .textContentType(.name)
+                        .submitLabel(.done)
+                        .onSubmit(save)
+                        .capsuleField()
+                    if let problem = FullName.problem(in: text), !text.isEmpty {
+                        Text(problem).font(.footnote).foregroundStyle(.secondary).padding(.leading, 20)
+                    }
+                }
+            }
+            .padding(24)
+        }
+        .onAppear { text = profile.fullName }
+        .onChange(of: photoItem) { _, item in
+            Task { await changePicture(item) }
+        }
+        .alert("Das ging nicht", isPresented: errorBinding($errorMessage)) {
+            Button("OK") {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+    }
+
+    private func save() {
+        guard FullName.problem(in: text) == nil, !isBusy else { return }
+        if text.trimmingCharacters(in: .whitespaces) == profile.fullName {
+            dismiss()
+            return
+        }
+        isBusy = true
+        Task {
+            defer { isBusy = false }
+            do {
+                try await profile.updateName(text)
+                dismiss()
+            } catch {
+                errorMessage = "Dein Name konnte nicht gespeichert werden."
+            }
+        }
+    }
+
+    private func changePicture(_ item: PhotosPickerItem?) async {
+        guard let item else { return }
+        defer { photoItem = nil }
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+            errorMessage = "Dieses Bild konnte nicht geladen werden. Versuch es mit einem anderen."
+            return
+        }
+        isUploading = true
+        defer { isUploading = false }
+        do {
+            try await profile.updatePicture(image)
+        } catch {
+            errorMessage = AuthService.message(for: error)
+        }
+    }
+}
+
+// MARK: Einstellungen
+
+/// Der Zahnrad-Knopf im Profil (Arthur 2026-12-07): alles, was früher als Liste im Profil stand.
+struct SettingsSheet: View {
+    enum Page: String, Identifiable {
+        case password, blocked, account, legal
+        var id: String { rawValue }
+    }
+
+    @Environment(ProfileStore.self) private var profile
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
+    @State private var page: Page?
+    /// Neue Events öffnet das Profil selbst, damit auch die Mitteilung des Agents dorthin kommt.
+    var openAdmin: () -> Void = {}
+
+    var body: some View {
+        ProfileSheetFrame(title: "Einstellungen") {
+            List {
+                Section {
+                    if profile.hasPassword {
+                        row("Passwort", icon: "key", page: .password)
+                    }
+                    Picker(selection: $appearance) {
+                        ForEach(Appearance.allCases) { option in
+                            Label(option.title, systemImage: option.icon).tag(option)
+                        }
+                    } label: {
+                        Label("Darstellung", systemImage: "circle.lefthalf.filled").foregroundStyle(Color(.label))
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color(.secondaryLabel))
+                    row("Blockierte Personen", icon: "hand.raised", page: .blocked)
+                }
+                Section {
+                    row("Account verwalten", icon: "person.crop.circle", page: .account)
+                    row("Rechtliches", icon: "doc.text", page: .legal)
+                }
+                if profile.isAdmin {
+                    Section {
+                        Button(action: openAdmin) {
+                            rowLabel("Neue Events", icon: "sparkles")
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+        }
+        .sheet(item: $page) { page in
+            switch page {
+            case .password: PasswordSheet()
+            case .blocked: BlockedSheet()
+            case .account: AccountSheet()
+            case .legal: LegalSheet()
+            }
+        }
+    }
+
+    private func row(_ title: String, icon: String, page target: Page) -> some View {
+        Button { page = target } label: { rowLabel(title, icon: icon) }
+    }
+
+    private func rowLabel(_ title: String, icon: String) -> some View {
+        HStack {
+            Label(title, systemImage: icon).foregroundStyle(Color(.label))
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(.tertiaryLabel))
         }
     }
 }

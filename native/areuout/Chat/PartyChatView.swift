@@ -21,6 +21,8 @@ struct PartyChatView: View {
     @State private var askDelete: ChatMessage?
     @State private var askReport: ChatMessage?
     @State private var askBlock: ChatMessage?
+    /// Profil des Absenders (Arthur 2026-12-07: fremde Profile auch aus dem Chat).
+    @State private var shownProfile: UUID?
     @State private var notice: (title: String, message: String)?
     @State private var errorMessage: String?
     @FocusState private var isTyping: Bool
@@ -57,6 +59,7 @@ struct PartyChatView: View {
             }
             .motion(.snappy, value: selected)
             .sensoryFeedback(.impact(weight: .medium), trigger: selected) { _, new in new != nil }
+            .profileSheet(user: $shownProfile)
             .alert("Nachricht löschen?", isPresented: Binding(get: { askDelete != nil }, set: { if !$0 { askDelete = nil } })) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {
@@ -80,7 +83,7 @@ struct PartyChatView: View {
                     if let message = askBlock { Task { await block(message) } }
                 }
             } message: {
-                Text("Ihr seht gegenseitig keine Partys und Nachrichten mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+                Text("Ihr seht gegenseitig keine Partys und Nachrichten mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
             }
             .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
                 Button("Fertig") {}
@@ -266,12 +269,16 @@ struct PartyChatView: View {
                 } else {
                     // Das Profilbild steht neben der letzten Blase einer Reihe.
                     if endsGroup {
-                        AvatarView(
-                            url: message.avatarURL,
-                            color: message.avatarColor ?? "#C4C4C6",
-                            initials: FullName.initials(first: message.firstname, last: message.lastname),
-                            size: 28
-                        )
+                        Button { shownProfile = message.senderID } label: {
+                            AvatarView(
+                                url: message.avatarURL,
+                                color: message.avatarColor ?? "#C4C4C6",
+                                initials: FullName.initials(first: message.firstname, last: message.lastname),
+                                size: 28
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Profil von \(message.name)")
                     } else {
                         Color.clear.frame(width: 28, height: 1)
                     }
@@ -304,7 +311,7 @@ struct PartyChatView: View {
                 let width = proxy.size.width
                 let barX = clamp(isMine ? rect.maxX - ReactionBar.size.width / 2 : rect.minX + ReactionBar.size.width / 2,
                                  half: ReactionBar.size.width / 2, in: width)
-                let actionsHeight = ChatActions.height(rows: isMine ? 2 : 3)
+                let actionsHeight = ChatActions.height(rows: isMine ? 2 : 4)
                 let actionsX = clamp(isMine ? rect.maxX - ChatActions.width / 2 : rect.minX + ChatActions.width / 2,
                                      half: ChatActions.width / 2, in: width)
                 ZStack {
@@ -319,6 +326,10 @@ struct PartyChatView: View {
                         copy: {
                             UIPasteboard.general.string = message.body
                             selected = nil
+                        },
+                        profile: isMine ? nil : {
+                            selected = nil
+                            shownProfile = message.senderID
                         },
                         report: isMine ? nil : {
                             selected = nil
@@ -504,6 +515,8 @@ private struct ChatActions: View {
     static func height(rows: Int) -> CGFloat { CGFloat(rows) * 44 + CGFloat(rows - 1) }
 
     let copy: () -> Void
+    /// Fremde Nachrichten: Profil des Absenders.
+    let profile: (() -> Void)?
     /// Fremde Nachrichten: melden und den Absender blockieren. Eigene: löschen.
     let report: (() -> Void)?
     let block: (() -> Void)?
@@ -512,6 +525,10 @@ private struct ChatActions: View {
     var body: some View {
         VStack(spacing: 0) {
             row("Kopieren", icon: "doc.on.doc", action: copy)
+            if let profile {
+                Divider()
+                row("Profil ansehen", icon: "person.crop.circle", action: profile)
+            }
             if let report {
                 Divider()
                 row("Melden", icon: "exclamationmark.bubble", isDestructive: true, action: report)

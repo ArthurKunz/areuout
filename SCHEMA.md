@@ -1096,6 +1096,41 @@ Migration `20261206160154_report_chat_messages_and_filter_words.sql`, rollback i
   app shows as is).
 - Blocking needs nothing new: `block_user` already hides the blocked person's messages.
 
+## 9m. Friends, saved parties and profiles (profile redesign, 2026-12-07)
+
+Migration `20261207215701_add_friends_and_saved_parties.sql`, rollback in `supabase/rollbacks/`.
+
+- **`saved_parties`** (`user_id` default `auth.uid()`, `event_id`, `created_at`; PK both): the
+  star next to `Teilnehmen`/`Anfragen`. RLS: select, insert and delete own rows only. Read through
+  **`get_saved_parties()`**, same shape and filter as `get_explore_parties` (with position,
+  still inside `party_visible_until`, host not blocked either way).
+- **`friendships`** (`requester_id`, `addressee_id`, `status` `pending`/`accepted`,
+  `created_at`, `accepted_at`): one row per pair (`friendships_one_per_pair` on least/greatest).
+  Clients only read their own rows; every write goes through the functions:
+  - `send_friend_request(user)` (`Folgen`): returns `outgoing`, or `friends` when the other
+    person had already asked. Not oneself, not the agent account, not across a block (looks
+    like a deleted account). At most 50 open outgoing requests (`54000`).
+  - `accept_friend_request(user)`, `remove_friendship(user)` (withdraw, decline, unfriend).
+  - `get_friend_requests()`: open requests to me, for News.
+- **`get_my_join_requests()`**: join requests to all my parties still inside
+  `party_visible_until`, for News (accept/decline use the existing functions).
+- **`get_profile(user)`**: name, picture, `friends_count`, `attended_count` (all `going`
+  RSVPs, past included), `hosted_count` (all hosted events), and `friendship` from the
+  caller's side (`self`, `friends`, `outgoing`, `incoming`, `none`). Visible to every
+  signed-in user; no row across a block.
+- **`get_profile_parties(user, list)`**, PartySummary shape:
+  - `upcoming_hosted`: hosted, with position, inside `party_visible_until`. For everyone.
+  - `hosted`, `attended` (all, past included; `attended` = `going` only): only the person
+    and their friends. **Deliberately also shows a friend's public parties**, although a public
+    party's guest list is otherwise host-only (Arthur, 2026-12-07). Past parties without a
+    position get 0/0 (the lists show no map).
+- **`get_friends(user)`**: only the person and their friends; blocked people left out.
+- **`search_people(query)`**: name contains the query (`%`/`_` escaped), at least 2
+  characters, not oneself, not the agent account, not across a block, at most 20 rows.
+- **`block_user`** additionally deletes the friendship or open request between the two.
+- Account deletion: both tables cascade from `profiles`.
+- No push for friend requests yet (`queue_push` needs a party).
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the
