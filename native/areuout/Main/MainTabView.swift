@@ -67,6 +67,7 @@ struct MainTabView: View {
             PartyDetailView(partyID: id) { feed.changed() }
         }
         .profileSheet(user: $linkedUserID)
+        .profileNotice()
         .task(id: links.pending) { await openLink() }
         .alert("Diese Party existiert nicht (mehr).", isPresented: $linkMissing) {
             Button("OK") {}

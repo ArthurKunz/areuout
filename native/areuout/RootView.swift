@@ -13,6 +13,11 @@ struct RootView: View {
             ProfileView(sample: PartySummary.samples())
                 .environment(ProfileStore())
                 .environment(PartyFeed())
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewNotice") {
+            ProfileView(sample: PartySummary.samples())
+                .environment(ProfileStore())
+                .environment(PartyFeed())
+                .profileNotice(force: true)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewParties") {
             PartiesView(openProfile: {}, sample: PartySummary.samples())
                 .environment(ProfileStore())

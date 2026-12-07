@@ -345,7 +345,7 @@ struct LegalSheet: View {
     }
 }
 
-nonisolated private struct LegalDocument: Decodable {
+nonisolated struct LegalDocument: Decodable {
     struct Section: Decodable {
         let heading: String?
         let paragraphs: [String]
@@ -356,7 +356,7 @@ nonisolated private struct LegalDocument: Decodable {
     let sections: [Section]
 }
 
-private struct LegalDocumentView: View {
+struct LegalDocumentView: View {
     let slug: String
     let fallbackTitle: String
 
