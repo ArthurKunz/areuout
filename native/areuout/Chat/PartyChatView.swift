@@ -77,6 +77,7 @@ struct PartyChatView: View {
             .motion(.snappy, value: selected)
             .sensoryFeedback(.impact(weight: .medium), trigger: selected) { _, new in new != nil }
             .profileSheet(user: $shownProfile)
+            .environment(\.openDMPartner, partner?.userID)
             .alert("Nachricht löschen?", isPresented: Binding(get: { askDelete != nil }, set: { if !$0 { askDelete = nil } })) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {

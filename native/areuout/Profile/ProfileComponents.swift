@@ -278,4 +278,7 @@ struct UserProfileSheet: View {
 extension EnvironmentValues {
     /// Höhe des großen Knopfs in `ProfileActionRow`, damit der runde Knopf daneben gleich hoch ist.
     @Entry var profileActionHeight: CGFloat = 44
+    /// Die Person, deren Direktnachricht gerade offen ist: „Nachricht“ in ihrem Profil
+    /// führt dann zurück in diesen Chat, statt ihn ein zweites Mal zu öffnen.
+    @Entry var openDMPartner: UUID? = nil
 }

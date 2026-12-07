@@ -52,6 +52,7 @@ struct UserProfileView: View {
     @State private var askBlock = false
     @State private var notice: String?
     @State private var chatThread: UUID?
+    @Environment(\.openDMPartner) private var openDMPartner
     @Environment(\.dismiss) private var dismiss
 
     private var isMe: Bool { userID == me.userID }
@@ -208,6 +209,11 @@ struct UserProfileView: View {
     private func push(_ route: ProfileRoute) { pushed = route }
 
     private func openChat() async {
+        // Aus genau diesem Chat gekommen: zurück, statt ihn doppelt zu öffnen.
+        if openDMPartner == userID {
+            dismiss()
+            return
+        }
         do {
             chatThread = try await DirectMessages.open(with: userID)
         } catch {
