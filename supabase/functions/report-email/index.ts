@@ -18,7 +18,13 @@
 
 import { timingSafeEqual } from 'jsr:@std/crypto@1/timing-safe-equal'
 
-const KINDS: Record<string, string> = { party: 'Party', answer: 'Antwort', user: 'Person' }
+const KINDS: Record<string, string> = {
+  party: 'Party',
+  answer: 'Antwort',
+  user: 'Person',
+  message: 'Chat-Nachricht',
+  dm: 'Direktnachricht',
+}
 const REASONS: Record<string, string> = {
   spam: 'Spam',
   harassment: 'Belästigung',
