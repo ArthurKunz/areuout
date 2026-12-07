@@ -49,7 +49,7 @@ struct MainTabView: View {
                     .toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: TabID.profile) {
-                ProfileView(openExplore: { selection = .explore }, onCreated: created)
+                ProfileView()
                     .tabBarClearance()
                     .toolbarVisibility(.hidden, for: .tabBar)
             }

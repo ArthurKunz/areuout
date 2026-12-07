@@ -18,9 +18,12 @@ struct ProfileStatsRow: View {
     var body: some View {
         HStack(spacing: 20) {
             AvatarView(url: avatarURL, color: avatarColor, initials: initials, size: 84)
+            // Gleicher Abstand zwischen den Labels: jeder Zähler so breit wie sein Inhalt, dazwischen gleiche Spacer.
             HStack(alignment: .top, spacing: 0) {
                 counter(friends, "Friends", openFriends)
+                Spacer(minLength: 12)
                 counter(attended, "Attended", openAttended)
+                Spacer(minLength: 12)
                 counter(hosted, "Hosted", openHosted)
             }
             .frame(maxWidth: .infinity)
@@ -35,7 +38,7 @@ struct ProfileStatsRow: View {
                 Text(title).font(.subheadline)
             }
             .foregroundStyle(Color(.label))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -51,6 +54,7 @@ struct ProfileActionRow<Trailing: View>: View {
     var isBusy = false
     let action: () -> Void
     @ViewBuilder var trailing: Trailing
+    @State private var height: CGFloat = 44
 
     var body: some View {
         HStack(spacing: 8) {
@@ -66,7 +70,8 @@ struct ProfileActionRow<Trailing: View>: View {
             .controlSize(.large)
             .tint(Color(.label))
             .disabled(isBusy)
-            trailing
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+            trailing.environment(\.profileActionHeight, height)
         }
         .padding(.horizontal, 20)
     }
@@ -75,13 +80,15 @@ struct ProfileActionRow<Trailing: View>: View {
 /// Der runde Knopf neben `Bearbeiten`/`Folgen` und oben in fremden Profilen: Account teilen.
 struct ShareProfileButton: View {
     let user: UUID
+    /// Neben `Bearbeiten`/`Folgen` so hoch wie der Knopf, sonst 44.
+    @Environment(\.profileActionHeight) private var size
 
     var body: some View {
         ShareLink(item: Friends.shareURL(for: user)) {
             Image(systemName: "square.and.arrow.up")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color(.label))
-                .frame(width: 44, height: 44)
+                .frame(width: size, height: size)
         }
         .glassEffect(.regular.interactive(), in: Circle())
         .accessibilityLabel("Account teilen")
@@ -95,7 +102,7 @@ enum ProfileTab: CaseIterable, Hashable {
     var icon: String {
         switch self {
         case .going: "ticket"
-        case .hosting: "party.popper"
+        case .hosting: "crown"
         case .saved: "star"
         case .chats: "bubble.left.and.bubble.right"
         }
@@ -216,6 +223,7 @@ struct WidePartyList: View {
 struct PersonListRow<Trailing: View>: View {
     let person: PersonSummary
     @ViewBuilder var trailing: Trailing
+    @State private var height: CGFloat = 44
 
     var body: some View {
         HStack(spacing: 12) {
@@ -266,4 +274,9 @@ struct UserProfileSheet: View {
         }
         .withoutTabBarClearance()
     }
+}
+
+extension EnvironmentValues {
+    /// Höhe des großen Knopfs in `ProfileActionRow`, damit der runde Knopf daneben gleich hoch ist.
+    @Entry var profileActionHeight: CGFloat = 44
 }

@@ -12,9 +12,6 @@ struct ProfileView: View {
 
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
-    var openExplore: () -> Void = {}
-    /// Nach dem Erstellen: die neue Party zeigt die Tab-Leiste.
-    var onCreated: (UUID) -> Void = { _ in }
     /// Nur im Simulator ohne Login (-uiPreviewProfile): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
@@ -26,7 +23,6 @@ struct ProfileView: View {
     @State private var newsCount = 0
     @State private var hasLoaded = false
     @State private var sheet: Sheet?
-    @State private var showCreate = false
     @State private var pushed: ProfileRoute?
     @Namespace private var zoom
 
@@ -66,8 +62,7 @@ struct ProfileView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { sheet = .news } label: {
                         Image(systemName: newsCount > 0 ? "bell.badge" : "bell")
-                            .symbolRenderingMode(newsCount > 0 ? .palette : .monochrome)
-                            .foregroundStyle(Color.red, Color(.label))
+                            .foregroundStyle(Color(.label))
                     }
                     .accessibilityLabel(newsCount > 0 ? "News, \(newsCount) neu" : "News")
                 }
@@ -82,7 +77,6 @@ struct ProfileView: View {
             .profileRoute($pushed)
         }
         .environment(\.zoomNamespace, zoom)
-        .createPartySheet(isPresented: $showCreate, from: ZoomSource.createCard, in: zoom, onCreated: onCreated)
         .task(id: feed.version) { await load() }
         .sheet(item: $sheet) { sheet in
             Group {
@@ -107,43 +101,29 @@ struct ProfileView: View {
         switch tab {
         case .going:
             if going.isEmpty {
-                empty("Noch keine Partys", icon: "ticket", text: "Partys, bei denen du dabei bist, stehen hier.") {
-                    Button("Partys entdecken", action: openExplore)
-                }
+                empty("Noch keine Partys", icon: "ticket", text: "Partys, bei denen du dabei bist, stehen hier.")
             } else {
                 WidePartyList(parties: going, row: "profile-going")
             }
         case .hosting:
             if hosting.isEmpty {
-                empty("Keine eigene Party", icon: "party.popper", text: "Partys, die du hostest, stehen hier.") {
-                    Button("Party erstellen") { showCreate = true }
-                }
+                empty("Keine eigene Party", icon: "crown", text: "Partys, die du hostest, stehen hier.")
             } else {
                 WidePartyList(parties: hosting, row: "profile-hosting")
             }
         case .saved:
             if saved.isEmpty {
-                empty("Nichts gemerkt", icon: "star", text: "Tippe in einer Party auf den Stern, um sie dir zu merken.") {
-                    Button("Partys entdecken", action: openExplore)
-                }
+                empty("Nichts gemerkt", icon: "star", text: "Tippe in einer Party auf den Stern, um sie dir zu merken.")
             } else {
                 WidePartyList(parties: saved, row: "profile-saved", unsave: { party in Task { await unsave(party) } })
             }
         case .chats:
-            empty("Chats kommen bald", icon: "bubble.left.and.bubble.right", text: "Hier schreibst du bald direkt mit einzelnen Leuten.") {
-                EmptyView()
-            }
+            empty("Chats kommen bald", icon: "bubble.left.and.bubble.right", text: "Hier schreibst du bald direkt mit einzelnen Leuten.")
         }
     }
 
-    private func empty<Actions: View>(_ title: String, icon: String, text: String, @ViewBuilder actions: () -> Actions) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: icon)
-        } description: {
-            Text(text)
-        } actions: {
-            actions()
-        }
+    private func empty(_ title: String, icon: String, text: String) -> some View {
+        ContentUnavailableView(title, systemImage: icon, description: Text(text))
         .padding(.top, 12)
         .opacity(hasLoaded ? 1 : 0)
     }
