@@ -25,8 +25,13 @@ struct PartyDetailView: View {
     @State private var isBusy = false
     @State private var isAnswering = false
     @State private var showGuests = false
+    @State private var showFriends = false
+    @State private var showChat = false
     @State private var votesFor: PollData?
     @State private var editDraft: PartyDraft?
+    /// Gemerkt (Stern neben Teilnehmen). Nil, bis es geladen ist.
+    @State private var isSaved: Bool?
+    @State private var shownProfile: UUID?
     @Namespace private var zoom
 
     init(partyID: UUID, onChange: @escaping () -> Void = {}) {
@@ -76,6 +81,8 @@ struct PartyDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground)
+        // Aus Parties oder Profil geöffnet: kein Platz für die Tab-Leiste unter den Karten.
+        .withoutTabBarClearance()
         // Laden → Party blendet über; eine neue Antwort lässt Hinweis, Position und Karten
         // gleiten, mit einem leichten Tick wie bei Apples Segmenten.
         .motion(value: model.detail == nil)
@@ -86,6 +93,13 @@ struct PartyDetailView: View {
         // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
         // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
         .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
+        .task { isSaved = model.isSample ? false : await SavedParties.isSaved(model.partyID) }
+        .profileSheet(user: $shownProfile)
+        .task(id: model.partyID) { await FriendsGoing.shared.refresh(model.partyID) }
+        .sheet(isPresented: $showFriends) {
+            FriendsGoingSheet(friends: FriendsGoing.shared.friends(at: model.partyID))
+                .zoomDestination("Freunde", in: zoom)
+        }
         // Und jedes Mal, wenn die App wieder nach vorne kommt (etwa über eine neue Mitteilung).
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
@@ -122,6 +136,13 @@ struct PartyDetailView: View {
             }
             .zoomDestination("Teilnehmer", in: zoom)
         }
+        // Der Chat ist ein eigenes Fenster über dem Detail (Chat Plan 2a) und wächst aus seiner Karte.
+        // Nach einem Tipp auf `Neue Nachricht im Chat` gleich in den Chat.
+        .onChange(of: model.chat?.canChat, initial: true) { openChatIfAsked() }
+        .onChange(of: DeepLinkRouter.shared.chatToOpen) { openChatIfAsked() }
+        .fullScreenCover(isPresented: $showChat, onDismiss: { Task { await model.loadChat() } }) {
+            chatView.zoomDestination("Chat", in: zoom)
+        }
         .sheet(item: $votesFor) { poll in VotesSheet(poll: poll).zoomDestination(poll.poolID, in: zoom) }
         .sheet(item: $editDraft) { draft in
             PartyFormView(mode: .edit(partyID: model.partyID), draft: draft) { _ in
@@ -134,7 +155,7 @@ struct PartyDetailView: View {
             Button("Abbrechen", role: .cancel) {}
             Button("Blockieren", role: .destructive) { Task { await blockHost() } }
         } message: {
-            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Blockierte Personen kannst du das rückgängig machen.")
+            Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
         }
         // App 2.1: nach dem Zusagen einmal pro Party anbieten, sie in den Kalender zu tragen.
         .alert("Zum Kalender hinzufügen?", isPresented: $askCalendar) {
@@ -157,6 +178,9 @@ struct PartyDetailView: View {
 
     // MARK: Inhalt
 
+    /// Wer noch nicht geantwortet hat, sieht unten Teilnehmen, Anfragen, Warten oder voll.
+    private var showsJoinBar: Bool { role == .stranger && !hasInviteAccess && !model.isCancelled }
+
     private func content(_ detail: PartyDetail) -> some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -171,6 +195,13 @@ struct PartyDetailView: View {
                         }
                     }
                     .clipped()
+                    // Federt die Seite oben nach, wächst das Bild mit: über dem Bild erscheint
+                    // nie die graue Sheet-Fläche (Arthur 2026-12-05). Nach unten gezogen schließt
+                    // das Sheet wie bei Apple.
+                    .visualEffect { content, proxy in
+                        let pull = max(0, proxy.frame(in: .scrollView).minY)
+                        return content.scaleEffect(1 + pull / 320, anchor: .bottom)
+                    }
 
                 VStack(spacing: 16) {
                     header(detail)
@@ -178,7 +209,8 @@ struct PartyDetailView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 20)
-                .padding(.bottom, 32)
+                // Mit Knopf unten: derselbe Abstand wie zwischen den Karten (Arthur 2026-12-05).
+                .padding(.bottom, showsJoinBar ? 12 : 32)
                 .background(Color.appBackground, in: UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
                 .offset(y: -32)
                 .padding(.bottom, -32)
@@ -187,9 +219,8 @@ struct PartyDetailView: View {
         .ignoresSafeArea(edges: .top)
         // Die Glas-Knöpfe wachsen wie Apples eigene Leisten nur bis zu einer Grenze mit.
         .overlay(alignment: .top) { topBar(detail).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
-        .safeAreaInset(edge: .bottom) {
-            // Wer noch nicht geantwortet hat: Teilnehmen, Anfragen, Warten oder voll.
-            if role == .stranger, !hasInviteAccess, !model.isCancelled {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsJoinBar {
                 JoinBar(
                     isPublic: detail.isPublic,
                     isRequested: model.isRequested,
@@ -197,7 +228,9 @@ struct PartyDetailView: View {
                     isBusy: isAnswering,
                     join: { Task { await answer(.going) } },
                     waitlist: { Task { await answer(.waitlisted) } },
-                    request: { Task { await requestToJoin() } }
+                    request: { Task { await requestToJoin() } },
+                    isSaved: isSaved,
+                    toggleSave: { Task { await toggleSave() } }
                 )
             }
         }
@@ -301,17 +334,22 @@ struct PartyDetailView: View {
             Text(detail.title)
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
-            HStack(spacing: 6) {
-                Text("von")
-                AvatarView(
-                    url: detail.hostAvatarURL,
-                    color: detail.hostAvatarColor ?? "#C4C4C6",
-                    initials: FullName.initials(first: detail.hostFirstname, last: detail.hostLastname),
-                    size: 20
-                )
-                Text(detail.hostName)
+            // Der Host öffnet sein Profil (Arthur 2026-12-07), außer bei Partys des Agents.
+            Button { if !model.isAgentEvent { shownProfile = detail.hostID } } label: {
+                HStack(spacing: 6) {
+                    Text("von")
+                    AvatarView(
+                        url: detail.hostAvatarURL,
+                        color: detail.hostAvatarColor ?? "#C4C4C6",
+                        initials: FullName.initials(first: detail.hostFirstname, last: detail.hostLastname),
+                        size: 20
+                    )
+                    Text(detail.hostName)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color(.label))
             }
-            .font(.subheadline)
+            .buttonStyle(.plain)
             if role == .guest || hasInviteAccess, !model.isCancelled {
                 RSVPPicker(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
                     Task { await answer(status) }
@@ -388,24 +426,43 @@ struct PartyDetailView: View {
                 link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
             ))
         }
+        // Freunde, die hingehen (Profil-Redesign, Schritt 8): nur wenn es welche gibt.
+        let friends = FriendsGoing.shared.friends(at: model.partyID)
+        if !friends.isEmpty {
+            items.append(DetailCardItem(
+                icon: "person.2.wave.2.fill", color: .iconFriends, title: "Freunde", value: FriendsGoing.text(friends),
+                link: ("Anzeigen", { showFriends = true })
+            ))
+        }
+        // Chat direkt unter Teilnehmer, für Host und Gäste (Chat Plan 2a).
+        if let chat = model.chat, chat.canChat {
+            items.append(DetailCardItem(
+                icon: "bubble.left.and.bubble.right.fill", color: .iconChat, title: "Chat", value: chat.preview,
+                link: ("Chat öffnen", { showChat = true }),
+                badge: chat.unreadCount
+            ))
+        }
         if let description = detail.description {
             items.append(DetailCardItem(icon: "text.alignleft", color: .iconDescription, title: "Beschreibung", value: description))
         }
         if let category = PartyFormat.category(detail.category, other: detail.categoryOther) {
             items.append(DetailCardItem(icon: "tag.fill", color: .iconCategory, title: "Kategorie", value: category, isHalf: true))
         }
+        if let minAge = detail.minAge {
+            items.append(DetailCardItem(icon: "person.text.rectangle.fill", color: .iconMinAge, title: "Mindestalter", value: PartyFormat.minAge(minAge), isHalf: true))
+        }
         if let price = detail.price {
-            items.append(DetailCardItem(icon: "eurosign", color: .iconParticipants, title: "Preis", value: PartyFormat.price(price), isHalf: true))
+            items.append(DetailCardItem(icon: "eurosign", color: .iconPrice, title: "Preis", value: PartyFormat.price(price), isHalf: true))
         }
         if let website = detail.websiteURL, let url = URL(string: website) {
             items.append(DetailCardItem(
-                icon: "link", color: .iconParticipants, title: "Website",
+                icon: "link", color: .iconWebsite, title: "Website",
                 value: detail.websiteTitle ?? url.host(),
                 link: ("Öffnen", { openURL(url) })
             ))
         }
         if let organizer = detail.organizerName ?? model.agent?.organizerName {
-            items.append(DetailCardItem(icon: "person.crop.square.fill", color: .iconParticipants, title: "Veranstalter", value: organizer))
+            items.append(DetailCardItem(icon: "person.crop.square.fill", color: .iconOrganizer, title: "Veranstalter", value: organizer))
         }
         return items
     }
@@ -426,6 +483,42 @@ struct PartyDetailView: View {
             }
         }
         return rows
+    }
+
+    @ViewBuilder
+    private var chatView: some View {
+        if let detail = model.detail {
+            // Wie Apple: `13 Personen` unter dem Namen; die Zusagen plus der Host.
+            let people = (model.counts?.goingCount ?? 0) + 1
+            PartyChatView(
+                model: chatModel,
+                title: detail.title,
+                subtitle: people == 1 ? "1 Person" : "\(people) Personen",
+                imageURL: detail.imageURL,
+                myUserID: chatUserID,
+                isMuted: model.chat?.muted ?? false
+            )
+        }
+    }
+
+    private func openChatIfAsked() {
+        guard DeepLinkRouter.shared.chatToOpen == model.partyID, model.chat?.canChat == true else { return }
+        DeepLinkRouter.shared.chatToOpen = nil
+        showChat = true
+    }
+
+    private var chatModel: PartyChatModel {
+        #if DEBUG
+        if model.isSample { return .sample() }
+        #endif
+        return PartyChatModel(partyID: model.partyID)
+    }
+
+    private var chatUserID: UUID? {
+        #if DEBUG
+        if model.isSample { return PartyChatModel.sampleMe }
+        #endif
+        return profile.userID
     }
 
     private func participantsText(_ detail: PartyDetail) -> String {
@@ -511,7 +604,23 @@ struct PartyDetailView: View {
         }
     }
 
-    private func requestToJoin() async {
+    private func toggleSave() async {
+        guard let current = isSaved else { return }
+        isSaved = !current
+        do {
+            if current {
+                try await SavedParties.remove(model.partyID)
+            } else {
+                try await SavedParties.save(model.partyID)
+            }
+            onChange()
+        } catch {
+            isSaved = current
+            errorMessage = "Das hat nicht geklappt. Versuch es nochmal."
+        }
+    }
+
+        private func requestToJoin() async {
         isAnswering = true
         defer { isAnswering = false }
         do {
@@ -583,9 +692,10 @@ private struct NewLinkSheet: View {
                 .foregroundStyle(.secondary)
             if let url {
                 ShareLink(item: url) {
-                    Text("Teilen").frame(maxWidth: .infinity)
+                    Text("Teilen").frame(maxWidth: .infinity).foregroundStyle(Color.appOnPrimaryButton)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.appPrimaryButton)
                 .buttonBorderShape(.capsule)
                 .controlSize(.extraLarge)
             }

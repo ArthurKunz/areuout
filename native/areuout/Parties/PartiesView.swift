@@ -10,7 +10,9 @@ struct PartiesView: View {
     @Environment(PartyFeed.self) private var feed
     let openProfile: () -> Void
     var openExplore: () -> Void = {}
-    var create: () -> Void = {}
+    /// Nach dem Erstellen: die neue Party zeigt die Tab-Leiste.
+    var onCreated: (UUID) -> Void = { _ in }
+    @State private var showCreate = false
     /// Nur im Simulator ohne Login (-uiPreviewParties): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
@@ -62,7 +64,7 @@ struct PartiesView: View {
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
         .environment(\.zoomNamespace, zoom)
-        .environment(\.createSource, ZoomSource(row: "create-parties"))
+        .createPartySheet(isPresented: $showCreate, from: ZoomSource.createCard, in: zoom, onCreated: onCreated)
         .sheet(item: $selected) { opened in
             PartyDetailView(partyID: opened.party.id) { feed.changed() }
                 .zoomDestination(opened.id, in: zoom)
@@ -108,7 +110,7 @@ struct PartiesView: View {
                         cornerRadius: 24,
                         blurFrom: 0.3,
                         subtitle: "\(next.hostName) · \(PartyFormat.dayAndTime(next.eventDate, allDay: next.isAllDay ?? false))",
-                        titleFont: .title3.bold(),
+                        // Schrift wie bei Upcoming (Arthur 2026-12-05).
                         trailingLabel: PartyFormat.countdown(next.eventDate)
                     )
                 }
@@ -120,7 +122,7 @@ struct PartiesView: View {
 
         if !shownUpcoming.isEmpty {
             CardRow(title: "Upcoming", parties: shownUpcoming, open: open("Upcoming")) { party in
-                PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate))
+                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
             }
         }
 
@@ -131,19 +133,19 @@ struct PartiesView: View {
         let clubs = shownUpcoming.filter { $0.category == "club" }
         if !clubs.isEmpty {
             CardRow(title: "Clubs", parties: clubs, open: open("Clubs")) { party in
-                PhotoCard(party: party, caption: party.organizer)
+                PhotoCard(party: party, subtitle: party.organizer)
             }
         }
 
         let privateParties = shownUpcoming.filter { !$0.isPublic }
         if !privateParties.isEmpty {
             CardRow(title: "Private Parties", parties: privateParties, open: open("Private Parties")) { party in
-                PhotoCard(party: party, caption: PartyFormat.shortDay(party.eventDate), showsHost: true)
+                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate), showsHost: true)
             }
         }
 
         GoingRow(parties: shownGoing, open: open("Going"), explore: openExplore)
-        HostingRow(title: "Meine Parties", parties: shownHosting, open: open("Meine Parties"), create: create)
+        HostingRow(title: "Meine Parties", parties: shownHosting, open: open("Meine Parties"), create: { showCreate = true })
     }
 
     // MARK: Daten
@@ -202,7 +204,7 @@ struct PartyFilter: Equatable {
     var visibility: Set<String> = []
     var categories: Set<String> = []
 
-    static let categoryOptions = [("house", "Hausparty"), ("club", "Club"), ("open_air", "Open-air"), ("festival", "Festival"), ("other", "Sonstiges")]
+    static let categoryOptions = [("house", "Hausparty"), ("birthday", "Geburtstag"), ("club", "Club"), ("school", "Schul- / Uni-Party"), ("open_air", "Open-air"), ("festival", "Festival"), ("other", "Sonstiges")]
 
     var isActive: Bool { !visibility.isEmpty || !categories.isEmpty }
 

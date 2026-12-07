@@ -959,7 +959,9 @@ Applied as `20261120091233` and `20261120091320`. The native iOS app (vault:
 backwards compatible: the web app and the App Store version 1.0 call the functions
 without the new parameters and ignore the new columns.
 
-- `events.category` (`house`, `club`, `open_air`, `festival`, `other`) and
+- `events.category` (`house`, `club`, `open_air`, `festival`, `other`; since
+  `20261202203841` also `birthday`, and since `20261202204320` `school`
+  instead of the briefly allowed `bar`) and
   `events.category_other` (1–20 characters, set exactly when the category is `other`).
   Optional in the database, because the web app and older parties have none; the native
   app requires it. Own `GRANT SELECT`, not tied to the address.
@@ -1038,6 +1040,162 @@ and a new account with the same address was no admin.
 - Apple "hide my email" addresses do not match; the admin must sign in with the listed
   address (email or Google).
 
+## 9j. Party chat (chat step 1, 2026-12-05)
+
+Migration `20261205153438_add_the_party_chat.sql`, rollback in `supabase/rollbacks/`.
+Plan in the vault: `Chat Plan`. Push, report and word filter come in later migrations.
+
+- **Who:** the host and everyone with a row in `rsvps` for the party (any status). Never on
+  agent events. Checked by **`private.may_use_chat(event_id)`** (security definer, no grant
+  for the API roles).
+- **`chat_messages`** (`id`, `event_id`, `sender_id`, `body` 1–500 characters and trimmed,
+  `reaction_counts` jsonb `{emoji: count}`, `created_at`; cascade with the event and the
+  profile). RLS: `authenticated` may only SELECT, through `chat_messages_members_read`
+  (`public.is_party_member` and not sent by someone the reader blocked). In the
+  `supabase_realtime` publication, the first table there, for live messages and reactions.
+- **`chat_reactions`** (`message_id`, `user_id`, `emoji` one of ❤️ 👍 👎 😂 ‼️ ❓; one per
+  person and message) and **`chat_state`** (`event_id`, `user_id`, `last_read_at`, `muted`):
+  RLS on, no policy, no grant. Only the functions read them; the app sees counts, never who
+  reacted.
+- **Functions** (security definer, `authenticated` and `service_role`):
+  - `get_chat_messages(event_id, before, limit)`: newest first, 50 by default, at most 100.
+    Last name as in the guest list (initial only on public parties, except for the host).
+    Includes `my_reaction`.
+  - `get_chat_summary(event_id)`: `can_chat`, last message with first name, `unread_count`
+    (others' messages after `last_read_at`), `muted`. For the chat card.
+  - `send_chat_message(event_id, body) → uuid`: also marks the chat as read for the sender.
+  - `delete_chat_message(message_id)`: own messages only.
+  - `set_chat_reaction(message_id, emoji)`: NULL removes; recounts `reaction_counts`.
+  - `mark_chat_read(event_id)`, `set_chat_muted(event_id, muted)`.
+
+## 9k. Chat push (chat step 3, 2026-12-06)
+
+Migration `20261206155715_push_new_chat_messages.sql`, rollback in `supabase/rollbacks/`.
+
+- **`private.queue_push`** has a fifth, optional `p_open text`: when set, the push carries
+  `data.open` next to `data.event_id`. The native app opens the chat for `open = 'chat'`.
+  Every existing call with four values is unchanged.
+- **`chat_state.pushed_at`** (new): when this person last got a chat push for this party.
+- **`chat_messages_push`** (AFTER INSERT on `chat_messages`, function
+  `private.push_chat_message()`): the host and every guest with `going`, `maybe` or
+  `waitlisted` get `Neue Nachricht im Chat` (title = party title, no name, no text), except
+  the sender, a muted chat, and anyone blocked either way. At most one push until the chat
+  is read again: only when `pushed_at` is null or not after `last_read_at`. Errors become
+  a warning; the message is always saved.
+
+## 9l. Chat report and word filter (chat step 4, 2026-12-06)
+
+Migration `20261206160154_report_chat_messages_and_filter_words.sql`, rollback in
+`supabase/rollbacks/`.
+
+- **`reports`** gets `kind = 'message'`, `message_id` (FK to `chat_messages`, `on delete set
+  null`) and `message_text` (copy of the message, max 500, set only for `message`).
+  `reports_once_per_target` now includes `message_id`: one report per message and person.
+  Same reasons, daily limit and email to Arthur as the other kinds.
+- **`report_chat_message(message_id, reason)`** (authenticated): the server takes sender,
+  party and text from the message. Only people who may use the chat; not one's own message;
+  reasons `spam`, `harassment`, `inappropriate`, `other`. A second report is ignored.
+- **`private.chat_blocked_words`** (25 words and phrases, no API access) and
+  **`private.has_blocked_word(text)`**: whole words, case ignored (`\m … \M`).
+- **`send_chat_message`** rejects a message with a blocked word (`22023`, German message the
+  app shows as is).
+- Blocking needs nothing new: `block_user` already hides the blocked person's messages.
+
+## 9m. Friends, saved parties and profiles (profile redesign, 2026-12-07)
+
+Migration `20261207215701_add_friends_and_saved_parties.sql`, rollback in `supabase/rollbacks/`.
+
+- **`saved_parties`** (`user_id` default `auth.uid()`, `event_id`, `created_at`; PK both): the
+  star next to `Teilnehmen`/`Anfragen`. RLS: select, insert and delete own rows only. Read through
+  **`get_saved_parties()`**, same shape and filter as `get_explore_parties` (with position,
+  still inside `party_visible_until`, host not blocked either way).
+- **`friendships`** (`requester_id`, `addressee_id`, `status` `pending`/`accepted`,
+  `created_at`, `accepted_at`): one row per pair (`friendships_one_per_pair` on least/greatest).
+  Clients only read their own rows; every write goes through the functions:
+  - `send_friend_request(user)` (`Folgen`): returns `outgoing`, or `friends` when the other
+    person had already asked. Not oneself, not the agent account, not across a block (looks
+    like a deleted account). At most 50 open outgoing requests (`54000`).
+  - `accept_friend_request(user)`, `remove_friendship(user)` (withdraw, decline, unfriend).
+  - `get_friend_requests()`: open requests to me, for News.
+- **`get_my_join_requests()`**: join requests to all my parties still inside
+  `party_visible_until`, for News (accept/decline use the existing functions).
+- **`get_profile(user)`**: name, picture, `friends_count`, `attended_count` (all `going`
+  RSVPs, past included), `hosted_count` (all hosted events), and `friendship` from the
+  caller's side (`self`, `friends`, `outgoing`, `incoming`, `none`). Visible to every
+  signed-in user; no row across a block.
+- **`get_profile_parties(user, list)`**, PartySummary shape:
+  - `upcoming_hosted`: hosted, with position, inside `party_visible_until`. For everyone.
+  - `hosted`, `attended` (all, past included; `attended` = `going` only): only the person
+    and their friends. **Deliberately also shows a friend's public parties**, although a public
+    party's guest list is otherwise host-only (Arthur, 2026-12-07). Past parties without a
+    position get 0/0 (the lists show no map).
+- **`get_friends(user)`**: only the person and their friends; blocked people left out.
+- **`search_people(query)`**: name contains the query (`%`/`_` escaped), at least 2
+  characters, not oneself, not the agent account, not across a block, at most 20 rows.
+- **`block_user`** additionally deletes the friendship or open request between the two.
+- Account deletion: both tables cascade from `profiles`.
+- No push for friend requests yet (`queue_push` needs a party).
+
+**Push for friend requests (2026-12-07, `20261207222242_push_friend_requests`).** Trigger
+`friendships_push` (AFTER INSERT or UPDATE OF status, `private.push_friendship`) calls
+`private.queue_user_push(recipient, actor, body, data)`, which works like `queue_push` (tokens,
+block check, Vault `push_secret`, `send-push`) but has no party: title is always `areuout`.
+A new pending request pushes `Neue Freundschaftsanfrage` to the addressee with data
+`{ "open": "news" }`, at most once per requester and addressee per 24 hours
+(`private.friend_request_pushes`, no client access). Accepting pushes `Deine
+Freundschaftsanfrage wurde angenommen` to the requester with data
+`{ "open": "profile", "user_id": <addressee> }`. Declining, withdrawing and removing push
+nothing. Errors become warnings; the friendship stays. Verified in a rolled-back transaction:
+request 1 push, re-request 0, accept 1, blocked 0. Rollback:
+`supabase/rollbacks/20261207222242_push_friend_requests.sql`.
+
+## 9n. Direct messages (2026-12-07)
+
+Migration `20261207223910_add_direct_messages.sql`, rollback in `supabase/rollbacks/`.
+Plan in the vault: `Direct Messages Plan`.
+
+- **Who:** two friends (`private.are_friends`). After unfriending, the history stays readable
+  and nobody can send. When either blocked the other, the thread is gone for both
+  (`private.dm_partner` returns null).
+- **`dm_threads`** (`id`, `user_a` < `user_b`, unique pair, `last_message_at`),
+  **`dm_messages`** (like `chat_messages` with `thread_id`; in `supabase_realtime`),
+  **`dm_reactions`**, **`dm_state`** (`last_read_at`, `muted`, `pushed_at`). RLS: the two
+  people may SELECT threads and messages (minus senders they blocked); reactions and state
+  have no policy. Everything cascades from `profiles`, so deleting an account deletes its
+  whole threads, the other person's messages included.
+- **Functions** (security definer, `authenticated` and `service_role`): `open_dm(user)` →
+  thread id (friends only, creates the thread), `get_dm_thread(thread)` (partner, `can_send`,
+  `muted`), `get_dm_messages`, `send_dm_message` (friends only, word filter),
+  `delete_dm_message`, `set_dm_reaction`, `mark_dm_read`, `set_dm_muted`,
+  `report_dm_message`, and **`get_inbox()`**: DMs and party chats with at least one message
+  in one list, newest first (at most 200), with preview, unread count, muted and `can_send`.
+- **Push:** trigger `dm_messages_push` (`private.push_dm_message`) sends `Neue Nachricht`
+  through `queue_user_push` (title `areuout`, data `{ "open": "dm", "thread_id": … }`). At
+  most one until the thread is read again, none when muted, none across a block.
+- **Reports:** `reports.kind` adds `dm`, with `dm_message_id` (FK, `on delete set null`) and
+  `message_text`; `event_id` is null for `dm`. `report-email` labels it `Direktnachricht` (version 21).
+- Verified 2026-12-07 in a rolled-back transaction with three people: same thread twice,
+  stranger denied, trimming, word filter, one push then none, unread 2 → 0 after read,
+  reaction count, report with text, stranger reads 0 (RPC and RLS), unfriended: no send,
+  history readable, `can_send` false; blocked: 0 messages and gone from the inbox.
+
+## 9o. Friends going (profile redesign step 8, 2026-12-08)
+
+Migration `20261207230820_add_friends_going.sql`, rollback in `supabase/rollbacks/`. No
+table, one function.
+
+- **`get_friends_going(event_ids uuid[])`** (security definer, `authenticated` and
+  `service_role`, at most 100 ids): per party the accepted friends with status `going`
+  (`event_id`, `user_id`, names, avatar). The host is never listed. Public parties for
+  everyone; private parties only when the caller is a member (`is_party_member`: host or an
+  answer). Blocked people in either direction are left out, and so is a party whose host is
+  blocked.
+- The app shows up to three avatars at the top right of every party card and a `Freunde`
+  card in the party detail (`Lena, Max und 2 weitere gehen hin` → list → profile).
+- Verified 2026-12-08 in a rolled-back transaction: friend shown, stranger and host not,
+  private party 0 for an outsider and shown after answering, `maybe` hidden, blocked
+  hidden, 101 ids rejected, no `anon` execute.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the
@@ -1096,6 +1254,13 @@ with its own migrations.
    step 12: granted to `anon` and `authenticated` only.
 5. **`delete_self` runs with `search_path = ''`, every other function with
    `search_path = public`.** The empty one is the hardened form.
+
+**Guest count on private parties (2026-12-03).** Migration `20261203155812`:
+`get_rsvp_counts_by_status` answers party members and, in addition, everyone for whom
+`private.may_see_guest_list` holds (every signed-in user on a private party), unless they blocked
+the host. Before, a stranger saw `0 zugesagt` although the guest list was open to them. Public
+parties are unchanged. This replaces "answer only party members" further up. Rollback:
+`supabase/rollbacks/20261203155812_count_rsvps_for_whoever_sees_the_guest_list.sql`.
 
 **Minimum age (2026-12-05).** Migration `20261205145539`: `events.min_age` (smallint, 16, 18
 or 21, else NULL), information only, nothing is checked. `create_party` and `update_party` take

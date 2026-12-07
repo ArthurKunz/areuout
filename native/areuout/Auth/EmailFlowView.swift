@@ -67,8 +67,9 @@ struct EmailFlowView: View {
     private var content: some View {
         switch step {
         case .email:
+            // .username statt .emailAddress: so ordnet die Passwörter-App die E-Mail dem Passwort zu.
             TextField("Email", text: $email)
-                .textContentType(.emailAddress)
+                .textContentType(.username)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -85,6 +86,7 @@ struct EmailFlowView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
+            UsernameField(email: trimmedEmail)
             PasswordField(placeholder: "Password", text: $password, focus: $focused, focusValue: .password, onSubmit: submitPassword)
             PrimaryButton(title: "Weiter", isLoading: isBusy, isEnabled: !password.isEmpty, action: submitPassword)
             Button("Passwort vergessen?", action: sendReset)
@@ -110,6 +112,7 @@ struct EmailFlowView: View {
                 .disabled(isBusy)
 
         case .newPassword:
+            UsernameField(email: trimmedEmail)
             PasswordField(placeholder: "Password", text: $newPassword, contentType: .newPassword, focus: $focused, focusValue: .newPassword, onSubmit: submitNewPassword)
             if let problem = PasswordRules.firstProblem(in: newPassword), !newPassword.isEmpty {
                 Text(problem)

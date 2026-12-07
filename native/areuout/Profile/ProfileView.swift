@@ -1,172 +1,203 @@
-import PhotosUI
 import Supabase
 import SwiftUI
 
-/// Profil-Tab (Native Redesign 5.4): Bild mit Stift, Name, eine Liste mit Sheets, darunter
-/// die Reihen `Going` und `Deine Parties` wie im Parties-Tab (Figma, Arthur 2026-11-28).
+/// Profil-Tab (Mockups Arthur 2026-12-07): oben News, Name und Einstellungen; darunter Bild und
+/// die Zähler Friends, Attended, Hosted; `Bearbeiten` und Teilen; dann vier Tabs: Partys, bei
+/// denen man dabei ist, eigene Partys, gemerkte Partys und (später) Chats.
 struct ProfileView: View {
     enum Sheet: String, Identifiable {
-        case name, password, blocked, account, legal, admin
+        case news, settings, edit, admin
         var id: String { rawValue }
     }
 
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
-    var openExplore: () -> Void = {}
-    var create: () -> Void = {}
+    /// Nur im Simulator ohne Login (-uiPreviewProfile): Beispieldaten statt Server.
+    var sample: [PartySummary]?
+
+    private var sampleInbox: [InboxItem]? {
+        #if DEBUG
+        sample == nil ? nil : InboxItem.samples()
+        #else
+        nil
+        #endif
+    }
+
+    @State private var tab: ProfileTab = .going
+    @State private var stats: PublicProfile?
     @State private var going: [PartySummary] = []
     @State private var hosting: [PartySummary] = []
-    @State private var selected: OpenedParty?
-    @Namespace private var zoom
+    @State private var saved: [PartySummary] = []
+    @State private var newsCount = 0
+    @State private var hasLoaded = false
     @State private var sheet: Sheet?
-    @State private var photoItem: PhotosPickerItem?
-    @State private var isUploading = false
-    @State private var errorMessage: String?
-    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
+    @State private var pushed: ProfileRoute?
+    @Namespace private var zoom
 
     var body: some View {
-        List {
-            Section {
-                header
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
-            Section {
-                row("Name", sheet: .name)
-                if profile.hasPassword {
-                    row("Password", sheet: .password)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    ProfileStatsRow(
+                        avatarURL: profile.profile?.avatarURL,
+                        avatarColor: profile.profile?.avatarColor ?? "#C4C4C6",
+                        initials: profile.initials,
+                        friends: stats?.friendsCount,
+                        attended: stats?.attendedCount,
+                        hosted: stats?.hostedCount,
+                        openFriends: route { .friends($0) },
+                        openAttended: route { .parties($0, .attended) },
+                        openHosted: route { .parties($0, .hosted) }
+                    )
+                    ProfileActionRow(title: "Bearbeiten", action: { sheet = .edit }) {
+                        if let id = profile.userID { ShareProfileButton(user: id) }
+                    }
+                    ProfileTabBar(selection: $tab)
+                        .padding(.top, 8)
+                    tabContent
+                        .frame(maxWidth: .infinity)
                 }
-                appearanceRow
-                row("Blockierte Personen", sheet: .blocked)
-                row("Account verwalten", sheet: .account)
-                row("Rechtliches", sheet: .legal)
-                if profile.isAdmin {
-                    row("Neue Events", sheet: .admin)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .motion(.snappy, value: tab)
+                .motion(value: going.map(\.id) + hosting.map(\.id) + saved.map(\.id))
+            }
+            .background(Color.appBackground)
+            .refreshable { await load() }
+            .navigationTitle(profile.fullName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { sheet = .news } label: {
+                        Image(systemName: newsCount > 0 ? "bell.badge" : "bell")
+                            .foregroundStyle(Color(.label))
+                    }
+                    .accessibilityLabel(newsCount > 0 ? "News, \(newsCount) neu" : "News")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { sheet = .settings } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Einstellungen")
                 }
             }
-
-            Section {
-                GoingRow(parties: going, open: { selected = OpenedParty(party: $0, row: "Going") }, explore: openExplore)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
-            Section {
-                HostingRow(title: "Deine Parties", parties: hosting, open: { selected = OpenedParty(party: $0, row: "Deine Parties") }, create: create)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            .profileRoutes()
+            .profileRoute($pushed)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.appBackground)
         .environment(\.zoomNamespace, zoom)
-        .environment(\.createSource, ZoomSource(row: "create-profile"))
-        .motion(value: going.map(\.id) + hosting.map(\.id))
-        .task(id: feed.version) { await loadParties() }
-        .sheet(item: $selected) { opened in
-            PartyDetailView(partyID: opened.party.id) { feed.changed() }
-                .zoomDestination(opened.id, in: zoom)
-        }
-        // Jede Zeile öffnet ihr Sheet aus sich heraus (Herkunft).
+        .task(id: feed.version) { await load() }
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
-                case .name: NameSheet()
-                case .password: PasswordSheet()
-                case .blocked: BlockedSheet()
-                case .account: AccountSheet()
-                case .legal: LegalSheet()
+                case .news: NewsView()
+                case .settings: SettingsSheet(openAdmin: { openAdmin() })
+                case .edit: EditProfileSheet()
                 case .admin: AdminView()
                 }
             }
-            .zoomDestination(sheet, in: zoom)
+            .withoutTabBarClearance()
         }
         // Über die Mitteilung des Agents kann das vor dem Profil ankommen, darum auch isAdmin beobachten.
         .onChange(of: profile.showAdmin, initial: true) { openAdminIfAsked() }
         .onChange(of: profile.isAdmin) { openAdminIfAsked() }
-        .onChange(of: photoItem) { _, item in
-            Task { await changePicture(item) }
-        }
-        .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
-    }
-
-    private var header: some View {
-        VStack(spacing: 16) {
-            ZStack(alignment: .bottomTrailing) {
-                AvatarView(
-                    url: profile.profile?.avatarURL,
-                    color: profile.profile?.avatarColor ?? "#C4C4C6",
-                    initials: profile.initials,
-                    size: 160
-                )
-                .overlay {
-                    if isUploading { ProgressView().controlSize(.large) }
-                }
-
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    // Color(.label) statt .primary: .primary nimmt in Knöpfen die Akzentfarbe an.
-                    // Feste Größe: das Symbol muss in den 44-pt-Kreis passen, auch bei großer Schrift.
-                    Image(systemName: "pencil")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color(.label))
-                        .frame(width: 44, height: 44)
-                        .glassEffect(.regular.tint(Color.appGlassTint).interactive(), in: Circle())
-                }
-                .accessibilityLabel("Profilbild ändern")
-                .disabled(isUploading)
-            }
-
-            Text(profile.fullName)
-                .font(.title.bold())
-                .foregroundStyle(Color(.label))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 32)
-        .padding(.bottom, 8)
-    }
-
-    /// Wie in Apples Einstellungen: Wert rechts, Antippen öffnet das Menü direkt an der Zeile.
-    private var appearanceRow: some View {
-        Picker(selection: $appearance) {
-            ForEach(Appearance.allCases) { option in
-                Label(option.title, systemImage: option.icon).tag(option)
-            }
-        } label: {
-            Text("Darstellung").foregroundStyle(Color(.label))
-        }
-        .pickerStyle(.menu)
-        .tint(Color(.secondaryLabel))
-    }
-
-    private func row(_ title: String, sheet target: Sheet) -> some View {
-        Button {
-            sheet = target
-        } label: {
-            HStack {
-                Text(title).foregroundStyle(Color(.label))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color(.label))
+        .onChange(of: profile.showNews, initial: true) {
+            if profile.showNews {
+                sheet = .news
+                profile.showNews = false
             }
         }
-        .zoomSource(target, in: zoom, cornerRadius: 12)
     }
 
-    /// Dieselben Listen wie im Parties-Tab. Schlägt das Laden fehl, bleiben die Reihen bei
-    /// ihren Platzhaltern; der Parties-Tab zeigt den Fehler.
-    private func loadParties() async {
-        async let mine: [PartySummary] = supabase.rpc("get_my_parties").execute().value
-        async let hosted: [PartySummary] = supabase.rpc("get_hosting_parties").execute().value
-        if let (mine, hosted) = try? await (mine, hosted) {
-            going = mine.filter { $0.myStatus != "not_going" }
-            hosting = hosted
+    // MARK: Tabs
+
+    @ViewBuilder
+    private var tabContent: some View {
+        switch tab {
+        case .going:
+            if going.isEmpty {
+                empty("Noch keine Partys", icon: "ticket", text: "Partys, bei denen du dabei bist, stehen hier.")
+            } else {
+                WidePartyList(parties: going, row: "profile-going")
+            }
+        case .hosting:
+            if hosting.isEmpty {
+                empty("Keine eigene Party", icon: "crown", text: "Partys, die du hostest, stehen hier.")
+            } else {
+                WidePartyList(parties: hosting, row: "profile-hosting")
+            }
+        case .saved:
+            if saved.isEmpty {
+                empty("Nichts gemerkt", icon: "star", text: "Tippe in einer Party auf den Stern, um sie dir zu merken.")
+            } else {
+                WidePartyList(parties: saved, row: "profile-saved", unsave: { party in Task { await unsave(party) } })
+            }
+        case .chats:
+            ChatsInbox(sample: sampleInbox)
+        }
+    }
+
+    private func empty(_ title: String, icon: String, text: String) -> some View {
+        ContentUnavailableView(title, systemImage: icon, description: Text(text))
+        .padding(.top, 12)
+        .opacity(hasLoaded ? 1 : 0)
+    }
+
+    // MARK: Daten
+
+    private func route(_ make: @escaping (UUID) -> ProfileRoute) -> (() -> Void)? {
+        guard let id = profile.userID else { return nil }
+        return { pushed = make(id) }
+    }
+
+    /// Lädt alles parallel. Was fehlschlägt, behält seinen alten Stand.
+    private func load() async {
+        #if DEBUG
+        if let sample {
+            stats = PublicProfile.sample
+            going = sample.filter { $0.myStatus != nil }
+            hosting = sample.filter { $0.hostFirstname == "Arthur" }
+            saved = Array(sample.prefix(2))
+            newsCount = 2
+            hasLoaded = true
+            return
+        }
+        #endif
+        guard let id = profile.userID else { return }
+        async let head = try? Friends.profile(id)
+        async let mine: [PartySummary]? = try? supabase.rpc("get_my_parties").execute().value
+        async let hosted: [PartySummary]? = try? supabase.rpc("get_hosting_parties").execute().value
+        async let savedList = try? SavedParties.list()
+        async let friendRequests = try? Friends.requests()
+        async let joinRequests = try? Friends.joinRequests()
+
+        if let loaded = await head { stats = loaded }
+        if let mine = await mine { going = mine.filter { $0.myStatus != "not_going" } }
+        if let hosted = await hosted { hosting = hosted }
+        if let savedList = await savedList { saved = savedList }
+        let friendCount = await friendRequests?.count
+        let joinCount = await joinRequests?.count
+        if friendCount != nil || joinCount != nil {
+            newsCount = (friendCount ?? 0) + (joinCount ?? 0)
+        }
+        hasLoaded = true
+    }
+
+    private func unsave(_ party: PartySummary) async {
+        withAnimation { saved.removeAll { $0.id == party.id } }
+        do {
+            try await SavedParties.remove(party.id)
+            feed.changed()
+        } catch {
+            await load()
+        }
+    }
+
+    /// Aus den Einstellungen: erst das Sheet schließen, dann den Admin-Bereich öffnen.
+    private func openAdmin() {
+        sheet = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            sheet = .admin
         }
     }
 
@@ -174,22 +205,6 @@ struct ProfileView: View {
         if profile.showAdmin, profile.isAdmin {
             sheet = .admin
             profile.showAdmin = false
-        }
-    }
-
-    private func changePicture(_ item: PhotosPickerItem?) async {
-        guard let item else { return }
-        defer { photoItem = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
-            errorMessage = "Dieses Bild konnte nicht geladen werden. Versuch es mit einem anderen."
-            return
-        }
-        isUploading = true
-        defer { isUploading = false }
-        do {
-            try await profile.updatePicture(image)
-        } catch {
-            errorMessage = AuthService.message(for: error)
         }
     }
 }

@@ -8,6 +8,8 @@ struct DetailCardItem {
     let value: String?
     var isHalf = false
     var link: (title: String, action: () -> Void)?
+    /// Rote Zahl oben rechts, wie an App-Symbolen (ungelesene Nachrichten im Chat).
+    var badge: Int?
 }
 
 struct DetailCard: View {
@@ -15,12 +17,24 @@ struct DetailCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: item.icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(item.color, in: Circle())
-                .padding(.bottom, 2)
+            HStack(alignment: .top) {
+                Image(systemName: item.icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(item.color, in: Circle())
+                Spacer()
+                if let badge = item.badge, badge > 0 {
+                    Text(badge > 99 ? "99+" : "\(badge)")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Color.appDestructive, in: Capsule())
+                        .accessibilityLabel(badge == 1 ? "1 neue Nachricht" : "\(badge) neue Nachrichten")
+                }
+            }
+            .padding(.bottom, 2)
             Text(item.title)
                 .font(.headline)
             if let value = item.value {
@@ -129,10 +143,15 @@ enum PartyFormat {
         return value.formatted(.currency(code: "EUR").locale(Locale(identifier: "de_DE")))
     }
 
+    /// `ab 18 Jahren`.
+    static func minAge(_ age: Int) -> String { "ab \(age) Jahren" }
+
     static func category(_ value: String?, other: String?) -> String? {
         switch value {
         case "house": "Hausparty"
+        case "birthday": "Geburtstag"
         case "club": "Club"
+        case "school": "Schul- / Uni-Party"
         case "open_air": "Open-air"
         case "festival": "Festival"
         case "other": other ?? "Etwas anderes"

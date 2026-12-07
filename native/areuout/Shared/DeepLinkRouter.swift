@@ -5,6 +5,7 @@ import Supabase
 /// Universal Links von www.areuout.de (Native Redesign 6):
 /// - `/e/<code>` Host-Link: gibt Zugang, auch zu einer privaten Party.
 /// - `/p/<party>` Gast-Link: öffnet nur die Party; privat heißt dann anfragen.
+/// - `/u/<user>` Profil-Link: öffnet das Profil zum Folgen (Arthur 2026-12-07).
 /// Kommt der Link ohne Login, wartet er hier, bis die App eingeloggt ist.
 @Observable
 final class DeepLinkRouter {
@@ -13,12 +14,22 @@ final class DeepLinkRouter {
 
     enum Target: Equatable {
         case party(UUID)
+        /// Mitteilung `Neue Nachricht im Chat`: die Party und darüber gleich ihr Chat.
+        case chat(UUID)
         case invite(String)
+        /// Geteiltes Profil (`/u/<user>`).
+        case profile(UUID)
         /// Mitteilung des Agents an den Admin (path `/admin`).
         case admin
+        /// Mitteilung `Neue Freundschaftsanfrage` (open = `news`).
+        case news
+        /// Mitteilung `Neue Nachricht` einer Direktnachricht (open = `dm`).
+        case dm(UUID)
     }
 
     var pending: Target?
+    /// Die Party, deren Chat sich öffnen soll, sobald ihr Detail weiß, dass man darf.
+    var chatToOpen: UUID?
 
     /// true, wenn der Link zu areuout gehört (sonst ist er z. B. für Google).
     func handle(_ url: URL) -> Bool {
@@ -28,6 +39,7 @@ final class DeepLinkRouter {
         switch parts[0] {
         case "e": pending = .invite(parts[1])
         case "p": if let id = UUID(uuidString: parts[1]) { pending = .party(id) }
+        case "u": if let id = UUID(uuidString: parts[1]) { pending = .profile(id) }
         default: break
         }
         return true

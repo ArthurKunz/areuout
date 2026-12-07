@@ -4,19 +4,59 @@ import SwiftUI
 struct RootView: View {
     @State private var auth = AuthModel()
 
+    #if DEBUG
+    init() {
+        // Zusätzlich zu einer Vorschau: jede Party zeigt Beispiel-Freunde (Freunde gehen hin).
+        if ProcessInfo.processInfo.arguments.contains("-uiPreviewFriends") {
+            FriendsGoing.shared.showsSamples = true
+        }
+    }
+    #endif
+
     var body: some View {
         #if DEBUG
         // Nur im Simulator zum Ansehen der Oberfläche ohne Login: Startargument -uiPreviewTabs.
         if ProcessInfo.processInfo.arguments.contains("-uiPreviewTabs") {
             MainTabView().environment(auth)
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewProfile") {
+            ProfileView(sample: PartySummary.samples())
+                .environment(ProfileStore())
+                .environment(PartyFeed())
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewNotice") {
+            ProfileView(sample: PartySummary.samples())
+                .environment(ProfileStore())
+                .environment(PartyFeed())
+                .profileNotice(force: true)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewParties") {
             PartiesView(openProfile: {}, sample: PartySummary.samples())
                 .environment(ProfileStore())
                 .environment(PartyFeed())
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetailSheet") {
+            // Wie -uiPreviewDetail, aber als echtes Sheet über der Party-Liste (elevated Farben).
+            let arguments = ProcessInfo.processInfo.arguments
+            let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
+            DetailSheetPreview(variant: variant)
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetail") {
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
             PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewChat") {
+            PartyChatView(
+                model: .sample(), title: "Hausparty", subtitle: "13 Personen",
+                imageURL: AppConfig.websiteURL.appending(path: "backgrounds/bg-1.jpg"),
+                myUserID: PartyChatModel.sampleMe
+            )
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDM") {
+            // Direktnachricht; `-uiPreviewDM readonly` zeigt sie nach dem Entfreunden.
+            let arguments = ProcessInfo.processInfo.arguments
+            let readOnly = arguments.indices.contains(index + 1) && arguments[index + 1] == "readonly"
+            PartyChatView(
+                model: .sample(), title: "Lena Schmidt", subtitle: nil, imageURL: nil,
+                myUserID: PartyChatModel.sampleMe,
+                partner: ChatPartner(userID: UUID(), firstname: "Lena", lastname: "Schmidt", avatarURL: nil,
+                                     avatarColor: "#F27BA6", canSend: !readOnly)
+            )
+            .environment(ProfileStore())
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGuests") {
             GuestListSheet(partyID: UUID(), maxGuests: 3, isHost: true, sample: GuestRow.samples())
                 .environment(ProfileStore())
@@ -52,6 +92,34 @@ struct RootView: View {
         .task { await auth.start() }
     }
 }
+
+#if DEBUG
+/// -uiPreviewDetailSheet: die Party-Liste mit dem Detail als Sheet darüber. Das Sheet lässt
+/// sich schließen wie echt; ein Tipp auf "Detail öffnen" zeigt es wieder.
+private struct DetailSheetPreview: View {
+    let variant: String?
+    @State private var isShown = false
+    @Namespace private var zoom
+
+    var body: some View {
+        PartiesView(openProfile: {}, sample: PartySummary.samples())
+            .environment(ProfileStore())
+            .environment(PartyFeed())
+            .overlay(alignment: .bottom) {
+                // Öffnet mit dem Zoom-Übergang wie eine Karte in der echten App.
+                Button("Detail öffnen") { isShown = true }
+                    .buttonStyle(.borderedProminent).tint(.blue)
+                    .matchedTransitionSource(id: "detail", in: zoom)
+                    .padding(.bottom, 100)
+            }
+            .sheet(isPresented: $isShown) {
+                PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+                    .navigationTransition(.zoom(sourceID: "detail", in: zoom))
+            }
+            .task { isShown = true }
+    }
+}
+#endif
 
 #Preview {
     RootView()

@@ -207,7 +207,7 @@ struct CategorySheet: View {
     @State private var selection: String?
     @State private var other = ""
 
-    private let options = [("house", "Hausparty"), ("club", "Club"), ("open_air", "Open-air"), ("festival", "Festival")]
+    private let options = [("house", "Hausparty"), ("birthday", "Geburtstag"), ("club", "Club"), ("school", "Schul- / Uni-Party"), ("open_air", "Open-air"), ("festival", "Festival")]
 
     var body: some View {
         let otherOK = !other.trimmingCharacters(in: .whitespaces).isEmpty && other.count <= PartyDraft.Limits.categoryOther
@@ -322,6 +322,39 @@ struct MaxGuestsSheet: View {
             text = draft.maxGuests.map { "\($0)" } ?? ""
             isFocused = true
         }
+    }
+}
+
+/// Mindestalter: 16, 18 oder 21. Nur eine Angabe für die Gäste, die App prüft nichts.
+struct MinAgeSheet: View {
+    let draft: PartyDraft
+    @State private var selection: Int?
+
+    static let options = [16, 18, 21]
+
+    var body: some View {
+        EditorFrame(title: "Mindestalter", canConfirm: selection != nil, confirm: { draft.minAge = selection }) {
+            VStack(spacing: 0) {
+                ForEach(Self.options, id: \.self) { age in
+                    Button { selection = age } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: selection == age ? "largecircle.fill.circle" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(selection == age ? Color.accentColor : Color(.label))
+                            Text(PartyFormat.minAge(age)).foregroundStyle(Color(.label))
+                            Spacer()
+                        }
+                        .padding(14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if age != Self.options.last { Divider().padding(.leading, 50) }
+                }
+            }
+            .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            hint("Nur ein Hinweis für deine Gäste. Ob jemand alt genug ist, prüfst du selbst.")
+        }
+        .onAppear { selection = draft.minAge }
     }
 }
 

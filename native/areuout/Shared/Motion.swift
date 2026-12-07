@@ -9,6 +9,11 @@ import SwiftUI
 // „Bewegung reduzieren“: der Zoom wird von iOS selbst zur Überblendung, die eigenen
 // Animationen werden kurz und linear.
 
+/// Die Plus-Karte einer Seite, aus der Erstellen wächst.
+extension ZoomSource {
+    static let createCard = ZoomSource(row: "create")
+}
+
 /// Woher etwas geöffnet wurde: die Reihe (oder der Knopf) und die Party. Dieselbe Party in
 /// zwei Reihen sind so zwei Quellen.
 struct ZoomSource: Hashable {
@@ -25,11 +30,8 @@ struct OpenedParty: Identifiable {
 }
 
 extension EnvironmentValues {
-    /// Namespace der Seite, die die geöffnete Party zeigt. Nil: kein Zoom, normales Sheet.
+    /// Namespace der Seite, die die geöffnete Party (oder Erstellen) zeigt. Nil: kein Zoom.
     @Entry var zoomNamespace: Namespace.ID?
-    /// Namespace des Erstellen-Sheets (Tab-Leiste) und die Quelle des Plus auf dieser Seite.
-    @Entry var createNamespace: Namespace.ID?
-    @Entry var createSource: ZoomSource?
 }
 
 extension View {
