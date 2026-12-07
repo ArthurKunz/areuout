@@ -48,6 +48,9 @@ struct PhotoCard: View {
     var showsHost = false
     var topLabel: String?
     var trailingLabel: String?
+    /// Oben rechts die Freunde, die hingehen (Profil-Redesign, Schritt 8).
+    var showsFriends = true
+    private var friends: [PersonSummary] { showsFriends ? FriendsGoing.shared.friends(at: party.id) : [] }
 
     var body: some View {
         Color.clear
@@ -86,6 +89,15 @@ struct PhotoCard: View {
                 }
                 .padding(10)
             }
+            .overlay(alignment: .topTrailing) {
+                if !friends.isEmpty {
+                    FriendAvatarStack(friends: friends, size: size == .large ? 30 : 24)
+                        .padding(10)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: friends.map(\.userID))
+            .task(id: party.id) { if showsFriends { FriendsGoing.shared.want(party.id) } }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .cardBorder(cornerRadius: cornerRadius)
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))

@@ -4,6 +4,15 @@ import SwiftUI
 struct RootView: View {
     @State private var auth = AuthModel()
 
+    #if DEBUG
+    init() {
+        // Zusätzlich zu einer Vorschau: jede Party zeigt Beispiel-Freunde (Freunde gehen hin).
+        if ProcessInfo.processInfo.arguments.contains("-uiPreviewFriends") {
+            FriendsGoing.shared.showsSamples = true
+        }
+    }
+    #endif
+
     var body: some View {
         #if DEBUG
         // Nur im Simulator zum Ansehen der Oberfläche ohne Login: Startargument -uiPreviewTabs.

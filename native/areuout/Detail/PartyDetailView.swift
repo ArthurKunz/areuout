@@ -25,6 +25,7 @@ struct PartyDetailView: View {
     @State private var isBusy = false
     @State private var isAnswering = false
     @State private var showGuests = false
+    @State private var showFriends = false
     @State private var showChat = false
     @State private var votesFor: PollData?
     @State private var editDraft: PartyDraft?
@@ -94,6 +95,11 @@ struct PartyDetailView: View {
         .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
         .task { isSaved = model.isSample ? false : await SavedParties.isSaved(model.partyID) }
         .profileSheet(user: $shownProfile)
+        .task(id: model.partyID) { await FriendsGoing.shared.refresh(model.partyID) }
+        .sheet(isPresented: $showFriends) {
+            FriendsGoingSheet(friends: FriendsGoing.shared.friends(at: model.partyID))
+                .zoomDestination("Freunde", in: zoom)
+        }
         // Und jedes Mal, wenn die App wieder nach vorne kommt (etwa über eine neue Mitteilung).
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
@@ -418,6 +424,14 @@ struct PartyDetailView: View {
             items.append(DetailCardItem(
                 icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
                 link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
+            ))
+        }
+        // Freunde, die hingehen (Profil-Redesign, Schritt 8): nur wenn es welche gibt.
+        let friends = FriendsGoing.shared.friends(at: model.partyID)
+        if !friends.isEmpty {
+            items.append(DetailCardItem(
+                icon: "person.2.wave.2.fill", color: .iconFriends, title: "Freunde", value: FriendsGoing.text(friends),
+                link: ("Anzeigen", { showFriends = true })
             ))
         }
         // Chat direkt unter Teilnehmer, für Host und Gäste (Chat Plan 2a).

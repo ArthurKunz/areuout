@@ -1168,11 +1168,28 @@ Plan in the vault: `Direct Messages Plan`.
   through `queue_user_push` (title `areuout`, data `{ "open": "dm", "thread_id": … }`). At
   most one until the thread is read again, none when muted, none across a block.
 - **Reports:** `reports.kind` adds `dm`, with `dm_message_id` (FK, `on delete set null`) and
-  `message_text`; `event_id` is null for `dm`. `report-email` shows the raw kind `dm`.
+  `message_text`; `event_id` is null for `dm`. `report-email` labels it `Direktnachricht` (version 21).
 - Verified 2026-12-07 in a rolled-back transaction with three people: same thread twice,
   stranger denied, trimming, word filter, one push then none, unread 2 → 0 after read,
   reaction count, report with text, stranger reads 0 (RPC and RLS), unfriended: no send,
   history readable, `can_send` false; blocked: 0 messages and gone from the inbox.
+
+## 9o. Friends going (profile redesign step 8, 2026-12-08)
+
+Migration `20261207230820_add_friends_going.sql`, rollback in `supabase/rollbacks/`. No
+table, one function.
+
+- **`get_friends_going(event_ids uuid[])`** (security definer, `authenticated` and
+  `service_role`, at most 100 ids): per party the accepted friends with status `going`
+  (`event_id`, `user_id`, names, avatar). The host is never listed. Public parties for
+  everyone; private parties only when the caller is a member (`is_party_member`: host or an
+  answer). Blocked people in either direction are left out, and so is a party whose host is
+  blocked.
+- The app shows up to three avatars at the top right of every party card and a `Freunde`
+  card in the party detail (`Lena, Max und 2 weitere gehen hin` → list → profile).
+- Verified 2026-12-08 in a rolled-back transaction: friend shown, stranger and host not,
+  private party 0 for an outsider and shown after answering, `maybe` hidden, blocked
+  hidden, 101 ids rejected, no `anon` execute.
 
 ## 10. Checking this file against the database
 

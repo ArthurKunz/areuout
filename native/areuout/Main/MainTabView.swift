@@ -70,6 +70,9 @@ struct MainTabView: View {
         .profileSheet(user: $linkedUserID)
         .directChat(thread: $linkedThreadID)
         .profileNotice()
+        // Freunde gehen hin: nach einer Antwort oder Freundschaft neu, beim Abmelden weg.
+        .onChange(of: feed.version) { FriendsGoing.shared.refreshAll() }
+        .onChange(of: profile.userID) { FriendsGoing.shared.clear() }
         .task(id: links.pending) { await openLink() }
         .alert("Diese Party existiert nicht (mehr).", isPresented: $linkMissing) {
             Button("OK") {}
