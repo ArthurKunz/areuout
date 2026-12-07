@@ -66,14 +66,21 @@ nonisolated struct ChatSummary: Decodable {
 }
 
 /// Lädt die Nachrichten, schreibt, löscht, reagiert und hört live mit (Realtime).
+/// Für den Chat einer Party und für Direktnachrichten (Direct Messages Plan, 2026-12-07):
+/// dieselben Funktionen, nur mit `dm` statt `chat` und dem Gespräch statt der Party.
 @Observable
 final class PartyChatModel {
+    enum Kind {
+        case party, dm
+    }
     /// Die sechs Reaktionen wie in Apples Nachrichten-App (chat_reactions_emoji).
     static let emojis = ["❤️", "👍", "👎", "😂", "‼️", "❓"]
     static let maxLength = 500
     private static let pageSize = 50
 
-    let partyID: UUID
+    let kind: Kind
+    /// Die Party oder das Gespräch.
+    let chatID: UUID
     /// Älteste zuerst, wie sie im Chat stehen.
     private(set) var messages: [ChatMessage] = []
     private(set) var isLoading = true
@@ -83,7 +90,25 @@ final class PartyChatModel {
     private var isSample = false
 
     init(partyID: UUID) {
-        self.partyID = partyID
+        kind = .party
+        chatID = partyID
+    }
+
+    init(threadID: UUID) {
+        kind = .dm
+        chatID = threadID
+    }
+
+    /// `get_chat_messages` oder `get_dm_messages` usw.
+    private func rpc(_ name: String) -> String {
+        kind == .party ? name : name.replacingOccurrences(of: "_chat_", with: "_dm_")
+    }
+
+    /// p_event_id oder p_thread_id, dazu weitere Werte.
+    private func scoped(_ extra: [String: AnyJSON] = [:]) -> [String: AnyJSON] {
+        var params = extra
+        params[kind == .party ? "p_event_id" : "p_thread_id"] = .string(chatID.uuidString.lowercased())
+        return params
     }
 
     // MARK: Laden
@@ -113,11 +138,10 @@ final class PartyChatModel {
 
     private func fetch(before: Date?) async throws -> [ChatMessage] {
         guard !isSample else { return [] }
-        return try await supabase.rpc("get_chat_messages", params: FetchParams(
-            pEventID: partyID,
-            pBefore: before.map { Self.timestamp.string(from: $0) },
-            pLimit: Self.pageSize
-        )).execute().value
+        return try await supabase.rpc(rpc("get_chat_messages"), params: scoped([
+            "p_before": before.map { .string(Self.timestamp.string(from: $0)) } ?? .null,
+            "p_limit": .integer(Self.pageSize),
+        ])).execute().value
     }
 
     private func merge(_ page: [ChatMessage]) {
@@ -139,12 +163,13 @@ final class PartyChatModel {
     /// Gelöscht: die Nachricht entfernen. Die Rechte prüft Realtime über die RLS-Policy.
     func listen() async {
         guard !isSample else { return }
-        let channel = supabase.channel("chat-\(partyID.uuidString.lowercased())")
-        let filter = RealtimePostgresFilter.eq("event_id", value: partyID.uuidString.lowercased())
-        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "chat_messages", filter: filter)
-        let updates = channel.postgresChange(UpdateAction.self, schema: "public", table: "chat_messages", filter: filter)
+        let table = kind == .party ? "chat_messages" : "dm_messages"
+        let channel = supabase.channel("\(table)-\(chatID.uuidString.lowercased())")
+        let filter = RealtimePostgresFilter.eq(kind == .party ? "event_id" : "thread_id", value: chatID.uuidString.lowercased())
+        let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: table, filter: filter)
+        let updates = channel.postgresChange(UpdateAction.self, schema: "public", table: table, filter: filter)
         // Löschungen lassen sich nicht filtern; sie tragen nur die ID.
-        let deletes = channel.postgresChange(DeleteAction.self, schema: "public", table: "chat_messages")
+        let deletes = channel.postgresChange(DeleteAction.self, schema: "public", table: table)
         do {
             try await channel.subscribeWithError()
         } catch {
@@ -188,7 +213,7 @@ final class PartyChatModel {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
         guard !isSample else { return }
-        try await supabase.rpc("send_chat_message", params: SendParams(pEventID: partyID, pBody: String(body.prefix(Self.maxLength)))).execute()
+        try await supabase.rpc(rpc("send_chat_message"), params: scoped(["p_body": .string(String(body.prefix(Self.maxLength)))])).execute()
         await loadNewest()
     }
 
@@ -196,7 +221,7 @@ final class PartyChatModel {
         messages.removeAll { $0.id == message.id }
         guard !isSample else { return }
         do {
-            try await supabase.rpc("delete_chat_message", params: ["p_message_id": message.id]).execute()
+            try await supabase.rpc(rpc("delete_chat_message"), params: ["p_message_id": message.id]).execute()
         } catch {
             merge([message])
             throw error
@@ -215,7 +240,7 @@ final class PartyChatModel {
         messages[index] = changed
         guard !isSample else { return }
         do {
-            try await supabase.rpc("set_chat_reaction", params: ReactionParams(pMessageID: message.id, pEmoji: new)).execute()
+            try await supabase.rpc(rpc("set_chat_reaction"), params: ReactionParams(pMessageID: message.id, pEmoji: new)).execute()
         } catch {
             if let index = messages.firstIndex(where: { $0.id == message.id }) { messages[index] = message }
             throw error
@@ -238,7 +263,7 @@ final class PartyChatModel {
     /// Der Server nimmt Absender, Party und Text selbst aus der Nachricht.
     func report(_ message: ChatMessage, reason: ReportReason) async throws {
         guard !isSample else { return }
-        try await supabase.rpc("report_chat_message", params: ReportParams(pMessageID: message.id, pReason: reason.rawValue)).execute()
+        try await supabase.rpc(rpc("report_chat_message"), params: ReportParams(pMessageID: message.id, pReason: reason.rawValue)).execute()
     }
 
     /// Nach dem Blockieren sofort weg; der Server liefert sie ohnehin nicht mehr.
@@ -248,12 +273,12 @@ final class PartyChatModel {
 
     func setMuted(_ muted: Bool) async throws {
         guard !isSample else { return }
-        try await supabase.rpc("set_chat_muted", params: MuteParams(pEventID: partyID, pMuted: muted)).execute()
+        try await supabase.rpc(rpc("set_chat_muted"), params: scoped(["p_muted": .bool(muted)])).execute()
     }
 
     func markRead() async {
         guard !isSample else { return }
-        _ = try? await supabase.rpc("mark_chat_read", params: ["p_event_id": partyID]).execute()
+        _ = try? await supabase.rpc(rpc("mark_chat_read"), params: scoped()).execute()
     }
 
     #if DEBUG
@@ -284,18 +309,6 @@ final class PartyChatModel {
     #endif
 }
 
-nonisolated private struct FetchParams: Encodable {
-    let pEventID: UUID
-    let pBefore: String?
-    let pLimit: Int
-
-    enum CodingKeys: String, CodingKey {
-        case pEventID = "p_event_id"
-        case pBefore = "p_before"
-        case pLimit = "p_limit"
-    }
-}
-
 nonisolated private struct ReportParams: Encodable {
     let pMessageID: UUID
     let pReason: String
@@ -303,26 +316,6 @@ nonisolated private struct ReportParams: Encodable {
     enum CodingKeys: String, CodingKey {
         case pMessageID = "p_message_id"
         case pReason = "p_reason"
-    }
-}
-
-nonisolated private struct MuteParams: Encodable {
-    let pEventID: UUID
-    let pMuted: Bool
-
-    enum CodingKeys: String, CodingKey {
-        case pEventID = "p_event_id"
-        case pMuted = "p_muted"
-    }
-}
-
-nonisolated private struct SendParams: Encodable {
-    let pEventID: UUID
-    let pBody: String
-
-    enum CodingKeys: String, CodingKey {
-        case pEventID = "p_event_id"
-        case pBody = "p_body"
     }
 }
 

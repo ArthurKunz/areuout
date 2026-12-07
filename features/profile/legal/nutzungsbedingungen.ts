@@ -89,6 +89,8 @@ import type { LegalDocument, LegalSection } from './types'
 // § 13 und § 14 sind keine Kür: Art. 16 und 17 DSA gelten für jeden Hostingdienst. Die
 // Ausnahme für Kleinstunternehmen in Art. 19 DSA erfasst nur die Art. 20 bis 24.
 //
+// Am 07.12.2026 Direktnachrichten ergänzt (Direct Messages Plan, SCHEMA.md 9n): § 1, § 8, § 12
+// (Wortfilter), § 13 (Melden, Blockieren, Pfad Einstellungen), § 18 (Löschen).
 // Am 06.12.2026 der Chat ergänzt (Chat Plan, SCHEMA.md 9j bis 9l): § 1, § 8 (jetzt „Umfragen
 // und Chat"), § 12 (Wortfilter), § 13 (Melden und Blockieren im Chat, keine automatisierte
 // Prüfung außer dem Wortfilter), § 14 und § 18. Nur in der iOS-App, nur bei Partys von
@@ -111,7 +113,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '1. Was areuout ist',
     paragraphs: [
-      'areuout ist eine App, mit der du Partys erstellen, per Link teilen und Zu- oder Absagen verwalten kannst. Eine Party ist entweder öffentlich oder privat. Dazu kommen Umfragen, die ein Gastgeber seinen Gästen stellen kann, und in der iOS-App ein Chat für jede Party, Profile, denen du folgen kannst, und gemerkte Partys.',
+      'areuout ist eine App, mit der du Partys erstellen, per Link teilen und Zu- oder Absagen verwalten kannst. Eine Party ist entweder öffentlich oder privat. Dazu kommen Umfragen, die ein Gastgeber seinen Gästen stellen kann, und in der iOS-App ein Chat für jede Party, Profile, denen du folgen kannst, Direktnachrichten an Freunde und gemerkte Partys.',
       'Anbieter ist Arthur Kunz, Bretschneiderstraße 14, 04229 Leipzig. Das Angebot ist kostenlos und wird ohne Gewinnerzielungsabsicht von einer Privatperson bereitgestellt — es gibt keine Werbung, keine kostenpflichtigen Funktionen und keine Bezahlvorgänge.',
       'Wir sind nicht Veranstalter der über die App organisierten Partys und nicht Vertragspartner zwischen Gastgeber und Gästen. Wir stellen nur das Werkzeug bereit.',
     ],
@@ -183,6 +185,7 @@ const SECTIONS: LegalSection[] = [
       'Jede Party, die eine Nutzerin oder ein Nutzer erstellt hat, hat in der iOS-App einen Chat. Schreiben und lesen können dort der Gastgeber und alle, die auf die Einladung geantwortet haben. Eine Nachricht hat bis zu 500 Zeichen; Bilder, Sprachnachrichten und Dateien gibt es nicht. Auf Nachrichten kannst du mit einem Emoji reagieren.',
       'Deine Nachrichten stehen mit deinem Namen und Bild im Chat und sind für alle darin sichtbar, auch für Gäste, die erst später dazukommen. Löschen kannst du nur deine eigenen Nachrichten; auch der Gastgeber kann fremde Nachrichten nicht löschen. Schreib nichts, was nicht alle Gäste dieser Party lesen sollen.',
       'Über die Glocke im Chat schaltest du ihn stumm. Dann bekommst du keine Mitteilungen mehr zu neuen Nachrichten in diesem Chat.',
+      'Freunden kannst du in der iOS-App auch direkt schreiben. Für Direktnachrichten gelten dieselben Regeln wie für den Chat einer Party: bis zu 500 Zeichen, Reaktionen, nur eigene Nachrichten löschen, stummschalten über die Glocke. Schreiben kann nur, wer miteinander befreundet ist. Entfernt einer den anderen als Freund, bleibt der Verlauf lesbar, aber niemand kann mehr schreiben.',
     ],
   },
   {
@@ -214,7 +217,7 @@ const SECTIONS: LegalSection[] = [
     heading: '12. Was nicht erlaubt ist',
     paragraphs: [
       'Untersagt sind insbesondere: rechtswidrige, beleidigende, diskriminierende, gewaltverherrlichende oder jugendgefährdende Inhalte; Belästigung anderer Nutzerinnen und Nutzer; Werbung und gewerbliche Veranstaltungen; das Vortäuschen einer fremden Identität. Für solche Inhalte und für Menschen, die andere belästigen, ist in areuout kein Platz. Das gilt für Chat-Nachrichten genauso wie für Partys, Bilder und Umfragen.',
-      'Der Chat lässt Nachrichten mit bestimmten Beleidigungen und Hassparolen gar nicht erst durch. Dass eine Nachricht durchgeht, heißt nicht, dass sie erlaubt ist.',
+      'Der Chat und die Direktnachrichten lassen Nachrichten mit bestimmten Beleidigungen und Hassparolen gar nicht erst durch. Dass eine Nachricht durchgeht, heißt nicht, dass sie erlaubt ist.',
       'Ebenfalls untersagt sind automatisierte Zugriffe, das Durchprobieren von Einladungscodes, Versuche, die Zugriffsbeschränkungen der App zu umgehen, sowie das systematische Auslesen von Daten anderer Nutzerinnen und Nutzer.',
       'Nicht erlaubt ist außerdem, die App gewerblich zu nutzen, sie weiterzuverkaufen oder ihre Inhalte in einem anderen Dienst anzubieten.',
     ],
@@ -222,8 +225,8 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '13. Melden und Blockieren',
     paragraphs: [
-      'In der App kannst du eine Party, eine Antwort auf eine Frage, eine Chat-Nachricht und eine Person melden: über „Party melden" im Menü der Party, über die Fahne neben einer Antwort, über langes Drücken auf eine Nachricht im Chat und dann „Melden" und über „Melden" im Profil der Person. Du wählst einen Grund — Spam, Belästigung, unangemessene Inhalte oder etwas anderes. Die gemeldete Person erfährt nicht, wer sie gemeldet hat. Wir sehen uns jede Meldung innerhalb von 24 Stunden an und gehen dann nach § 14 vor. Du kannst bis zu 20 Meldungen am Tag schicken.',
-      'Über „Blockieren" im Profil einer Person oder nach langem Drücken auf eine ihrer Nachrichten im Chat blockierst du sie. Ihre Partys, Zusagen, Antworten und Chat-Nachrichten siehst du dann nicht mehr. Sie wird aus deinen kommenden Partys entfernt und kann dort weder zusagen noch anfragen; deine Zu- und Absagen zu ihren kommenden Partys werden gelöscht. Deine öffentlichen Partys kann sie weiterhin sehen. Wir benachrichtigen sie nicht. Unter „Profil → Blockierte Personen" hebst du die Blockierung auf; was dabei gelöscht wurde, kommt nicht zurück.',
+      'In der App kannst du eine Party, eine Antwort auf eine Frage, eine Chat-Nachricht, eine Direktnachricht und eine Person melden: über „Party melden" im Menü der Party, über die Fahne neben einer Antwort, über langes Drücken auf eine Nachricht im Chat oder in einer Direktnachricht und dann „Melden" und über „Melden" im Profil der Person. Du wählst einen Grund — Spam, Belästigung, unangemessene Inhalte oder etwas anderes. Die gemeldete Person erfährt nicht, wer sie gemeldet hat. Wir sehen uns jede Meldung innerhalb von 24 Stunden an und gehen dann nach § 14 vor. Du kannst bis zu 20 Meldungen am Tag schicken.',
+      'Über „Blockieren" im Profil einer Person oder nach langem Drücken auf eine ihrer Nachrichten im Chat blockierst du sie. Ihre Partys, Zusagen, Antworten und Chat-Nachrichten siehst du dann nicht mehr, und eure Direktnachrichten verschwinden für euch beide. Sie wird aus deinen kommenden Partys entfernt und kann dort weder zusagen noch anfragen; deine Zu- und Absagen zu ihren kommenden Partys werden gelöscht. Deine öffentlichen Partys kann sie weiterhin sehen. Wir benachrichtigen sie nicht. Unter „Profil → Einstellungen → Blockierte Personen" hebst du die Blockierung auf; was dabei gelöscht wurde, kommt nicht zurück.',
       'Fällt dir in areuout ein Inhalt auf, den du für rechtswidrig hältst, melde ihn uns per E-Mail an azzuro.kunz@gmail.com. Diese Adresse ist zugleich unsere Kontaktstelle nach den Artikeln 11 und 12 der Verordnung (EU) 2022/2065 (Digital Services Act) — für Nutzerinnen und Nutzer wie für Behörden. Die Kommunikationssprache ist Deutsch.',
       'Damit wir etwas tun können, brauchen wir: eine Begründung, warum du den Inhalt für rechtswidrig hältst; den Einladungslink oder eine andere Angabe, mit der wir den Inhalt finden; deinen Namen und deine E-Mail-Adresse (außer bei Meldungen zu Straftaten gegen die sexuelle Selbstbestimmung); und die Bestätigung, dass deine Angaben nach bestem Wissen zutreffen.',
       'Wir bestätigen den Eingang deiner Meldung, prüfen sie zügig und sorgfältig und teilen dir unsere Entscheidung mit, samt einer Begründung und dem Hinweis, wie du dagegen vorgehen kannst.',
@@ -265,7 +268,7 @@ const SECTIONS: LegalSection[] = [
     heading: '18. Beendigung',
     paragraphs: [
       'Du kannst dein Konto jederzeit ohne Angabe von Gründen unter „Profil → Einstellungen → Account verwalten" löschen. Das geschieht sofort und ist nicht rückgängig zu machen.',
-      'Gelöscht werden dabei dein Profil, deine Freundschaften, deine gemerkten Partys, deine Bilder, deine Antworten auf fremde Einladungen, deine Chat-Nachrichten in allen Chats — und alle Partys, die du erstellt hast, samt deren Zusagen, Umfragen, Antworten und Chat. Deine Gäste verlieren diese Partys damit ebenfalls, und ihre Einladungslinks führen ins Leere. Sag ihnen vorher Bescheid, wenn eine Party noch bevorsteht.',
+      'Gelöscht werden dabei dein Profil, deine Freundschaften, deine gemerkten Partys, deine Bilder, deine Antworten auf fremde Einladungen, deine Chat-Nachrichten in allen Chats, deine Direktnachrichten samt der ganzen Gespräche — und alle Partys, die du erstellt hast, samt deren Zusagen, Umfragen, Antworten und Chat. Deine Gäste verlieren diese Partys damit ebenfalls, und ihre Einladungslinks führen ins Leere. Sag ihnen vorher Bescheid, wenn eine Party noch bevorsteht.',
       'Wir können ein Konto nach § 14 sperren oder löschen. Außerdem können wir den Nutzungsvertrag mit einer Frist von 14 Tagen ordentlich kündigen; die Kündigung geht an die E-Mail-Adresse deines Kontos.',
     ],
   },

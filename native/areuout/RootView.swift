@@ -37,6 +37,17 @@ struct RootView: View {
                 imageURL: AppConfig.websiteURL.appending(path: "backgrounds/bg-1.jpg"),
                 myUserID: PartyChatModel.sampleMe
             )
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDM") {
+            // Direktnachricht; `-uiPreviewDM readonly` zeigt sie nach dem Entfreunden.
+            let arguments = ProcessInfo.processInfo.arguments
+            let readOnly = arguments.indices.contains(index + 1) && arguments[index + 1] == "readonly"
+            PartyChatView(
+                model: .sample(), title: "Lena Schmidt", subtitle: nil, imageURL: nil,
+                myUserID: PartyChatModel.sampleMe,
+                partner: ChatPartner(userID: UUID(), firstname: "Lena", lastname: "Schmidt", avatarURL: nil,
+                                     avatarColor: "#F27BA6", canSend: !readOnly)
+            )
+            .environment(ProfileStore())
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGuests") {
             GuestListSheet(partyID: UUID(), maxGuests: 3, isHost: true, sample: GuestRow.samples())
                 .environment(ProfileStore())

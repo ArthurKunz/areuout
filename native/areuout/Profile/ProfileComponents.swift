@@ -223,7 +223,6 @@ struct WidePartyList: View {
 struct PersonListRow<Trailing: View>: View {
     let person: PersonSummary
     @ViewBuilder var trailing: Trailing
-    @State private var height: CGFloat = 44
 
     var body: some View {
         HStack(spacing: 12) {

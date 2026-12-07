@@ -12,7 +12,8 @@ final class PushManager: NSObject {
 
     /// Das Token dieses Geräts, sobald iOS es geliefert hat. Nur im Speicher, nie geloggt.
     private var token: String?
-    /// Der Chat, der gerade offen ist: für ihn kein Banner, die Nachricht steht ja schon da.
+    /// Der Chat (Party oder Direktnachricht), der gerade offen ist: für ihn kein Banner, die
+    /// Nachricht steht ja schon da.
     var openChatID: UUID?
 
     /// Nach einer Anfrage, einer Zusage oder einer neuen Party: einmal fragen. iOS zeigt den
@@ -79,20 +80,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// Auch wenn die App offen ist, als Banner zeigen.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let info = notification.request.content.userInfo
-        let eventID = (info["event_id"] as? String).flatMap(UUID.init(uuidString:))
-        let isOpenChat = await MainActor.run { info["open"] as? String == "chat" && eventID != nil && eventID == PushManager.shared.openChatID }
+        let open = info["open"] as? String
+        let chatID = ((open == "dm" ? info["thread_id"] : info["event_id"]) as? String).flatMap(UUID.init(uuidString:))
+        let isOpenChat = await MainActor.run { (open == "chat" || open == "dm") && chatID != nil && chatID == PushManager.shared.openChatID }
         return isOpenChat ? [] : [.banner, .sound]
     }
 
     /// Tipp auf eine Mitteilung: event_id öffnet die Party (mit open = `chat` gleich den Chat),
     /// path `/admin` den Admin-Bereich, open = `news` die News, open = `profile` mit user_id
-    /// das Profil (Freundschaftsanfrage angenommen).
+    /// das Profil (Freundschaftsanfrage angenommen), open = `dm` mit thread_id die Direktnachricht.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let eventID = (info["event_id"] as? String).flatMap(UUID.init(uuidString:))
         let path = info["path"] as? String
         let open = info["open"] as? String
         let userID = (info["user_id"] as? String).flatMap(UUID.init(uuidString:))
+        let threadID = (info["thread_id"] as? String).flatMap(UUID.init(uuidString:))
         await MainActor.run {
             if let eventID, info["open"] as? String == "chat" {
                 DeepLinkRouter.shared.pending = .chat(eventID)
@@ -104,6 +107,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 DeepLinkRouter.shared.pending = .news
             } else if open == "profile", let userID {
                 DeepLinkRouter.shared.pending = .profile(userID)
+            } else if open == "dm", let threadID {
+                DeepLinkRouter.shared.pending = .dm(threadID)
             }
         }
     }

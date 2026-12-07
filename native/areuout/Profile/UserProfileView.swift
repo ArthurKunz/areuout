@@ -51,6 +51,7 @@ struct UserProfileView: View {
     @State private var askReport = false
     @State private var askBlock = false
     @State private var notice: String?
+    @State private var chatThread: UUID?
     @Environment(\.dismiss) private var dismiss
 
     private var isMe: Bool { userID == me.userID }
@@ -102,6 +103,7 @@ struct UserProfileView: View {
             }
         }
         .profileRoute($pushed)
+        .directChat(thread: $chatThread)
         .task(id: feed.version) { await load() }
         .alert(profile?.friendship == .outgoing ? "Anfrage zurückziehen?" : "\(profile?.name ?? "") entfernen?", isPresented: $askRemove) {
             Button("Abbrechen", role: .cancel) {}
@@ -173,7 +175,16 @@ struct UserProfileView: View {
                 )
                 if !isMe {
                     ProfileActionRow(title: profile.friendship.buttonTitle, isBusy: isBusy, action: friendButtonTapped) {
-                        EmptyView()
+                        // Nur Freunde schreiben sich (Direct Messages Plan).
+                        if profile.friendship == .friends {
+                            Button { Task { await openChat() } } label: {
+                                Text("Nachricht").fontWeight(.semibold).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.large)
+                            .tint(Color(.label))
+                        }
                     }
                 }
 
@@ -195,6 +206,14 @@ struct UserProfileView: View {
     }
 
     private func push(_ route: ProfileRoute) { pushed = route }
+
+    private func openChat() async {
+        do {
+            chatThread = try await DirectMessages.open(with: userID)
+        } catch {
+            errorMessage = "Der Chat konnte nicht geöffnet werden."
+        }
+    }
 
     private func friendButtonTapped() {
         guard let profile else { return }

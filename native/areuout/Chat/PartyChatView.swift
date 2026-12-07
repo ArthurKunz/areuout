@@ -1,9 +1,24 @@
 import Supabase
 import SwiftUI
 
+/// Die andere Person einer Direktnachricht (get_dm_thread).
+struct ChatPartner: Equatable {
+    let userID: UUID
+    let firstname: String?
+    let lastname: String?
+    let avatarURL: String?
+    let avatarColor: String?
+    /// false, wenn ihr keine Freunde mehr seid: der Verlauf bleibt lesbar.
+    let canSend: Bool
+
+    var name: String { [firstname, lastname].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
+}
+
 /// Chat einer Party wie Apples Nachrichten-App (Chat Plan 2a, Arthur 2026-12-05): das
 /// Party-Bild leicht abgedunkelt als Hintergrund, oben Bild und Titel, links graue
 /// Glas-Blasen der anderen mit Name und Bild, rechts die eigenen neutral weiß.
+/// Mit `partner` eine Direktnachricht: oben Bild und Name der Person, keine Namen über
+/// den Blasen, und ohne Freundschaft statt der Eingabe ein kurzer Hinweis.
 struct PartyChatView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -13,6 +28,7 @@ struct PartyChatView: View {
     let subtitle: String?
     let imageURL: URL?
     let myUserID: UUID?
+    let partner: ChatPartner?
     @State private var isMuted: Bool
 
     @State private var text = ""
@@ -27,13 +43,14 @@ struct PartyChatView: View {
     @State private var errorMessage: String?
     @FocusState private var isTyping: Bool
 
-    init(model: PartyChatModel, title: String, subtitle: String?, imageURL: URL?, myUserID: UUID?, isMuted: Bool = false) {
+    init(model: PartyChatModel, title: String, subtitle: String?, imageURL: URL?, myUserID: UUID?, isMuted: Bool = false, partner: ChatPartner? = nil) {
         _isMuted = State(initialValue: isMuted)
         _model = State(initialValue: model)
         self.title = title
         self.subtitle = subtitle
         self.imageURL = imageURL
         self.myUserID = myUserID
+        self.partner = partner
     }
 
     var body: some View {
@@ -52,9 +69,9 @@ struct PartyChatView: View {
                 if phase == .active { Task { await model.loadNewest(); await model.markRead() } }
             }
             // Solange der Chat offen ist, keine Banner für ihn (PushManager).
-            .onAppear { PushManager.shared.openChatID = model.partyID }
+            .onAppear { PushManager.shared.openChatID = model.chatID }
             .onDisappear {
-                if PushManager.shared.openChatID == model.partyID { PushManager.shared.openChatID = nil }
+                if PushManager.shared.openChatID == model.chatID { PushManager.shared.openChatID = nil }
                 Task { await model.markRead() }
             }
             .motion(.snappy, value: selected)
@@ -66,7 +83,7 @@ struct PartyChatView: View {
                     if let message = askDelete { Task { await delete(message) } }
                 }
             } message: {
-                Text("Sie verschwindet für alle im Chat.")
+                Text(partner == nil ? "Sie verschwindet für alle im Chat." : "Sie verschwindet für euch beide.")
             }
             // Dieselben Gründe wie beim Melden einer Party, ohne `Ich bin der Veranstalter`.
             .alert("Weshalb meldest du die Nachricht?", isPresented: Binding(get: { askReport != nil }, set: { if !$0 { askReport = nil } })) {
@@ -99,7 +116,17 @@ struct PartyChatView: View {
 
     // MARK: Hintergrund und Kopf
 
+    @ViewBuilder
     private var background: some View {
+        if partner != nil {
+            LinearGradient(colors: [Color(white: 0.16), Color(white: 0.04)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        } else {
+            partyBackground
+        }
+    }
+
+    private var partyBackground: some View {
         Color.black
             .overlay {
                 AsyncImage(url: imageURL) { image in
@@ -137,14 +164,7 @@ struct PartyChatView: View {
 
             // Wie bei Apple: das Bild rund, darunter der Name in einer Glas-Kapsel.
             VStack(spacing: -6) {
-                Color(white: 0.2)
-                    .overlay {
-                        AsyncImage(url: imageURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Image(systemName: "party.popper.fill").foregroundStyle(.secondary)
-                        }
-                    }
+                headerImage
                     .frame(width: 52, height: 52)
                     .clipShape(Circle())
                     .zIndex(1)
@@ -164,11 +184,36 @@ struct PartyChatView: View {
                 .frame(maxWidth: 220)
             }
             .accessibilityElement(children: .combine)
+            // Direktnachricht: ein Tipp auf Bild oder Name öffnet das Profil.
+            .contentShape(Rectangle())
+            .onTapGesture { if let partner { shownProfile = partner.userID } }
+            .accessibilityAddTraits(partner == nil ? [] : .isButton)
         }
         .foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
+    }
+
+    @ViewBuilder
+    private var headerImage: some View {
+        if let partner {
+            AvatarView(
+                url: partner.avatarURL,
+                color: partner.avatarColor ?? "#C4C4C6",
+                initials: FullName.initials(first: partner.firstname, last: partner.lastname),
+                size: 52
+            )
+        } else {
+            Color(white: 0.2)
+                .overlay {
+                    AsyncImage(url: imageURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Image(systemName: "party.popper.fill").foregroundStyle(.secondary)
+                    }
+                }
+        }
     }
 
     // MARK: Nachrichten
@@ -232,7 +277,7 @@ struct PartyChatView: View {
             ContentUnavailableView(
                 "Noch keine Nachrichten",
                 systemImage: "bubble.left.and.bubble.right",
-                description: Text("Schreib als Erstes etwas in den Chat.")
+                description: Text(partner.map { "Schreib \($0.firstname ?? "ihr") die erste Nachricht." } ?? "Schreib als Erstes etwas in den Chat.")
             )
         }
     }
@@ -255,7 +300,7 @@ struct PartyChatView: View {
                     .padding(.top, index == 0 ? 4 : 16)
                     .padding(.bottom, 6)
             }
-            if startsGroup, !isMine {
+            if startsGroup, !isMine, partner == nil {
                 Text(message.name)
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.75))
@@ -292,7 +337,7 @@ struct PartyChatView: View {
                 )
                 if !isMine { Spacer(minLength: 56) }
             }
-            .padding(.top, startsGroup && isMine && !showsTime ? 8 : 0)
+            .padding(.top, startsGroup && (isMine || partner != nil) && !showsTime ? 8 : 0)
         }
         .opacity(isDimmed ? 0.35 : 1)
         .blur(radius: isDimmed ? 2 : 0)
@@ -361,7 +406,21 @@ struct PartyChatView: View {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSending
     }
 
+    @ViewBuilder
     private var inputBar: some View {
+        if let partner, !partner.canSend {
+            Text("Ihr seid keine Freunde mehr. Ihr könnt den Verlauf lesen, aber nicht mehr schreiben.")
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.75))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+                .padding(.vertical, 12)
+        } else {
+            textInput
+        }
+    }
+
+    private var textInput: some View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField("Nachricht", text: $text, axis: .vertical)
                 .lineLimit(1...6)
@@ -436,6 +495,8 @@ struct PartyChatView: View {
         do {
             try await Participation.block(message.senderID)
             model.hideMessages(from: message.senderID)
+            // Eine Direktnachricht ist nach dem Blockieren für beide weg.
+            if partner != nil { dismiss() }
         } catch {
             errorMessage = "\(message.name.isEmpty ? "Die Person" : message.name) konnte nicht blockiert werden."
         }

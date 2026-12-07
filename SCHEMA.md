@@ -1144,6 +1144,36 @@ nothing. Errors become warnings; the friendship stays. Verified in a rolled-back
 request 1 push, re-request 0, accept 1, blocked 0. Rollback:
 `supabase/rollbacks/20261207222242_push_friend_requests.sql`.
 
+## 9n. Direct messages (2026-12-07)
+
+Migration `20261207223910_add_direct_messages.sql`, rollback in `supabase/rollbacks/`.
+Plan in the vault: `Direct Messages Plan`.
+
+- **Who:** two friends (`private.are_friends`). After unfriending, the history stays readable
+  and nobody can send. When either blocked the other, the thread is gone for both
+  (`private.dm_partner` returns null).
+- **`dm_threads`** (`id`, `user_a` < `user_b`, unique pair, `last_message_at`),
+  **`dm_messages`** (like `chat_messages` with `thread_id`; in `supabase_realtime`),
+  **`dm_reactions`**, **`dm_state`** (`last_read_at`, `muted`, `pushed_at`). RLS: the two
+  people may SELECT threads and messages (minus senders they blocked); reactions and state
+  have no policy. Everything cascades from `profiles`, so deleting an account deletes its
+  whole threads, the other person's messages included.
+- **Functions** (security definer, `authenticated` and `service_role`): `open_dm(user)` →
+  thread id (friends only, creates the thread), `get_dm_thread(thread)` (partner, `can_send`,
+  `muted`), `get_dm_messages`, `send_dm_message` (friends only, word filter),
+  `delete_dm_message`, `set_dm_reaction`, `mark_dm_read`, `set_dm_muted`,
+  `report_dm_message`, and **`get_inbox()`**: DMs and party chats with at least one message
+  in one list, newest first (at most 200), with preview, unread count, muted and `can_send`.
+- **Push:** trigger `dm_messages_push` (`private.push_dm_message`) sends `Neue Nachricht`
+  through `queue_user_push` (title `areuout`, data `{ "open": "dm", "thread_id": … }`). At
+  most one until the thread is read again, none when muted, none across a block.
+- **Reports:** `reports.kind` adds `dm`, with `dm_message_id` (FK, `on delete set null`) and
+  `message_text`; `event_id` is null for `dm`. `report-email` shows the raw kind `dm`.
+- Verified 2026-12-07 in a rolled-back transaction with three people: same thread twice,
+  stranger denied, trimming, word filter, one push then none, unread 2 → 0 after read,
+  reaction count, report with text, stranger reads 0 (RPC and RLS), unfriended: no send,
+  history readable, `can_send` false; blocked: 0 messages and gone from the inbox.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the

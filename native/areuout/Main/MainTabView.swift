@@ -30,6 +30,7 @@ struct MainTabView: View {
     @State private var linkedPartyID: UUID?
     @State private var linkMissing = false
     @State private var linkedUserID: UUID?
+    @State private var linkedThreadID: UUID?
     @Environment(DeepLinkRouter.self) private var links
     @State private var feed = PartyFeed()
     @State private var profile = ProfileStore()
@@ -67,6 +68,7 @@ struct MainTabView: View {
             PartyDetailView(partyID: id) { feed.changed() }
         }
         .profileSheet(user: $linkedUserID)
+        .directChat(thread: $linkedThreadID)
         .profileNotice()
         .task(id: links.pending) { await openLink() }
         .alert("Diese Party existiert nicht (mehr).", isPresented: $linkMissing) {
@@ -108,6 +110,8 @@ extension MainTabView {
         case .news:
             selection = .profile
             profile.showNews = true
+        case .dm(let id):
+            linkedThreadID = id
         case .invite(let code):
             if let id = await DeepLinkRouter.resolveInvite(code) {
                 feed.changed()

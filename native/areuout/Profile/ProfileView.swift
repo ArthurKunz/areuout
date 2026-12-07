@@ -15,6 +15,14 @@ struct ProfileView: View {
     /// Nur im Simulator ohne Login (-uiPreviewProfile): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
+    private var sampleInbox: [InboxItem]? {
+        #if DEBUG
+        sample == nil ? nil : InboxItem.samples()
+        #else
+        nil
+        #endif
+    }
+
     @State private var tab: ProfileTab = .going
     @State private var stats: PublicProfile?
     @State private var going: [PartySummary] = []
@@ -124,7 +132,7 @@ struct ProfileView: View {
                 WidePartyList(parties: saved, row: "profile-saved", unsave: { party in Task { await unsave(party) } })
             }
         case .chats:
-            empty("Chats kommen bald", icon: "bubble.left.and.bubble.right", text: "Hier schreibst du bald direkt mit einzelnen Leuten.")
+            ChatsInbox(sample: sampleInbox)
         }
     }
 

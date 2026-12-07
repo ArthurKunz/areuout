@@ -23,6 +23,8 @@ final class DeepLinkRouter {
         case admin
         /// Mitteilung `Neue Freundschaftsanfrage` (open = `news`).
         case news
+        /// Mitteilung `Neue Nachricht` einer Direktnachricht (open = `dm`).
+        case dm(UUID)
     }
 
     var pending: Target?
