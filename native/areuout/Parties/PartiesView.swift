@@ -31,7 +31,7 @@ struct PartiesView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     header
-                    DateFilterBar(day: $day)
+                    PartyFilterBar(filter: $filter, day: $day)
                 }
                 if isLoading && upcoming.isEmpty && going.isEmpty && hosting.isEmpty {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
@@ -77,7 +77,6 @@ struct PartiesView: View {
         HStack(alignment: .center, spacing: 12) {
             Text("Parties").font(.largeTitle.bold())
             Spacer()
-            FilterMenu(filter: $filter)
             Button(action: openProfile) {
                 AvatarView(
                     url: profile.profile?.avatarURL,
@@ -197,86 +196,25 @@ struct PartiesView: View {
     }
 }
 
-// MARK: Filter
-
-/// Öffentlich/Privat und die Kategorien, mehrere gleichzeitig. Nichts gewählt heißt: kein Filter.
-struct PartyFilter: Equatable {
-    var visibility: Set<String> = []
-    var categories: Set<String> = []
-
-    static let categoryOptions = [("house", "Hausparty"), ("birthday", "Geburtstag"), ("club", "Club"), ("school", "Schul- / Uni-Party"), ("open_air", "Open-air"), ("festival", "Festival"), ("other", "Sonstiges")]
-
-    var isActive: Bool { !visibility.isEmpty || !categories.isEmpty }
-
-    func apply(_ parties: [PartySummary]) -> [PartySummary] {
-        parties.filter { party in
-            let visibilityOK = visibility.isEmpty || visibility.contains(party.isPublic ? "public" : "private")
-            let categoryOK = categories.isEmpty || categories.contains(party.category ?? "")
-            return visibilityOK && categoryOK
-        }
-    }
-}
-
-private struct FilterMenu: View {
-    @Binding var filter: PartyFilter
-
-    var body: some View {
-        Menu {
-            Section {
-                toggle("Öffentlich", isOn: filter.visibility.contains("public")) { flip(&filter.visibility, "public") }
-                toggle("Privat", isOn: filter.visibility.contains("private")) { flip(&filter.visibility, "private") }
-            }
-            Section {
-                ForEach(PartyFilter.categoryOptions, id: \.0) { value, label in
-                    toggle(label, isOn: filter.categories.contains(value)) { flip(&filter.categories, value) }
-                }
-            }
-            if filter.isActive {
-                Button("Filter zurücksetzen", systemImage: "xmark.circle") { filter = PartyFilter() }
-            }
-        } label: {
-            Image(systemName: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color(.label))
-                .frame(width: 40, height: 40)
-                .glassEffect(.regular.interactive(), in: Circle())
-        }
-        .menuActionDismissBehavior(.disabled)
-        .accessibilityLabel("Filter")
-    }
-
-    private func toggle(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            if isOn {
-                Label(title, systemImage: "checkmark")
-            } else {
-                Text(title)
-            }
-        }
-    }
-
-    private func flip(_ set: inout Set<String>, _ value: String) {
-        if set.contains(value) { set.remove(value) } else { set.insert(value) }
-    }
-}
-
 #if DEBUG
 extension PartySummary {
     /// Beispieldaten relativ zu jetzt, damit `in 5h`, `Morgen` und die Highlights stimmen.
     static func samples() -> [PartySummary] {
-        func party(_ n: Int, _ title: String, image: Int, hours: Double, isPublic: Bool, host: (String, String), status: String?, category: String, organizer: String? = nil) -> String {
+        func party(_ n: Int, _ title: String, image: Int, hours: Double, isPublic: Bool, host: (String, String), status: String?, category: String, organizer: String? = nil, price: Double? = nil, minAge: Int? = nil) -> String {
             let date = ISO8601DateFormatter().string(from: Date().addingTimeInterval(hours * 3600))
             let organizerJSON = organizer.map { "\"\($0)\"" } ?? "null"
             let statusJSON = status.map { "\"\($0)\"" } ?? "null"
+            let priceJSON = price.map { "\($0)" } ?? "null"
+            let ageJSON = minAge.map { "\($0)" } ?? "null"
             return """
-            {"id":"00000000-0000-4000-8000-0000000000\(10 + n)","title":"\(title)","background_url":"/backgrounds/bg-\(image).jpg","event_date":"\(date)","ends_at":null,"is_public":\(isPublic),"host_id":"00000000-0000-4000-8000-00000000000\(n)","host_firstname":"\(host.0)","host_lastname":"\(host.1)","host_avatar_url":null,"host_avatar_color":"#1E5CFF","lat":51.3,"lng":12.3,"is_exact":true,"my_status":\(statusJSON),"category":"\(category)","category_other":null,"is_all_day":false,"organizer_name":\(organizerJSON)}
+            {"id":"00000000-0000-4000-8000-0000000000\(10 + n)","title":"\(title)","background_url":"/backgrounds/bg-\(image).jpg","event_date":"\(date)","ends_at":null,"is_public":\(isPublic),"host_id":"00000000-0000-4000-8000-00000000000\(n)","host_firstname":"\(host.0)","host_lastname":"\(host.1)","host_avatar_url":null,"host_avatar_color":"#1E5CFF","lat":51.3,"lng":12.3,"is_exact":true,"my_status":\(statusJSON),"category":"\(category)","category_other":null,"is_all_day":false,"organizer_name":\(organizerJSON),"price":\(priceJSON),"min_age":\(ageJSON)}
             """
         }
         let json = "[" + [
             party(1, "Alfreds Hausparty", image: 2, hours: 5, isPublic: false, host: ("Alfred", "Klemm"), status: "waitlisted", category: "house"),
-            party(2, "Open-air Velvet", image: 3, hours: 50, isPublic: true, host: ("areuout", ""), status: "going", category: "open_air", organizer: "Velvet"),
-            party(3, "Halloweenparty", image: 4, hours: 80, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Velvet"),
-            party(4, "Techno Night", image: 5, hours: 120, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Twenty-One"),
+            party(2, "Open-air Velvet", image: 3, hours: 50, isPublic: true, host: ("areuout", ""), status: "going", category: "open_air", organizer: "Velvet", price: 0),
+            party(3, "Halloweenparty", image: 4, hours: 80, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Velvet", price: 12, minAge: 18),
+            party(4, "Techno Night", image: 5, hours: 120, isPublic: true, host: ("areuout", ""), status: nil, category: "club", organizer: "Twenty-One", price: 8, minAge: 16),
             party(5, "Davids Hausparty", image: 6, hours: 150, isPublic: false, host: ("David", "Meier"), status: "requested", category: "house"),
             party(6, "Arthurs Geburtstag", image: 2, hours: 200, isPublic: false, host: ("Arthur", "Kunz"), status: nil, category: "other"),
         ].joined(separator: ",") + "]"

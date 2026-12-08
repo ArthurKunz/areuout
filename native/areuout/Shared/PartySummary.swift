@@ -26,9 +26,15 @@ nonisolated struct PartySummary: Decodable, Identifiable, Hashable {
     let isAllDay: Bool?
     /// Veranstalter, bei Agent-Events aus agent_event_details. Nil: die Karten zeigen den Host.
     let organizerName: String?
+    /// Eintritt in Euro (0 = kostenlos), nil = nicht angegeben. Bei privaten Partys ohne
+    /// Zugang liefert der Server nil, wie die genaue Position.
+    let price: Double?
+    /// Mindestalter (16, 18, 21), nil = keine Angabe.
+    let minAge: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, lat, lng, category
+        case id, title, lat, lng, category, price
+        case minAge = "min_age"
         case backgroundURL = "background_url"
         case eventDate = "event_date"
         case endsAt = "ends_at"
