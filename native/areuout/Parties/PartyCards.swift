@@ -143,11 +143,8 @@ private struct CardLabel: View {
     }
 }
 
-/// Grauer Platzhalter am Ende einer Reihe: Plus (Party erstellen) oder `Entdecken ›`.
+/// Grauer Platzhalter am Ende von `Meine Parties`, wenn es schon eigene Partys gibt: Plus.
 struct PlaceholderCard: View {
-    enum Kind { case create, explore }
-
-    let kind: Kind
     var ratio: CGFloat = 0.68
     let action: () -> Void
     @Environment(\.zoomNamespace) private var zoom
@@ -159,27 +156,58 @@ struct PlaceholderCard: View {
                 .aspectRatio(ratio, contentMode: .fit)
                 .cardBorder(cornerRadius: 20)
                 .overlay {
-                    switch kind {
-                    case .create:
-                        Image(systemName: "plus")
-                            .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(.white)
-                    case .explore:
-                        HStack(spacing: 4) {
-                            Text("Entdecken")
-                            Image(systemName: "chevron.right")
-                        }
-                        .font(.subheadline.weight(.semibold))
+                    Image(systemName: "plus")
+                        .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(.white)
-                    }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
         // Das Erstellen-Sheet wächst aus dem Plus (Herkunft). Die Seite öffnet es selbst,
         // damit Quelle und Sheet im selben Namespace liegen.
-        .zoomSource(ZoomSource.createCard, in: kind == .create ? zoom : nil)
-        .accessibilityLabel(kind == .create ? "Party erstellen" : "Partys entdecken")
+        .zoomSource(ZoomSource.createCard, in: zoom)
+        .accessibilityLabel("Party erstellen")
+    }
+}
+
+/// Leere Reihe über die volle Breite, im Stil von ContentUnavailableView: Symbol, Titel,
+/// ein Satz und ein Knopf (Variante A, Arthur 2026-12-08).
+struct EmptyRowCard: View {
+    let icon: String
+    let title: String
+    let text: String
+    let button: String
+    /// Quelle für die Zoom-Animation des Sheets, das der Knopf öffnet.
+    var zoomSource: ZoomSource?
+    let action: () -> Void
+    @Environment(\.zoomNamespace) private var zoom
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 30, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 2)
+                .accessibilityHidden(true)
+            Text(title).font(.headline)
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button(button, action: action)
+                .buttonStyle(.glassProminent)
+                .tint(Color.appPrimaryButton)
+                .foregroundStyle(Color.appOnPrimaryButton)
+                .controlSize(.large)
+                .zoomSource(zoomSource ?? ZoomSource.createCard, in: zoomSource == nil ? nil : zoom)
+                .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 26)
+        .padding(.horizontal, 20)
+        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .cardBorder(cornerRadius: 24)
+        .padding(.horizontal, 20)
     }
 }
 
@@ -243,42 +271,69 @@ struct CardRow<Card: View, Trailing: View>: View {
     }
 }
 
-/// `Going`: quadratische Karten mit Host, Tag und Uhrzeit. Leer: `Entdecken ›`.
+/// `Going`: quadratische Karten mit Host, Tag und Uhrzeit. Leer: Karte mit `Partys entdecken`.
 struct GoingRow: View {
     let parties: [PartySummary]
+    /// Filter aktiv: der leere Zustand sagt dann, dass nur nichts passt.
+    var filtering = false
     let open: (PartySummary) -> Void
     let explore: () -> Void
 
     var body: some View {
-        CardRow(title: "Going", parties: parties, span: 3, open: open) { party in
-            PhotoCard(
-                party: party,
-                ratio: 1,
-                blurFrom: 0.35,
-                subtitle: "\(party.hostName) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
-                showsHost: true,
-                trailingLabel: party.myStatus == "waitlisted" ? "Warteliste" : nil
-            )
-        } trailing: {
-            if parties.isEmpty {
-                PlaceholderCard(kind: .explore, ratio: 1, action: explore)
+        if parties.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle(text: "Going")
+                EmptyRowCard(
+                    icon: "party.popper",
+                    title: "Noch keine Zusagen",
+                    text: filtering ? "Keine Zusage passt zu deinen Filtern." : "Finde eine Party in Leipzig und sag zu.",
+                    button: "Entdecken",
+                    action: explore
+                )
+            }
+        } else {
+            CardRow(title: "Going", parties: parties, span: 3, open: open) { party in
+                PhotoCard(
+                    party: party,
+                    ratio: 1,
+                    blurFrom: 0.35,
+                    subtitle: "\(party.hostName) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
+                    showsHost: true,
+                    trailingLabel: party.myStatus == "waitlisted" ? "Warteliste" : nil
+                )
             }
         }
     }
 }
 
 /// Eigene Partys mit Tag und Titel, rechts daneben das Plus zum Erstellen.
+/// Leer: Karte mit `Party erstellen`.
 struct HostingRow: View {
     let title: String
     let parties: [PartySummary]
+    var filtering = false
     let open: (PartySummary) -> Void
     let create: () -> Void
 
     var body: some View {
-        CardRow(title: title, parties: parties, open: open) { party in
-            PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
-        } trailing: {
-            PlaceholderCard(kind: .create, action: create)
+        if parties.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle(text: title)
+                EmptyRowCard(
+                    icon: "calendar.badge.plus",
+                    title: "Noch keine eigene Party",
+                    text: filtering ? "Keine deiner Partys passt zu deinen Filtern." : "Lade Freunde ein oder mach sie öffentlich.",
+                    button: "Erstellen",
+                    zoomSource: ZoomSource.createCard,
+                    action: create
+                )
+            }
+        } else {
+            CardRow(title: title, parties: parties, open: open) { party in
+                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
+            } trailing: {
+                PlaceholderCard(action: create)
+            }
         }
     }
 }

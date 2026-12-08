@@ -143,8 +143,8 @@ struct PartiesView: View {
             }
         }
 
-        GoingRow(parties: shownGoing, open: open("Going"), explore: openExplore)
-        HostingRow(title: "Meine Parties", parties: shownHosting, open: open("Meine Parties"), create: { showCreate = true })
+        GoingRow(parties: shownGoing, filtering: isFiltering, open: open("Going"), explore: openExplore)
+        HostingRow(title: "Meine Parties", parties: shownHosting, filtering: isFiltering, open: open("Meine Parties"), create: { showCreate = true })
     }
 
     // MARK: Daten
