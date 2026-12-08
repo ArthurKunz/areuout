@@ -1,0 +1,24 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import StepFrame from '@/features/create-party/StepFrame'
+
+// areuout gibt es nur noch als App (Arthur 2026-12-08): die Web-App ist abgeschaltet, bis
+// eine eigene Website kommt. Jede öffentliche Seite, die übrig ist (Startseite, Einladungs-,
+// Gast- und Profil-Link), fragt deshalb nur nach der App. Mit installierter App öffnet iOS
+// die Links über den Universal Link direkt dort, und diese Seite erscheint nicht.
+export const APP_STORE_URL = 'https://apps.apple.com/de/app/id6830150673'
+
+export default function AppLinkScreen({ title, text, footer }: { title: string; text: string; footer?: ReactNode }) {
+  return (
+    <div className='mx-auto flex min-h-dvh w-shell-width flex-col pt-6 pb-safe-rsvp'>
+      <StepFrame
+        title={title}
+        button={{ label: 'App laden', onClick: () => window.location.assign(APP_STORE_URL) }}
+      >
+        <p className='w-full text-center text-text-2 text-main-white'>{text}</p>
+        {footer}
+      </StepFrame>
+    </div>
+  )
+}

@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
 import StepFrame from '@/features/create-party/StepFrame'
 import InputGroup from '@/components/shared/InputGroup'
@@ -13,14 +12,12 @@ import { usePasswordValidation } from '@/features/auth/hooks/usePasswordValidati
 import { authBannerMessage } from '@/features/auth/services/auth-errors'
 
 interface ChangePasswordFormProps {
-  onSuccess?: () => void
+  onSuccess: () => void
 }
 
-// The last step of the reset flow, reached from the link in the email. No mockup: the
-// same frame as every other auth step, and the same two rows and live warnings as the
-// profile's Password page.
+// The last step of the reset flow, reached from the link in the email the iOS app asks
+// for: two rows with live warnings.
 export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
-  const router = useRouter()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [saving, setSaving] = useState(false)
@@ -52,18 +49,16 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
         setServerWarning(banner)
         return
       }
-      // Not fixable here — a dead recovery link needs a fresh one from the login screen.
+      // Not fixable here — a dead recovery link needs a fresh one from the app.
       alertError('Dein Passwort konnte nicht geändert werden.', error.message)
       return
     }
-    if (onSuccess) onSuccess()
-    else router.push('/explore')
+    onSuccess()
   }
 
   return (
     <StepFrame
       title='Passwort'
-      onBack={() => router.push('/login')}
       button={{ label: saving ? <Spinner /> : 'speichern', onClick: handleSave, disabled: !canSave || saving }}
     >
       <InputGroup
