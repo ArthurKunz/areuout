@@ -316,7 +316,7 @@ struct GuestListSheet: View {
                     }
                     ForEach(guests) { guest in
                         // Ein Tipp öffnet das Profil (Arthur 2026-12-07).
-                        NavigationLink(value: ProfileRoute.user(guest.userID)) {
+                        NavigationLink { UserProfileView(userID: guest.userID) } label: {
                         HStack {
                             PersonRow(name: guest.name, avatarURL: guest.avatarURL, avatarColor: guest.avatarColor,
                                       first: guest.firstname, last: guest.lastname)

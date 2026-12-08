@@ -3,6 +3,10 @@ import SwiftUI
 
 /// Wohin man aus einem Profil weitergeht. Jeder NavigationStack, der Profile zeigt, meldet
 /// diese Ziele mit `.profileRoutes()` an.
+///
+/// Personen in Listen öffnen ihr Profil mit `NavigationLink { UserProfileView } label:`, nie
+/// mit `NavigationLink(value:)`: Die Zähler pushen über `profileRoute(_:)` (eine Bindung), und
+/// ein Pfad-Link darunter legte die Liste ein zweites Mal über das Profil (Arthur, 2026-12-08).
 enum ProfileRoute: Hashable {
     case user(UUID)
     case friends(UUID)
@@ -178,13 +182,7 @@ struct UserProfileView: View {
                     ProfileActionRow(title: profile.friendship.buttonTitle, isBusy: isBusy, action: friendButtonTapped) {
                         // Nur Freunde schreiben sich (Direct Messages Plan).
                         if profile.friendship == .friends {
-                            Button { Task { await openChat() } } label: {
-                                Text("Nachricht").fontWeight(.semibold).frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.glass)
-                            .buttonBorderShape(.capsule)
-                            .controlSize(.large)
-                            .tint(Color(.label))
+                            MessageProfileButton { Task { await openChat() } }
                         }
                     }
                 }
@@ -322,7 +320,7 @@ struct FriendsListView: View {
         if trimmed.count >= 2 {
             List {
                 ForEach(results) { person in
-                    NavigationLink(value: ProfileRoute.user(person.userID)) {
+                    NavigationLink { UserProfileView(userID: person.userID) } label: {
                         PersonListRow(person: person) {
                             if let label = searchLabel(person.friendship) {
                                 Text(label).font(.subheadline).foregroundStyle(.secondary)
@@ -339,7 +337,7 @@ struct FriendsListView: View {
         } else {
             List {
                 ForEach(friends) { person in
-                    NavigationLink(value: ProfileRoute.user(person.userID)) {
+                    NavigationLink { UserProfileView(userID: person.userID) } label: {
                         PersonListRow(person: person)
                     }
                     .swipeActions {
