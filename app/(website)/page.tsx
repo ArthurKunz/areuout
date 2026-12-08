@@ -14,13 +14,18 @@ const HERO = [
 ]
 
 const FEATURES = [
-  { title: 'Explore', text: 'Alle öffentlichen Partys in Leipzig, nach Datum sortiert und filterbar.', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z' },
-  { title: 'Private Partys', text: 'Nur mit Einladung. Die Adresse bleibt verborgen, bis der Host dich reinlässt.', icon: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3' },
+  { title: 'Explore', text: 'Alle Partys in Leipzig an einem Ort. Filter einfach nach dem, was dir wichtig ist.', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z' },
+  { title: 'Private Partys', text: 'Rein per Einladungslink oder auf Anfrage. Die Adresse siehst du erst, wenn der Host dich reinlässt.', icon: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3' },
+  { title: 'Alles auf einen Blick', text: 'Datum, Ort, Beschreibung, Dresscode, Motto und Preis. Alle Infos zur Party in einer App.', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' },
   { title: 'Gästeliste', text: 'Zusagen, vielleicht, abgesagt und Warteliste, immer aktuell.', icon: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7' },
+  { title: 'Umfragen', text: 'Musik, Essen oder Uhrzeit: Lass deine Gäste direkt in der Party abstimmen.', icon: 'M5 20V11M12 20V4M19 20v-7' },
   { title: 'Party-Chat', text: 'Ein Chat pro Party, nur für die Gäste. Kein neuer Gruppenchat nötig.', icon: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z' },
   { title: 'Freunde', text: 'Sieh, zu welchen Partys deine Freunde gehen, und schreib ihnen direkt.', icon: 'M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z' },
-  { title: 'Ein Link', text: 'Teil deine Party per Link in jeden Chat. Wer ihn öffnet, landet direkt in der App.', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' },
+  { title: 'Merken', text: 'Speicher Partys, die dich interessieren, und entscheide später.', icon: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z' },
+  { title: 'Einladungslink', text: 'Verschick deine Einladung überall hin: per Messenger, Mail oder Social Media. Wer tippt, landet direkt bei deiner Party.', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' },
 ]
+
+const HOST_FEATURES = ['Beschreibung', 'Partytyp', 'Dresscode & Motto', 'Umfragen', 'Party-Chat', 'Gästelimit & Warteliste', 'Anfragen annehmen']
 
 const wrap = 'mx-auto max-w-[1280px] px-5 md:px-8'
 const tile = 'relative overflow-hidden rounded-[28px] bg-[#EDEDF0]'
@@ -74,12 +79,13 @@ export default function HomePage() {
 
           <div className='flex min-w-0 flex-[2_1_560px] flex-col gap-4'>
             <div className='flex flex-wrap gap-4'>
-              <div className={`${tile} h-[312px] flex-[1_1_300px]`}>
-                <div className='relative h-[150px]'>
-                  <Image src='/website/app-detail.jpg' alt='Partydetails in der App' fill sizes='400px' className='object-cover object-[center_8%]' />
+              <div className={`${tile} flex h-[312px] flex-[1_1_300px] flex-col`}>
+                {/* Ausschnitt aus der Partyseite: Titel und die drei Antworten. */}
+                <div className='relative h-[150px] overflow-hidden bg-black'>
+                  <Image src='/website/app-detail.jpg' alt='Partyseite mit den Antworten zugesagt, vielleicht und abgesagt' width={300} height={652} sizes='300px' className='absolute top-[-214px] left-1/2 w-[300px] max-w-none -translate-x-1/2' />
                 </div>
                 <h3 className='m-0 px-7 py-[22px] text-[24px] leading-[1.2] font-medium tracking-[-0.02em]'>
-                  <TwoTone lead='Zusagen.' rest='Ein Tippen, und der Host weiß Bescheid.' />
+                  <TwoTone lead='Zusagen.' rest='Zugesagt, vielleicht oder abgesagt. Der Host sieht es sofort.' />
                 </h3>
               </div>
               <div className={`${tile} flex h-[312px] flex-[1_1_240px] flex-col justify-between p-7`}>
@@ -108,7 +114,7 @@ export default function HomePage() {
 
       {/* Funktionen */}
       <section id='funktionen' className={`${wrap} scroll-mt-6 pt-36`}>
-        <SectionHead pill='Funktionen' title='Alles für deinen Abend' text='Für Gäste, die etwas suchen, und für Hosts, die etwas planen.' />
+        <SectionHead pill='Funktionen' title='Alles für deinen Abend' text='Alle Infos zu deiner Party in einer App. Für Gäste, die etwas suchen, und für Hosts, die etwas planen.' />
         <div className='grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-4'>
           {FEATURES.map((feature) => (
             <div key={feature.title} className={`${tile} flex min-h-[220px] flex-col justify-between gap-7 p-7`}>
@@ -129,12 +135,17 @@ export default function HomePage() {
         <div className='relative flex min-h-[520px] items-end overflow-hidden rounded-[36px] bg-[#0B0B0C]'>
           <Image src='/website/party-1.jpg' alt='' fill sizes='1280px' className='object-cover opacity-75' />
           <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-r from-black/80 to-black/10' />
-          <div className='relative flex max-w-[560px] flex-col gap-6 p-8 text-white md:p-14'>
+          <div className='relative flex max-w-[600px] flex-col gap-6 p-8 text-white md:p-14'>
             <Pill className='bg-white/15 text-white'>Für Hosts</Pill>
             <h2 className='m-0 text-[clamp(34px,3.4vw,48px)] leading-[1.08] font-medium tracking-[-0.035em]'>
-              Du schmeißt eine Party? <span className='text-white/60'>Erstell sie in einer Minute und teil einen Link.</span>
+              Du schmeißt eine Party? <span className='text-white/60'>Erstell sie in einer Minute und teil deinen Einladungslink.</span>
             </h2>
-            <p className='m-0 text-[17px] leading-normal text-white/80'>Du siehst, wer zusagt, wer noch überlegt und wer auf der Warteliste steht. Ändert sich etwas, wissen es alle sofort.</p>
+            <p className='m-0 text-[17px] leading-normal text-white/80'>Alles, was deine Gäste wissen müssen, auf einen Blick. Du siehst, wer zusagt, wer noch überlegt und wer auf der Warteliste steht, und nimmst Anfragen mit einem Tippen an.</p>
+            <ul className='m-0 flex list-none flex-wrap gap-2 p-0'>
+              {HOST_FEATURES.map((item) => (
+                <li key={item} className='rounded-full bg-white/15 px-3.5 py-1.5 text-[14px] text-white backdrop-blur-md'>{item}</li>
+              ))}
+            </ul>
             <ArrowButton href='#laden' light>Party erstellen</ArrowButton>
           </div>
         </div>
@@ -142,14 +153,16 @@ export default function HomePage() {
 
       {/* Für Clubs */}
       <section className={`${wrap} pt-4`}>
-        <div className={`${tile} flex flex-wrap items-center justify-between gap-8 px-8 py-12 md:px-14`}>
+        <div className={`${tile} flex flex-wrap justify-between gap-8 px-8 py-12 md:px-14`}>
           <div className='flex max-w-[640px] flex-col gap-[18px]'>
             <Pill className='bg-white'>Bald</Pill>
             <h2 className='m-0 text-[32px] leading-[1.15] font-medium tracking-[-0.03em]'>
               <TwoTone lead='Für Clubs und Veranstalter.' rest='Stell deine Partys bald selbst auf areuout ein, mit eigenem Dashboard.' />
             </h2>
           </div>
-          <ArrowButton href='/kontakt'>Kontakt aufnehmen</ArrowButton>
+          <div className='flex self-end'>
+            <ArrowButton href='/kontakt'>Kontakt aufnehmen</ArrowButton>
+          </div>
         </div>
       </section>
 
