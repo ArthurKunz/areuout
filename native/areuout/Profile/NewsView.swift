@@ -20,7 +20,7 @@ struct NewsView: View {
                     Section("Freundschaftsanfragen") {
                         ForEach(friendRequests) { person in
                             HStack(spacing: 8) {
-                                NavigationLink(value: ProfileRoute.user(person.userID)) {
+                                NavigationLink { UserProfileView(userID: person.userID) } label: {
                                     PersonListRow(person: person)
                                 }
                                 decisionButtons(id: person.userID.uuidString,

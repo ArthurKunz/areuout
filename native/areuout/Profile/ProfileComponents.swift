@@ -95,6 +95,24 @@ struct ShareProfileButton: View {
     }
 }
 
+/// Der runde Knopf neben `Entfernen` in einem Freundesprofil: Chat öffnen. Gleiche Form wie
+/// Teilen neben `Bearbeiten` (Arthur, 2026-12-08).
+struct MessageProfileButton: View {
+    let action: () -> Void
+    @Environment(\.profileActionHeight) private var size
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "bubble.left.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color(.label))
+                .frame(width: size, height: size)
+        }
+        .glassEffect(.regular.interactive(), in: Circle())
+        .accessibilityLabel("Nachricht")
+    }
+}
+
 /// Die vier Tabs des eigenen Profils: Teilnahmen, Gehostet, Gemerkt, Chats.
 enum ProfileTab: CaseIterable, Hashable {
     case going, hosting, saved, chats

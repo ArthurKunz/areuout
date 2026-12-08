@@ -270,14 +270,6 @@ html:has([data-runway]) {
     background-color: var(--color-map);
 }
 
-/* The map runs under the status bar (viewport-fit=cover) and starts the runway above
-   the screen, so its top controls have to start below both. Unlayered and one class
-   more specific than maplibre's own rule, so it wins regardless of which stylesheet
-   loads last. */
-.maplibregl-map .maplibregl-ctrl-top-right {
-    top: calc(var(--spacing-runway-top) + env(safe-area-inset-top, 0px));
-}
-
 /* Reduced motion: anything that changes place collapses to an instant; presses, fades
    and colour changes keep their duration. Unlayered, so it wins over the theme's :root. */
 @media (prefers-reduced-motion: reduce) {

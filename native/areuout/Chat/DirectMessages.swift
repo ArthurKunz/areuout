@@ -233,6 +233,7 @@ struct ChatsInbox: View {
             }
         }
         .task(id: feed.version) { await load() }
+        .task { await listen() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
         }
@@ -271,6 +272,30 @@ struct ChatsInbox: View {
         }
         if let fresh = try? await DirectMessages.inbox() { items = fresh }
         hasLoaded = true
+    }
+
+    /// Solange der Tab offen ist: neue Nachricht irgendwo, Liste neu laden. Realtime liefert
+    /// über die RLS-Policies nur Nachrichten, die ich lesen darf.
+    private func listen() async {
+        guard sample == nil else { return }
+        let channel = supabase.channel("inbox")
+        let direct = channel.postgresChange(InsertAction.self, schema: "public", table: "dm_messages")
+        let party = channel.postgresChange(InsertAction.self, schema: "public", table: "chat_messages")
+        do {
+            try await channel.subscribeWithError()
+        } catch {
+            await supabase.removeChannel(channel)
+            return
+        }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { @MainActor in
+                for await _ in direct { await load() }
+            }
+            group.addTask { @MainActor in
+                for await _ in party { await load() }
+            }
+        }
+        await supabase.removeChannel(channel)
     }
 
     private func open(_ item: InboxItem) {

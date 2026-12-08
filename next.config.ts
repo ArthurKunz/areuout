@@ -27,8 +27,18 @@ const SECURITY_HEADERS = [
   { key: 'Permissions-Policy', value: 'geolocation=(), camera=(), microphone=(), payment=(), usb=()' },
 ]
 
+// Die Web-App gibt es seit 2026-12-08 nicht mehr, nur noch die iOS-App. Wer noch eine
+// alte Adresse der Web-App offen hat, landet auf der Startseite statt auf einer 404.
+const OLD_APP_PATHS = ['/login', '/onboarding', '/explore', '/my-parties', '/hosting', '/create', '/me', '/admin']
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['192.168.188.167', '192.168.0.*', '192.168.1.*', '10.0.0.*', 'survive-congenial-survival.ngrok-free.dev'],
+  async redirects() {
+    return OLD_APP_PATHS.flatMap((path) => [
+      { source: path, destination: '/', permanent: false },
+      { source: `${path}/:rest*`, destination: '/', permanent: false },
+    ])
+  },
   async headers() {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },

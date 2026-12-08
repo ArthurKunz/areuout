@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import { siteUrl } from '@/lib/site';
-import UniversalLinks from '@/features/deep-links/UniversalLinks';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -9,12 +8,12 @@ export const metadata: Metadata = {
   // Umgebung, damit hier keine Domain fest verdrahtet ist — siehe lib/site.ts.
   metadataBase: new URL(siteUrl()),
   title: 'areuout',
-  description: 'Entdecke und erstelle Partys für Studierende',
+  description: 'Partys in Leipzig entdecken und selbst feiern. Als App für dein iPhone.',
   // Der Vorgabetext für alles, was keine eigene Vorschau mitbringt. Die Einladungs-
   // seite überschreibt ihn mit dem Namen der Party.
   openGraph: {
     title: 'areuout',
-    description: 'Entdecke und erstelle Partys für Studierende',
+    description: 'Partys in Leipzig entdecken und selbst feiern. Als App für dein iPhone.',
     type: 'website',
     locale: 'de_DE',
     siteName: 'areuout',
@@ -40,7 +39,6 @@ export default function RootLayout({
           erstem Byte und erstem Paint die Standardfarbe des Browsers — also Weiss, bei
           einer durchgehend schwarzen App ein sichtbares Aufblitzen. */}
       <body className='font-sans bg-main' suppressHydrationWarning>
-        <UniversalLinks />
         {children}
       </body>
     </html>

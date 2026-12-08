@@ -19,8 +19,9 @@ struct ExploreView: View {
     @State private var loadFailed = false
     @State private var isLoading = true
     @State private var day: Date?
+    @State private var filter = PartyFilter()
 
-    private var shown: [PartySummary] { parties.on(day) }
+    private var shown: [PartySummary] { filter.apply(parties).on(day) }
     @Environment(PartyFeed.self) private var feed
 
     var body: some View {
@@ -50,7 +51,7 @@ struct ExploreView: View {
         .ignoresSafeArea()
         .overlay(alignment: .top) {
             VStack(spacing: 0) {
-                DateFilterBar(day: $day)
+                PartyFilterBar(filter: $filter, day: $day)
                 if isLoading && parties.isEmpty {
                     ProgressView()
                         .padding(10)
@@ -64,7 +65,7 @@ struct ExploreView: View {
                         .glassEffect(.regular, in: Capsule())
                         .padding(.top, 8)
                 } else if !loadFailed && shown.isEmpty {
-                    Text("An diesem Tag gibt es keine Party")
+                    Text(filter.isActive ? "Keine Party passt zu deinem Filter" : "An diesem Tag gibt es keine Party")
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 14)
                         .frame(height: 36)
@@ -80,7 +81,7 @@ struct ExploreView: View {
                     .padding(.top, 8)
                 }
             }
-            // Hinweise unter der Datumsleiste blenden ein und aus statt zu springen.
+            // Hinweise unter der Filterleiste blenden ein und aus statt zu springen.
             .motion(value: isLoading)
             .motion(value: loadFailed)
             .motion(value: shown.map(\.id))

@@ -185,11 +185,19 @@ struct BlockedSheet: View {
                                 size: 32
                             )
                             Text(person.name)
+                            Spacer()
+                            Button("Entsperren") {
+                                Task { await unblock(person) }
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.small)
                         }
-                        .contextMenu {
+                        .swipeActions {
                             Button("Entsperren", systemImage: "person.crop.circle.badge.checkmark") {
                                 Task { await unblock(person) }
                             }
+                            .tint(.accentColor)
                         }
                     }
                     .listStyle(.insetGrouped)
