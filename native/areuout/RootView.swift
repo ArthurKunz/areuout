@@ -40,6 +40,12 @@ struct RootView: View {
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
             PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewCreate") {
+            // Erstellen ohne Login; `-uiPreviewCreate filled` mit Bild und ein paar Angaben.
+            let arguments = ProcessInfo.processInfo.arguments
+            let filled = arguments.indices.contains(index + 1) && arguments[index + 1] == "filled"
+            PartyFormView(mode: .create, draft: filled ? .previewSample : PartyDraft()) { _ in }
+                .environment(ProfileStore())
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewChat") {
             PartyChatView(
                 model: .sample(), title: "Hausparty", subtitle: "13 Personen",

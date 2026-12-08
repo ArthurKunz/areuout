@@ -87,6 +87,21 @@ struct PartyDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Volle Seite statt Sheet (Arthur 2026-12-08): auch beim Laden und bei Fehlern ein Weg zurück.
+        .overlay(alignment: .topLeading) {
+            if model.detail == nil {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(.label))
+                        .frame(width: 44, height: 44)
+                }
+                .glassEffect(.regular.interactive(), in: Circle())
+                .accessibilityLabel("Schließen")
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            }
+        }
         .background(Color.appBackground)
         // Aus Parties oder Profil geöffnet: kein Platz für die Tab-Leiste unter den Karten.
         .withoutTabBarClearance()
@@ -151,7 +166,7 @@ struct PartyDetailView: View {
             chatView.zoomDestination("Chat", in: zoom)
         }
         .sheet(item: $votesFor) { poll in VotesSheet(poll: poll).zoomDestination(poll.poolID, in: zoom) }
-        .sheet(item: $editDraft) { draft in
+        .fullScreenCover(item: $editDraft) { draft in
             PartyFormView(mode: .edit(partyID: model.partyID), draft: draft) { _ in
                 Task { await reload() }
             }
@@ -200,12 +215,12 @@ struct PartyDetailView: View {
                     }
 
                 // Titel und Host liegen schon auf dem verschwommenen Teil des Bildes.
-                VStack(spacing: 16) {
+                VStack(spacing: 22) {
                     header(detail)
                     cards(detail)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, -150)
+                .padding(.top, -200)
                 // Mit Knopf unten: derselbe Abstand wie zwischen den Karten (Arthur 2026-12-05).
                 .padding(.bottom, showsJoinBar ? 12 : 32)
             }
@@ -248,37 +263,60 @@ struct PartyDetailView: View {
             Spacer()
 
             HStack(spacing: 0) {
-                // Host teilt den Einladungslink, alle anderen den Gast-Link (Native Redesign 6).
-                if let url = shareURL {
-                    ShareLink(item: url) {
-                        Image(systemName: "square.and.arrow.up")
-                            .frame(width: 44, height: 44)
+                if role != .stranger, !model.isCancelled {
+                    Button { Task { await addToCalendar() } } label: {
+                        barIcon("calendar.badge.plus", width: 23, height: 20)
                     }
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Zum Kalender hinzufügen")
+                }
+                // Bearbeiten als Stift zwischen Kalender und Mehr (Arthur 2026-12-08).
+                if role == .host {
+                    Button {
+                        editDraft = PartyDraft.from(detail, polls: model.polls)
+                    } label: {
+                        barIcon("pencil", width: 18, height: 18)
+                    }
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Bearbeiten")
+                }
+                // Der Host lädt über `Gäste einladen` ein, alle anderen teilen hier den Gast-Link.
+                if role != .host, let url = shareURL {
+                    ShareLink(item: url) {
+                        barIcon("square.and.arrow.up", width: 17, height: 21)
+                    }
+                    .frame(width: 44, height: 44)
                     .accessibilityLabel("Teilen")
                 }
                 Menu {
                     menuItems
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: 44, height: 44)
+                    barIcon("ellipsis", width: 19, height: 5)
                 }
+                .menuIndicator(.hidden)
+                // Ohne feste Breite war das Menü breiter als die anderen Knöpfe (Arthur 2026-12-08).
+                .frame(width: 44, height: 44)
                 .accessibilityLabel("Mehr")
             }
+            .fixedSize()
             .font(.system(size: 17, weight: .semibold))
+            .padding(.horizontal, 4)
             .glassEffect(.regular.interactive(), in: Capsule())
             .zoomSource("menu", in: zoom, cornerRadius: 22)
-        }
-        // Der Chip steht in der Mitte der ganzen Seite, nicht zwischen den Knöpfen.
-        .overlay {
-            Text(detail.isPublic ? "Öffentlich" : "Privat")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .glassEffect(.regular, in: Capsule())
         }
         .foregroundStyle(Color(.label))
         .padding(.horizontal, 16)
         .padding(.top, 8)
+    }
+
+    /// SF Symbols haben unterschiedliche Ränder; skaliert auf feste Größen stehen sie optisch auf einer Höhe.
+    private func barIcon(_ name: String, width: CGFloat, height: CGFloat) -> some View {
+        Image(systemName: name)
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.semibold)
+            .frame(width: width, height: height)
+            .frame(width: 44, height: 44)
     }
 
     @ViewBuilder
@@ -287,9 +325,6 @@ struct PartyDetailView: View {
         case .host:
             if !model.isAgentEvent {
                 Button("Link-reset", systemImage: "link") { askReset = true }
-            }
-            Button("bearbeiten", systemImage: "pencil") {
-                if let detail = model.detail { editDraft = PartyDraft.from(detail, polls: model.polls) }
             }
             Button("Party löschen", systemImage: "trash", role: .destructive) { askDelete = true }
         case .guest:
@@ -327,69 +362,119 @@ struct PartyDetailView: View {
         }
     }
 
+    // MARK: Kopf
+
+    /// Freunde, Art der Party, Titel, Datum und Ort, auf dem verschwommenen Teil des Bildes.
     private func header(_ detail: PartyDetail) -> some View {
-        VStack(spacing: 6) {
+        let friends = FriendsGoing.shared.friends(at: model.partyID)
+        return VStack(spacing: 0) {
+            Label(eyebrow(detail), systemImage: role == .host ? "crown.fill" : detail.isPublic ? "globe" : "lock.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
             Text(detail.title)
-                .font(.title.bold())
+                .font(.system(size: 38, weight: .heavy))
+                .tracking(-0.8)
                 .multilineTextAlignment(.center)
-            // Der Host öffnet sein Profil (Arthur 2026-12-07), außer bei Partys des Agents.
-            Button { if !model.isAgentEvent { shownProfile = detail.hostID } } label: {
-                HStack(spacing: 6) {
-                    Text("von")
-                    AvatarView(
-                        url: detail.hostAvatarURL,
-                        color: detail.hostAvatarColor ?? "#C4C4C6",
-                        initials: FullName.initials(first: detail.hostFirstname, last: detail.hostLastname),
-                        size: 20
-                    )
-                    Text(detail.hostName)
-                }
-                .font(.subheadline)
-                .foregroundStyle(Color(.label))
+                .shadow(color: .black.opacity(0.25), radius: 20)
+                .padding(.top, 6)
+                .padding(.bottom, 10)
+            Text(PartyFormat.headline(detail))
+                .font(.body.weight(.semibold))
+            if let place = placeLine(detail) {
+                Text(place)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
             }
-            .buttonStyle(.plain)
-            // Freunde, die hingehen (Mockup, Arthur 2026-12-08): ein Tipp zeigt die Liste.
-            let friends = FriendsGoing.shared.friends(at: model.partyID)
-            if !friends.isEmpty {
+            // Freunde stehen in der Gäste-Karte. Gibt es die nicht (öffentlich, kein Host),
+            // eine kleine Zeile unter dem Ort (Arthur 2026-12-08: oben war es zu viel).
+            if !friends.isEmpty, !showsGuestsCard(detail) {
                 Button { showFriends = true } label: {
-                    FriendsRow(friends: friends, maxShown: 4, size: 36, ring: pageColor)
+                    HStack(spacing: 8) {
+                        FriendsRow(friends: friends, maxShown: 3, size: 22, ring: pageColor)
+                        Text(Self.friendsSentence(friends))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 6)
-                .transition(.opacity)
+                .padding(.top, 10)
             }
-            if role == .guest || hasInviteAccess, !model.isCancelled {
-                RSVPPicker(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
-                    Task { await answer(status) }
-                }
-                    .disabled(isAnswering)
-            }
-            if model.agent?.cancelledAt != nil {
-                Text("Abgesagt")
-                    .font(.subheadline.weight(.semibold))
+            if model.isCancelled || model.agent?.cancelledAt != nil {
+                Label("Abgesagt", systemImage: "xmark.circle.fill")
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 5)
                     .background(Color.appDestructive, in: Capsule())
+                    .padding(.top, 10)
             }
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
+    }
+
+    /// `Privat · Geburtstag`, beim Host `Du bist Gastgeber · Privat`.
+    private func eyebrow(_ detail: PartyDetail) -> String {
+        let access = detail.isPublic ? "Öffentlich" : "Privat"
+        if role == .host { return "Du bist Gastgeber · \(access)" }
+        let kind = PartyFormat.category(detail.category, other: detail.categoryOther)
+        return [detail.isPublic ? "Öffentliche Party" : "Private Party", kind].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func showsGuestsCard(_ detail: PartyDetail) -> Bool {
+        role == .host || !detail.isPublic
+    }
+
+    private func placeLine(_ detail: PartyDetail) -> String? {
+        if detail.isExact, let location = detail.location { return location }
+        return detail.lat == nil ? nil : "Adresse nach Zusage"
+    }
+
+    /// `Lena ist dabei`, `Lena und Mia sind dabei`, `Lena, Mia und 3 weitere Freunde sind dabei`.
+    static func friendsSentence(_ friends: [PersonSummary]) -> String {
+        let names = friends.map { $0.firstname ?? $0.name }
+        switch names.count {
+        case 1: return "\(names[0]) ist dabei"
+        case 2: return "\(names[0]) und \(names[1]) sind dabei"
+        default:
+            let rest = names.count - 2
+            return "\(names[0]), \(names[1]) und \(rest) weitere \(rest == 1 ? "Freund" : "Freunde") sind dabei"
+        }
     }
 
     // MARK: Karten
 
+    /// Reihenfolge nach Wichtigkeit (Mockup 2026-12-08): Antwort, Anfragen, Gastgeber, Fakten,
+    /// Gäste, Chat, Ort, Umfragen, Mehr.
     private func cards(_ detail: PartyDetail) -> some View {
-        let items = cardItems(detail)
         let canTakePart = role != .stranger && !model.isCancelled
         return VStack(spacing: 12) {
-            ForEach(Array(rows(items).enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(row, id: \.title) { item in
-                        DetailCard(item: item)
-                            .zoomSource(item.title, in: zoom, cornerRadius: 22)
+            if role == .host, !model.isCancelled {
+                HStack(spacing: 10) {
+                    if let chat = model.chat, chat.canChat {
+                        Button { showChat = true } label: {
+                            GlassActionLabel(icon: "megaphone.fill", title: "Nachricht an alle")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let url = shareURL {
+                        ShareLink(item: url) {
+                            GlassActionLabel(icon: "person.crop.circle.badge.plus", title: "Gäste einladen")
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.bottom, 8)
+            } else if role == .guest || hasInviteAccess, !model.isCancelled {
+                RSVPButtons(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
+                    Task { await answer(status) }
+                }
+                .disabled(isAnswering)
+                .padding(.bottom, 8)
             }
+
             if role == .host, !model.requests.isEmpty {
                 RequestsCard(
                     requests: model.requests,
@@ -397,6 +482,45 @@ struct PartyDetailView: View {
                     decline: { request in Task { await decide(request, accept: false) } }
                 )
             }
+
+            hostCard(detail)
+
+            let facts = factTiles(detail)
+            if !facts.isEmpty {
+                VStack(spacing: 12) {
+                    ForEach(Array(stride(from: 0, to: facts.count, by: 2)), id: \.self) { start in
+                        HStack(spacing: 12) {
+                            ForEach(facts[start..<min(start + 2, facts.count)], id: \.title) { fact in
+                                FactTile(icon: fact.icon, title: fact.title, value: fact.value)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            // Bei öffentlichen Partys gibt es die Gäste nur für den Host. Bei privaten sehen sie
+            // alle; Fremde ohne Link zur Liste (Arthur, 2026-11-28; der Server prüft die Namen
+            // selbst: private.may_see_guest_list).
+            if showsGuestsCard(detail) {
+                GuestsCard(
+                    going: model.counts?.goingCount ?? model.agent?.goingCount ?? 0,
+                    friends: FriendsGoing.shared.friends(at: model.partyID),
+                    counts: [
+                        (model.counts?.maybeCount ?? 0, "vielleicht"),
+                        (model.counts?.waitlistCount ?? 0, "auf der Warteliste"),
+                        (detail.maxGuests ?? 0, "Plätze"),
+                    ],
+                    open: role == .stranger ? nil : { showGuests = true }
+                )
+            }
+
+            if let chat = model.chat, chat.canChat {
+                ChatPreviewCard(chat: chat) { showChat = true }
+            }
+
+            placeCard(detail)
+
             // Umfragen: sichtbar, wem der Server sie gibt, nutzbar nur mit Antwort. Fragen gibt es
             // in der nativen App nicht mehr (entschieden 2026-11-20).
             ForEach(model.polls.filter { !$0.isQuestion }) { poll in
@@ -405,82 +529,79 @@ struct PartyDetailView: View {
                          showVotes: { votesFor = poll })
                     .zoomSource(poll.poolID, in: zoom, cornerRadius: 22)
             }
+
+            let more = infoRows(detail)
+            if !more.isEmpty {
+                InfoListCard(rows: more)
+            }
         }
     }
 
-    private func cardItems(_ detail: PartyDetail) -> [DetailCardItem] {
-        var items: [DetailCardItem] = [
-            DetailCardItem(icon: "calendar", color: .iconDate, title: "Datum", value: PartyFormat.date(detail.eventDate), isHalf: true),
-            DetailCardItem(icon: "clock", color: .iconTime, title: "Uhrzeit", value: PartyFormat.time(detail), isHalf: true),
-        ]
-        if let location = detail.location, detail.isExact {
-            items.append(DetailCardItem(
-                icon: "shoeprints.fill", color: .iconLocation, title: "Location", value: location,
-                link: ("Route anzeigen", { openRoute(detail) })
-            ))
+    /// Gastgeber mit seiner Beschreibung; bei Partys des Agents der Veranstalter.
+    @ViewBuilder
+    private func hostCard(_ detail: PartyDetail) -> some View {
+        if model.isAgentEvent {
+            if let description = detail.description {
+                GlassCard(padding: 18) {
+                    CardHeader(icon: "text.alignleft", title: "Über die Party")
+                    Text(description).font(.body).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            HostNoteCard(
+                avatar: AvatarView(
+                    url: detail.hostAvatarURL,
+                    color: detail.hostAvatarColor ?? "#C4C4C6",
+                    initials: FullName.initials(first: detail.hostFirstname, last: detail.hostLastname),
+                    size: 44
+                ),
+                title: role == .host ? "Deine Nachricht an die Gäste" : "Gastgeber \(detail.hostName)",
+                note: detail.description,
+                open: role == .host ? nil : { shownProfile = detail.hostID }
+            )
         }
-        if let dresscode = detail.dresscode {
-            items.append(DetailCardItem(icon: "tshirt.fill", color: .iconDresscode, title: "Dresscode", value: dresscode, isHalf: true))
+    }
+
+    private func factTiles(_ detail: PartyDetail) -> [(icon: String, title: String, value: String)] {
+        var facts: [(icon: String, title: String, value: String)] = []
+        if let motto = detail.motto { facts.append(("lightbulb", "Motto", motto)) }
+        if let dresscode = detail.dresscode { facts.append(("tshirt", "Dresscode", dresscode)) }
+        if let price = detail.price { facts.append(("ticket", "Eintritt", PartyFormat.price(price))) }
+        if let minAge = detail.minAge { facts.append(("person.text.rectangle", "Einlass", "ab \(minAge)")) }
+        return facts
+    }
+
+    @ViewBuilder
+    private func placeCard(_ detail: PartyDetail) -> some View {
+        let coordinate = detail.lat.flatMap { lat in detail.lng.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } }
+        if detail.isExact, let location = detail.location {
+            PlaceCard(
+                title: location, subtitle: nil, coordinate: coordinate, isExact: true,
+                route: coordinate == nil ? nil : { openRoute(detail) },
+                copy: {
+                    UIPasteboard.general.string = location
+                }
+            )
+        } else if coordinate != nil {
+            PlaceCard(
+                title: "Ungefährer Ort",
+                subtitle: "Die genaue Adresse siehst du, sobald du dabei bist.",
+                coordinate: coordinate, isExact: false
+            )
         }
-        if let motto = detail.motto {
-            items.append(DetailCardItem(icon: "lightbulb.fill", color: .iconMotto, title: "Motto", value: motto, isHalf: true))
-        }
-        // Bei öffentlichen Partys gibt es die Teilnehmer-Karte nur für den Host. Bei privaten
-        // sehen sie alle; Fremde ohne Link zur Liste (Arthur, 2026-11-28; der Server prüft die
-        // Namen selbst: private.may_see_guest_list).
-        if role == .host || !detail.isPublic {
-            items.append(DetailCardItem(
-                icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
-                link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
-            ))
-        }
-        // Chat direkt unter Teilnehmer, für Host und Gäste (Chat Plan 2a).
-        if let chat = model.chat, chat.canChat {
-            items.append(DetailCardItem(
-                icon: "bubble.left.and.bubble.right.fill", color: .iconChat, title: "Chat", value: chat.preview,
-                link: ("Chat öffnen", { showChat = true }),
-                badge: chat.unreadCount
-            ))
-        }
-        if let description = detail.description {
-            items.append(DetailCardItem(icon: "text.alignleft", color: .iconDescription, title: "Beschreibung", value: description))
-        }
+    }
+
+    private func infoRows(_ detail: PartyDetail) -> [InfoRow] {
+        var rows: [InfoRow] = []
         if let category = PartyFormat.category(detail.category, other: detail.categoryOther) {
-            items.append(DetailCardItem(icon: "tag.fill", color: .iconCategory, title: "Kategorie", value: category, isHalf: true))
-        }
-        if let minAge = detail.minAge {
-            items.append(DetailCardItem(icon: "person.text.rectangle.fill", color: .iconMinAge, title: "Mindestalter", value: PartyFormat.minAge(minAge), isHalf: true))
-        }
-        if let price = detail.price {
-            items.append(DetailCardItem(icon: "eurosign", color: .iconPrice, title: "Preis", value: PartyFormat.price(price), isHalf: true))
+            rows.append(InfoRow(icon: "tag", title: "Kategorie", value: category))
         }
         if let website = detail.websiteURL, let url = URL(string: website) {
-            items.append(DetailCardItem(
-                icon: "link", color: .iconWebsite, title: "Website",
-                value: detail.websiteTitle ?? url.host(),
-                link: ("Öffnen", { openURL(url) })
-            ))
+            rows.append(InfoRow(icon: "globe", title: "Website", value: detail.websiteTitle ?? url.host() ?? website,
+                                action: { openURL(url) }))
         }
         if let organizer = detail.organizerName ?? model.agent?.organizerName {
-            items.append(DetailCardItem(icon: "person.crop.square.fill", color: .iconOrganizer, title: "Veranstalter", value: organizer))
-        }
-        return items
-    }
-
-    /// Zwei halbe Karten nebeneinander, eine halbe ohne Partner wird voll breit.
-    private func rows(_ items: [DetailCardItem]) -> [[DetailCardItem]] {
-        var rows: [[DetailCardItem]] = []
-        var index = 0
-        while index < items.count {
-            let item = items[index]
-            // Bei sehr großer Schrift steht jede Karte allein, sonst brechen die Wörter.
-            if item.isHalf, !typeSize.isAccessibilitySize, index + 1 < items.count, items[index + 1].isHalf {
-                rows.append([item, items[index + 1]])
-                index += 2
-            } else {
-                rows.append([item])
-                index += 1
-            }
+            rows.append(InfoRow(icon: "building.2", title: "Veranstalter", value: organizer))
         }
         return rows
     }
@@ -647,12 +768,14 @@ struct PartyDetailView: View {
 
     private func vote(_ option: UUID, in poll: PollData) async {
         guard let userID = profile.userID else { return }
+        // Sofort anzeigen, dann speichern; danach nur die Umfragen neu laden (vorher ~3 s für alles).
+        withAnimation(.snappy) { model.applyLocalVote(option, in: poll, user: userID) }
         do {
             try await Participation.vote(option, in: poll, user: userID)
-            await model.load(userID: userID, isAdmin: profile.isAdmin)
         } catch {
             errorMessage = "Deine Stimme konnte nicht gespeichert werden."
         }
+        await model.reloadPolls()
     }
 
     private func resetLink() async {

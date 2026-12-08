@@ -93,7 +93,7 @@ struct NewsView: View {
         .motion(value: friendRequests.map(\.userID))
         .motion(value: joinRequests.map(\.id))
         .task(id: feed.version) { await load() }
-        .sheet(item: $openedParty) { id in
+        .fullScreenCover(item: $openedParty) { id in
             PartyDetailView(partyID: id) { feed.changed() }
         }
         .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {

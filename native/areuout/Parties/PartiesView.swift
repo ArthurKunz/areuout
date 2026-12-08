@@ -65,7 +65,7 @@ struct PartiesView: View {
         .task(id: feed.version) { await load() }
         .environment(\.zoomNamespace, zoom)
         .createPartySheet(isPresented: $showCreate, from: ZoomSource.createCard, in: zoom, onCreated: onCreated)
-        .sheet(item: $selected) { opened in
+        .fullScreenCover(item: $selected) { opened in
             PartyDetailView(partyID: opened.party.id) { feed.changed() }
                 .zoomDestination(opened.id, in: zoom)
         }

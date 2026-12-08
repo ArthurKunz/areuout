@@ -230,7 +230,7 @@ struct WidePartyList: View {
             }
         }
         .padding(.horizontal, 20)
-        .sheet(item: $selected) { opened in
+        .fullScreenCover(item: $selected) { opened in
             PartyDetailView(partyID: opened.party.id) { feed.changed() }
                 .zoomDestination(opened.id, in: zoom)
         }

@@ -60,11 +60,11 @@ struct MainTabView: View {
         .overlay(alignment: .bottom) {
             BottomBar(selection: $selection, onCreated: created)
         }
-        .sheet(item: $createdPartyID) { id in
+        .fullScreenCover(item: $createdPartyID) { id in
             // Nach dem Erstellen gleich die neue Party zeigen (Teilen-Knopf bereit).
             PartyDetailView(partyID: id) { feed.changed() }
         }
-        .sheet(item: $linkedPartyID) { id in
+        .fullScreenCover(item: $linkedPartyID) { id in
             PartyDetailView(partyID: id) { feed.changed() }
         }
         .profileSheet(user: $linkedUserID)

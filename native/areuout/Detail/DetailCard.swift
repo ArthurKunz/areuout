@@ -90,6 +90,11 @@ enum PartyFormat {
         return "\(start) - \(clock.string(from: end)) Uhr"
     }
 
+    /// `Fr., 18. Dezember · 20:00 - 03:00 Uhr` (Kopf der Detailseite).
+    static func headline(_ detail: PartyDetail) -> String {
+        "\(longDate.string(from: detail.eventDate)) · \(time(detail))"
+    }
+
     /// `Mo., 23. November um 18:00 Uhr` (Karten im Parties-Tab).
     static func cardDate(_ date: Date, allDay: Bool) -> String {
         let day = longDate.string(from: date)

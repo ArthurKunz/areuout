@@ -86,7 +86,7 @@ struct ExploreView: View {
             .motion(value: loadFailed)
             .motion(value: shown.map(\.id))
         }
-        .sheet(item: $selected) { party in
+        .fullScreenCover(item: $selected) { party in
             PartyDetailView(partyID: party.id) { feed.changed() }
                 .zoomDestination(party.id, in: zoom)
         }

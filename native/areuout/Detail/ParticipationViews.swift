@@ -200,44 +200,121 @@ struct PollCard: View {
     let canVote: Bool
     let vote: (UUID) -> Void
     let showVotes: () -> Void
+    @Environment(\.detailCardFill) private var cardFill
 
     var body: some View {
         let mine = poll.myOptions(myUserID)
-        let total = max(poll.responses.filter { $0.optionID != nil }.count, 1)
-        DetailCardChrome(icon: "list.bullet", color: .iconPoll, title: poll.question) {
-            ForEach(poll.options) { option in
-                let count = poll.votes(for: option.optionID).count
-                Button { vote(option.optionID) } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            // Immer rund, auch bei mehreren Antworten (entschieden 2026-10-05).
-                            Image(systemName: mine.contains(option.optionID) ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(mine.contains(option.optionID) ? Color.accentColor : Color.appPlaceholder)
-                            Text(option.label).foregroundStyle(Color(.label))
-                            Spacer()
-                            Text("\(count)").foregroundStyle(.secondary)
-                        }
-                        .font(.subheadline)
-                        GeometryReader { geo in
-                            Capsule().fill(Color.appSeparator)
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(Color.accentColor)
-                                        .frame(width: geo.size.width * CGFloat(count) / CGFloat(total))
-                                }
-                        }
-                        .frame(height: 4)
+        let voters = Set(poll.responses.filter { $0.optionID != nil }.map(\.userID)).count
+        let total = poll.responses.filter { $0.optionID != nil }.count
+        // Ergebnisse erst nach der eigenen Stimme, wie bei Instagram/WhatsApp; der Host sieht sie immer.
+        let showResults = !mine.isEmpty || !canVote
+        VStack(alignment: .leading, spacing: 0) {
+            Label(poll.allowMultiple ? "Umfrage · Mehrere Antworten" : "Umfrage", systemImage: "chart.bar.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(poll.question)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Color(.label))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+                .padding(.bottom, 14)
+            VStack(spacing: 8) {
+                ForEach(poll.options) { option in
+                    let count = poll.votes(for: option.optionID).count
+                    PollOptionRow(
+                        label: option.label,
+                        isMine: mine.contains(option.optionID),
+                        share: total == 0 ? 0 : Double(count) / Double(total),
+                        count: count,
+                        showResults: showResults,
+                        multiple: poll.allowMultiple
+                    ) { vote(option.optionID) }
+                    .disabled(!canVote)
+                }
+            }
+            Button(action: showVotes) {
+                HStack(spacing: 4) {
+                    Text(voters == 1 ? "1 Stimme" : "\(voters) Stimmen")
+                    if showResults && voters > 0 {
+                        Text("· Wer hat was gewählt")
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    } else if canVote {
+                        Text("· Tippe, um abzustimmen")
                     }
                 }
-                .buttonStyle(.plain)
-                .disabled(!canVote)
-                .accessibilityLabel("\(option.label), \(count) Stimmen")
-                .accessibilityAddTraits(mine.contains(option.optionID) ? .isSelected : [])
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            if poll.allowMultiple {
-                Text("Mehrere Antworten möglich").font(.caption).foregroundStyle(.secondary)
-            }
-            CardLink(title: "Votes anzeigen", action: showVotes)
+            .buttonStyle(.plain)
+            .disabled(!(showResults && voters > 0))
+            .padding(.top, 14)
         }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardFill, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+        }
+        .sensoryFeedback(.selection, trigger: mine)
+    }
+}
+
+/// Eine Antwort als großer Knopf. Nach dem Abstimmen füllt sich der Knopf nach Anteil.
+private struct PollOptionRow: View {
+    let label: String
+    let isMine: Bool
+    let share: Double
+    let count: Int
+    let showResults: Bool
+    let multiple: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: isMine ? "checkmark.circle.fill" : (multiple ? "square" : "circle"))
+                    .font(.system(size: 20))
+                    .foregroundStyle(isMine ? Color(.label) : Color(.label).opacity(0.45))
+                    .contentTransition(.symbolEffect(.replace))
+                Text(label)
+                    .font(.body.weight(isMine ? .semibold : .regular))
+                    .foregroundStyle(Color(.label))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                if showResults {
+                    Text("\(Int((share * 100).rounded())) %")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(isMine ? Color(.label) : .secondary)
+                        .contentTransition(.numericText())
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 50)
+            .background(alignment: .leading) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Color(.label).opacity(0.08)
+                        if showResults {
+                            Color(.label).opacity(isMine ? 0.24 : 0.12)
+                                .frame(width: max(0, geo.size.width * share))
+                        }
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color(.label).opacity(isMine ? 0.6 : 0.14), lineWidth: isMine ? 1.5 : 0.5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(showResults ? "\(label), \(count) Stimmen" : label)
+        .accessibilityAddTraits(isMine ? .isSelected : [])
     }
 }
 

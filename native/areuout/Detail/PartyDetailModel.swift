@@ -131,6 +131,30 @@ final class PartyDetailModel {
     /// Die Party gibt es nicht (mehr), etwa nach einer Absage-Push (App 2.1).
     private(set) var isGone = false
     private(set) var polls: [PollData] = []
+
+    /// Zeigt eine Stimme sofort an, bevor der Server antwortet.
+    func applyLocalVote(_ option: UUID, in poll: PollData, user: UUID) {
+        guard let index = polls.firstIndex(where: { $0.poolID == poll.poolID }) else { return }
+        let current = polls[index]
+        var responses = current.responses
+        let me = responses.first { $0.userID == user }
+        let mine = current.myOptions(user)
+        if current.allowMultiple, mine.contains(option) {
+            responses.removeAll { $0.userID == user && $0.optionID == option }
+        } else {
+            if !current.allowMultiple { responses.removeAll { $0.userID == user && $0.optionID != nil } }
+            responses.append(PollData.Response(
+                optionID: option, userID: user, firstname: me?.firstname, lastname: me?.lastname,
+                avatarURL: me?.avatarURL, avatarColor: me?.avatarColor, textResponse: nil
+            ))
+        }
+        polls[index] = PollData(poolID: current.poolID, question: current.question, allowMultiple: current.allowMultiple,
+                                type: current.type, options: current.options, responses: responses)
+    }
+
+    func reloadPolls() async {
+        if let fresh = try? await Participation.polls(party: partyID) { polls = fresh }
+    }
     private(set) var requests: [JoinRequestRow] = []
     /// Teilnehmer-Grenze erreicht (für alle außer dem Host, der nicht antwortet). Wer selbst
     /// zugesagt hat, hat immer Platz (party_has_room).
@@ -176,6 +200,17 @@ final class PartyDetailModel {
         model.waitlistPosition = variant == "waitlisted" ? 2 : nil
         model.chat = ChatSummary(canChat: true, lastFirstname: "Max", lastBody: "Ab wann kann man kommen?",
                                  lastAt: Date(), unreadCount: 3, muted: false)
+        let pizza = UUID(), burger = UUID(), cake = UUID()
+        let other = UUID()
+        model.polls = [PollData(
+            poolID: UUID(), question: "Was soll es zu essen geben?", allowMultiple: false, type: "options",
+            options: [.init(optionID: pizza, label: "Pizza"), .init(optionID: burger, label: "Burger"),
+                      .init(optionID: cake, label: "Kuchen")],
+            responses: [.init(optionID: pizza, userID: other, firstname: "Lena", lastname: nil, avatarURL: nil,
+                              avatarColor: nil, textResponse: nil),
+                        .init(optionID: cake, userID: UUID(), firstname: "Max", lastname: nil, avatarURL: nil,
+                              avatarColor: nil, textResponse: nil)]
+        )]
         model.isSample = true
         model.previewRole = switch variant {
         case "host": .host

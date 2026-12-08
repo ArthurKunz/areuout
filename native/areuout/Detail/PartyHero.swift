@@ -16,6 +16,11 @@ final class PartyHero {
         loadedURL = url
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let loaded = UIImage(data: data) else { return }
+        await use(loaded)
+    }
+
+    /// Ein Bild, das schon im Speicher ist (z. B. gerade in Erstellen gewählt).
+    func use(_ loaded: UIImage) async {
         let tint = await Task.detached { Self.bottomColor(of: loaded) }.value
         image = loaded
         color = tint
