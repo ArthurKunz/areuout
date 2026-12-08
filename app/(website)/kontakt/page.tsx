@@ -26,7 +26,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const initialTopic = isContactTopic(thema) ? thema : 'support'
 
   return (
-    <section className='mx-auto flex max-w-[1280px] flex-wrap items-start gap-4 px-5 pt-24 md:px-8'>
+    <section className='mx-auto flex max-w-[1280px] flex-wrap items-start gap-4 px-5 pt-12 md:px-8 md:pt-24'>
       <div className='flex min-w-0 flex-[1.3_1_520px] flex-col gap-10'>
         <div className='flex flex-col gap-5'>
           <Pill>Kontakt</Pill>
@@ -40,7 +40,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <ContactForm initialTopic={initialTopic} />
       </div>
 
-      <aside className='flex min-w-0 flex-[1_1_400px] flex-col gap-4 md:sticky md:top-6'>
+      <aside className='flex min-w-0 flex-[1_1_400px] flex-col gap-4 md:sticky md:top-24'>
         <div className='rounded-[28px] bg-[#EDEDF0] px-7 pt-7 pb-3'>
           <h2 className='m-0 mb-4 text-[24px] font-semibold tracking-[-0.02em]'>Häufige Fragen</h2>
           <FaqList items={FAQ} />

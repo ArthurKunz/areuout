@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import SwipeRow from '@/features/website/SwipeRow'
 import { AppStoreBadge, ArrowButton, LogoPlaceholder, Pill, PhoneShot, SectionHead, TwoTone } from '@/features/website/parts'
 
 // Startseite der Website (Arthur 2026-12-08). Vorlage: „Startseite“ auf dem Canvas
@@ -52,7 +53,7 @@ export default function HomePage() {
       </section>
 
       {/* Einleitung */}
-      <section id='laden' className='mx-auto flex max-w-[760px] scroll-mt-6 flex-col items-center gap-7 px-5 pt-24 pb-10 text-center md:px-8'>
+      <section id='laden' className='mx-auto flex max-w-[760px] scroll-mt-24 flex-col items-center gap-7 px-5 pt-16 pb-6 md:pt-24 md:pb-10 text-center md:px-8'>
         <span className='text-[13px] text-[#636366]'>( areuout )</span>
         <p className='m-0 text-[clamp(26px,2.6vw,36px)] leading-tight font-medium tracking-[-0.025em]'>
           Die Party-App für Leipzig. Finde heraus, was heute Abend los ist, plane deine eigene Party und sieh, wer kommt.
@@ -62,11 +63,11 @@ export default function HomePage() {
       </section>
 
       {/* So funktioniert’s */}
-      <section id='so' className={`${wrap} scroll-mt-6 pt-24`}>
+      <section id='so' className={`${wrap} scroll-mt-24 pt-20 md:pt-24`}>
         <SectionHead pill='So funktioniert’s' title='Ein Link statt Gruppenchat' text='Datum, Ort, Gästeliste und Chat: alles zu deiner Party an einem Ort.' />
         <div className='flex flex-wrap gap-4'>
-          <div className={`${tile} flex min-h-[640px] flex-[1_1_380px] flex-col`}>
-            <div className='flex min-h-[380px] flex-1 items-end justify-center overflow-hidden pt-10'>
+          <div className={`${tile} flex min-h-[560px] flex-[1_1_380px] flex-col md:min-h-[640px]`}>
+            <div className='flex min-h-[340px] flex-1 items-end justify-center overflow-hidden pt-10 md:min-h-[380px]'>
               <PhoneShot src='/website/app-parties.jpg' alt='Die Parties-Seite der App' className='h-full max-h-[420px] w-[min(300px,72%)]' />
             </div>
             <div className='flex flex-col gap-6 p-8'>
@@ -113,11 +114,11 @@ export default function HomePage() {
       </section>
 
       {/* Funktionen */}
-      <section id='funktionen' className={`${wrap} scroll-mt-6 pt-36`}>
+      <section id='funktionen' className={`${wrap} scroll-mt-24 pt-24 md:pt-36`}>
         <SectionHead pill='Funktionen' title='Alles für deinen Abend' text='Alle Infos zu deiner Party in einer App. Für Gäste, die etwas suchen, und für Hosts, die etwas planen.' />
-        <div className='grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-4'>
+        <SwipeRow label='Funktionen' grid='md:grid md:grid-cols-2 lg:grid-cols-3'>
           {FEATURES.map((feature) => (
-            <div key={feature.title} className={`${tile} flex min-h-[220px] flex-col justify-between gap-7 p-7`}>
+            <div key={feature.title} className={`${tile} flex min-h-[240px] w-full flex-col justify-between gap-7 p-7`}>
               <div className='flex size-12 items-center justify-center rounded-full bg-white'>
                 <svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d={feature.icon} /></svg>
               </div>
@@ -127,11 +128,11 @@ export default function HomePage() {
               </div>
             </div>
           ))}
-        </div>
+        </SwipeRow>
       </section>
 
       {/* Für Hosts */}
-      <section className={`${wrap} pt-36`}>
+      <section className={`${wrap} pt-24 md:pt-36`}>
         <div className='relative flex min-h-[520px] items-end overflow-hidden rounded-[36px] bg-[#0B0B0C]'>
           <Image src='/website/party-8.jpg' alt='' fill sizes='1280px' className='object-cover opacity-75' />
           <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-r from-black/80 to-black/10' />
@@ -167,7 +168,7 @@ export default function HomePage() {
       </section>
 
       {/* Schluss */}
-      <section className='mx-auto flex max-w-[900px] flex-col items-center gap-8 px-5 pt-44 pb-10 text-center md:px-8'>
+      <section className='mx-auto flex max-w-[900px] flex-col items-center gap-8 px-5 pt-28 pb-6 md:pt-44 md:pb-10 text-center md:px-8'>
         <LogoPlaceholder size={96} radius={24} label />
         <h2 className='m-0 text-[clamp(48px,6vw,88px)] leading-[0.98] font-semibold tracking-[-0.05em]'>Bist du heute<br />Abend dabei?</h2>
         <AppStoreBadge />

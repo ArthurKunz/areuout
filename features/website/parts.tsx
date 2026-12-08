@@ -60,9 +60,9 @@ export function ArrowButton({ href, children, light = false, down = false }: { h
 /** Überschrift einer Rubrik: Kapsel, Titel, Unterzeile, zentriert. */
 export function SectionHead({ pill, title, text }: { pill: string; title: string; text?: string }) {
   return (
-    <div className='mb-14 flex flex-col items-center gap-4 text-center'>
+    <div className='mb-10 flex flex-col items-center gap-4 text-center md:mb-14'>
       <Pill center>{pill}</Pill>
-      <h2 className='m-0 text-[clamp(36px,3.6vw,52px)] leading-[1.05] font-medium tracking-[-0.035em]'>{title}</h2>
+      <h2 className='m-0 text-[clamp(32px,3.6vw,52px)] leading-[1.05] font-medium tracking-[-0.035em]'>{title}</h2>
       {text ? <p className='m-0 max-w-[520px] text-[17px] leading-normal text-[#636366]'>{text}</p> : null}
     </div>
   )
