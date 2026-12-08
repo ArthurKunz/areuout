@@ -101,7 +101,10 @@ final class FriendsGoing {
         [{"user_id":"00000000-0000-4000-8000-000000000011","firstname":"Lena","lastname":"Schmidt","avatar_url":null,"avatar_color":"#F27BA6"},
          {"user_id":"00000000-0000-4000-8000-000000000012","firstname":"Max","lastname":"Becker","avatar_url":null,"avatar_color":"#65C466"},
          {"user_id":"00000000-0000-4000-8000-000000000013","firstname":"Jonas","lastname":"Weber","avatar_url":null,"avatar_color":"#6E93FF"},
-         {"user_id":"00000000-0000-4000-8000-000000000014","firstname":"Mia","lastname":"Wolf","avatar_url":null,"avatar_color":"#F29A2E"}]
+         {"user_id":"00000000-0000-4000-8000-000000000014","firstname":"Mia","lastname":"Wolf","avatar_url":null,"avatar_color":"#F29A2E"},
+         {"user_id":"00000000-0000-4000-8000-000000000015","firstname":"Tim","lastname":"Krause","avatar_url":null,"avatar_color":"#A57CF2"},
+         {"user_id":"00000000-0000-4000-8000-000000000016","firstname":"Sara","lastname":"Neumann","avatar_url":null,"avatar_color":"#4CC3D9"},
+         {"user_id":"00000000-0000-4000-8000-000000000017","firstname":"Paul","lastname":"Fischer","avatar_url":null,"avatar_color":"#E5625C"}]
         """
         return (try? JSONDecoder().decode([PersonSummary].self, from: Data(json.utf8))) ?? []
     }()
@@ -119,15 +122,30 @@ final class FriendsGoing {
     }
 }
 
-/// Bis zu drei kleine Profilbilder übereinander, wie bei Apple Fotos geteilten Alben.
-struct FriendAvatarStack: View {
+/// Die Freunde, die hingehen, als Reihe überlappender Profilbilder mit `+N` am Ende
+/// (Arthur 2026-12-08, Mockup). Passt die Reihe nicht, zeigt sie weniger Bilder.
+struct FriendsRow: View {
     let friends: [PersonSummary]
-    var size: CGFloat = 22
-    var ring: Color = .white.opacity(0.8)
+    /// Höchstens so viele Bilder, dann `+N`.
+    var maxShown = 5
+    var size: CGFloat = 30
+    var ring: Color = .white.opacity(0.85)
 
     var body: some View {
-        HStack(spacing: -size * 0.25) {
-            ForEach(friends.prefix(3)) { friend in
+        ViewThatFits(in: .horizontal) {
+            ForEach(Array(stride(from: maxShown, through: 1, by: -1)), id: \.self) { count in
+                row(showing: count)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(FriendsGoing.text(friends))
+    }
+
+    private func row(showing count: Int) -> some View {
+        let shown = min(count, friends.count)
+        let rest = friends.count - shown
+        return HStack(spacing: -size * 0.22) {
+            ForEach(friends.prefix(shown)) { friend in
                 AvatarView(
                     url: friend.avatarURL,
                     color: friend.avatarColor ?? "#C4C4C6",
@@ -136,9 +154,18 @@ struct FriendAvatarStack: View {
                 )
                 .overlay { Circle().stroke(ring, lineWidth: 1.5) }
             }
+            if rest > 0 {
+                Text("+\(rest)")
+                    .font(.system(size: size * 0.38, weight: .semibold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(Color.black)
+                    .frame(width: size, height: size)
+                    .background(Color(white: 0.9), in: Circle())
+                    .overlay { Circle().stroke(ring, lineWidth: 1.5) }
+            }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(FriendsGoing.text(friends))
+        .fixedSize()
     }
 }
 

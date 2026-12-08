@@ -52,6 +52,13 @@ struct PhotoCard: View {
     var showsFriends = true
     private var friends: [PersonSummary] { showsFriends ? FriendsGoing.shared.friends(at: party.id) : [] }
 
+    /// Abstand der Freunde-Reihe zu beiden Seiten: frei für das Host-Bild oder das Label links.
+    private var topInset: CGFloat {
+        if showsHost { return 44 }
+        if topLabel != nil { return 84 }
+        return 10
+    }
+
     var body: some View {
         Color.clear
             .aspectRatio(ratio, contentMode: .fit)
@@ -89,10 +96,14 @@ struct PhotoCard: View {
                 }
                 .padding(10)
             }
-            .overlay(alignment: .topTrailing) {
+            // Freunde oben in der Mitte (Mockup, Arthur 2026-12-08); neben dem Host-Bild oder
+            // einem Label bleibt links und rechts gleich viel Platz frei, damit nichts überlappt.
+            .overlay(alignment: .top) {
                 if !friends.isEmpty {
-                    FriendAvatarStack(friends: friends, size: size == .large ? 30 : 24)
-                        .padding(10)
+                    FriendsRow(friends: friends, maxShown: 5, size: size == .large ? 34 : 26)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, topInset)
+                        .padding(.top, 10)
                         .transition(.opacity)
                 }
             }

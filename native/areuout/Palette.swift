@@ -55,7 +55,6 @@ extension Color {
     static let iconRequests = Color(hex: 0x8E8E93)      // Grau
     static let iconMinAge = Color(hex: 0x2E6E8E)        // Petrol (Mindestalter, 2026-12-05)
     static let iconChat = Color(hex: 0x34C759)          // Grün wie Apples Nachrichten (Chat, 2026-12-05)
-    static let iconFriends = Color(hex: 0xF7CE46)       // Gelb, frei seit es keine Fragen mehr gibt (Freunde gehen hin, 2026-12-08)
 
     /// Aus "#RRGGBB", wie profiles.avatar_color es speichert.
     init(hexString: String) {

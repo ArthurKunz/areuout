@@ -350,6 +350,16 @@ struct PartyDetailView: View {
                 .foregroundStyle(Color(.label))
             }
             .buttonStyle(.plain)
+            // Freunde, die hingehen (Mockup, Arthur 2026-12-08): ein Tipp zeigt die Liste.
+            let friends = FriendsGoing.shared.friends(at: model.partyID)
+            if !friends.isEmpty {
+                Button { showFriends = true } label: {
+                    FriendsRow(friends: friends, maxShown: 4, size: 36, ring: Color.appBackground)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
+                .transition(.opacity)
+            }
             if role == .guest || hasInviteAccess, !model.isCancelled {
                 RSVPPicker(status: model.myStatus, isFull: model.isFull, waitlistPosition: model.waitlistPosition) { status in
                     Task { await answer(status) }
@@ -424,14 +434,6 @@ struct PartyDetailView: View {
             items.append(DetailCardItem(
                 icon: "person.2.fill", color: .iconParticipants, title: "Teilnehmer", value: participantsText(detail),
                 link: role == .stranger ? nil : ("Gästeliste anzeigen", { showGuests = true })
-            ))
-        }
-        // Freunde, die hingehen (Profil-Redesign, Schritt 8): nur wenn es welche gibt.
-        let friends = FriendsGoing.shared.friends(at: model.partyID)
-        if !friends.isEmpty {
-            items.append(DetailCardItem(
-                icon: "person.2.wave.2.fill", color: .iconFriends, title: "Freunde", value: FriendsGoing.text(friends),
-                link: ("Anzeigen", { showFriends = true })
             ))
         }
         // Chat direkt unter Teilnehmer, für Host und Gäste (Chat Plan 2a).
