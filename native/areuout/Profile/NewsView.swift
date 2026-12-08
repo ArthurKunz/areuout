@@ -23,6 +23,8 @@ struct NewsView: View {
                                 NavigationLink { UserProfileView(userID: person.userID) } label: {
                                     PersonListRow(person: person)
                                 }
+                                // Kein Pfeil neben Kreuz und Haken (Arthur 2026-12-08), wie bei den Beitrittsanfragen.
+                                .navigationLinkIndicatorVisibility(.hidden)
                                 decisionButtons(id: person.userID.uuidString,
                                                 accept: { Task { await answer(person, accept: true) } },
                                                 decline: { Task { await answer(person, accept: false) } })

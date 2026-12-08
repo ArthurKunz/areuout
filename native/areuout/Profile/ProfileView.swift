@@ -38,6 +38,7 @@ struct ProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    header
                     ProfileStatsRow(
                         avatarURL: profile.profile?.avatarURL,
                         avatarColor: profile.profile?.avatarColor ?? "#C4C4C6",
@@ -65,22 +66,8 @@ struct ProfileView: View {
             .background(Color.appBackground)
             .refreshable { await load() }
             .navigationTitle(profile.fullName)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { sheet = .news } label: {
-                        Image(systemName: newsCount > 0 ? "bell.badge" : "bell")
-                            .foregroundStyle(Color(.label))
-                    }
-                    .accessibilityLabel(newsCount > 0 ? "News, \(newsCount) neu" : "News")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .settings } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Einstellungen")
-                }
-            }
+            // Keine feste Leiste (Arthur 2026-12-08): Glocke, Name und Zahnrad scrollen mit weg.
+            .toolbar(.hidden, for: .navigationBar)
             .profileRoutes()
             .profileRoute($pushed)
         }
@@ -147,6 +134,46 @@ struct ProfileView: View {
     private func route(_ make: @escaping (UUID) -> ProfileRoute) -> (() -> Void)? {
         guard let id = profile.userID else { return nil }
         return { pushed = make(id) }
+    }
+
+    /// Oberste Zeile im Scrollbereich: News links, Name in der Mitte, Einstellungen rechts.
+    private var header: some View {
+        HStack {
+            Button { sheet = .news } label: {
+                headerIcon("bell")
+                    // Roter Kreis mit der Zahl offener Anfragen (Arthur 2026-12-08); bei 0 unsichtbar.
+                    .overlay(alignment: .topTrailing) {
+                        if newsCount > 0 {
+                            Text(newsCount > 99 ? "99+" : "\(newsCount)")
+                                .font(.caption2.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 20, minHeight: 20)
+                                .background(Capsule().fill(.red))
+                                .offset(x: 6, y: -4)
+                        }
+                    }
+            }
+            .accessibilityLabel(newsCount > 0 ? "News, \(newsCount) neu" : "News")
+            Spacer(minLength: 8)
+            Text(profile.fullName)
+                .font(.headline)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button { sheet = .settings } label: { headerIcon("gearshape") }
+                .accessibilityLabel("Einstellungen")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+    }
+
+    private func headerIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 19, weight: .medium))
+            .foregroundStyle(Color(.label))
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
     }
 
     /// Lädt alles parallel. Was fehlschlägt, behält seinen alten Stand.
