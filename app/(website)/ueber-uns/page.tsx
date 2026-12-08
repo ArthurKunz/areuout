@@ -49,7 +49,7 @@ export default function AboutPage() {
                 <TwoTone lead='Partys in Leipzig werden in Gruppenchats geplant.' rest='Wer kommt, wo genau, ab wann: alles verstreut über hunderte Nachrichten.' />
               </p>
               <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Und was sonst in der Stadt los ist, erfährt man nur über Stories oder von Freunden. Einen Ort, an dem man sieht, was heute Abend in Leipzig passiert, gab es nicht.</p>
-              <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Deshalb habe ich areuout gebaut, mit 15, neben der Schule. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
+              <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Deshalb habe ich areuout gebaut, neben der Schule. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
             </div>
             <div className='flex items-center gap-3.5'>
               <div className='flex size-11 items-center justify-center rounded-full bg-[#1E5CFF] text-[15px] font-semibold text-white'>AK</div>
