@@ -7,7 +7,12 @@ import type { LegalDocument, LegalSection } from './types'
 //
 // Belegstellen für jeden genannten Empfänger:
 //
-//   Supabase        lib/supabase/client.ts, lib/supabase/server.ts, proxy.ts, alle Services
+// Seit 2026-12-08 gibt es keine Web-App mehr, nur die iOS-App (ab 2.0 nativ). Die Website
+// www.areuout.de liefert nur noch Startseite, Rechtstexte, Link-Seiten, Bilder und den
+// Passwort-Reset. OpenFreeMap und Photon nutzte nur die Web-App samt iOS-Hülle bis 1.x;
+// sie sind deshalb aus dem Text entfernt.
+//
+//   Supabase        native/areuout/Supabase.swift, lib/supabase/* (Website: Reset, Vorschau)
 //   Cloudflare      nirgends im Code — Supabase setzt es selbst vor seine API. Belegt über
 //                   die Antwort-Header: server: cloudflare auf /rest/v1/ UND /storage/v1/
 //   Vercel          Hosting — von Arthur am 26.08.2026 bestätigt, vorbereitet über lib/site.ts
@@ -22,20 +27,13 @@ import type { LegalDocument, LegalSection } from './types'
 //                   Arthur: supabase/functions/report-email/index.ts, aufgerufen vom
 //                   Trigger reports_email_new. Inhalt nur id, kind, reason, created_at.
 //                   Die Auth-Mails laufen weiter über Supabase
-//   OpenFreeMap     lib/map/config.ts (Tiles, Glyphen, Sprites von tiles.openfreemap.org).
-//                   Betreiber, Löschfristen und der mögliche Cloudflare-CDN stammen aus
-//                   https://openfreemap.org/privacy/, am 11.10.2026 von den Seiten des
-//                   Betreibers recherchiert — nicht nachgemessen. Einen Serverstandort
-//                   nennt der Betreiber nicht, deshalb nennt ihn der Text auch nicht
-//   Route anzeigen  features/party-detail/DetailCards.tsx (routeUrl) — Apple Karten oder
-//                   Google Maps, erst beim Antippen
-//   Website öffnen  features/party-detail/DetailCards.tsx (website_url) — öffnet Safari bzw.
-//                   den Browser, erst beim Antippen; nichts über die Person geht mit
+//   Route anzeigen  native/areuout/Detail — Apple Karten oder Google Maps, erst beim Antippen
+//   Website öffnen  native/areuout/Detail — öffnet Safari, erst beim Antippen; nichts über
+//                   die Person geht mit
 //   Anthropic       supabase/functions/party-agent/claude.ts (Party-Agent). Bekommt nur
 //                   öffentliche Webseiten und die gespeicherten Event-Angaben, nie Daten von
 //                   Nutzerinnen und Nutzern
-//   Google Sign-In  features/auth/services/auth.service.ts:15, features/auth/components/AuthSheet.tsx
-//   Photon/komoot   features/parties/services/address.service.ts:5
+//   Google Sign-In  native/areuout/Auth/AuthService.swift
 //
 // Drei Messungen, die im Text auftauchen und deshalb hier festgehalten sind (Messung 2
 // gehört zur Google-Kartenvorschau, die mit dem Redesign entfallen ist, und steht nur
@@ -168,7 +166,7 @@ const SECTIONS: LegalSection[] = [
       'Gespeichert wird, was die App braucht: dein Konto, deinen Namen, deine Partys, deine Antworten auf Einladungen, deine Anfragen an private Partys, deine Nachrichten und Reaktionen im Chat einer Party und in Direktnachrichten, deine Freunde und Freundschaftsanfragen, die Partys, die du dir merkst, deine Meldungen, wen du blockiert hast, das Token deines Geräts, wenn du in der iOS-App Mitteilungen erlaubst, und zu jeder Sitzung, in der du angemeldet bist, IP-Adresse und Gerätekennung. Kein Geburtsdatum, kein Alter, kein Geschlecht, keine Telefonnummer, keine Wohnanschrift, kein Gerätestandort.',
       'Die Datenbank steht in Frankfurt am Main. Nach außen gehen Daten nur an die wenigen Dienstleister, die in Abschnitt 7 einzeln aufgezählt sind.',
       'Du kannst dein Konto jederzeit in der App löschen. Deine Daten verschwinden dann sofort und vollständig, nicht erst nach einer Frist.',
-      'Die App setzt nur ein technisch notwendiges Cookie — das, mit dem du angemeldet bleibst. Deshalb fragt dich auch kein Banner um Erlaubnis.',
+      'areuout gibt es als App für das iPhone. Die Website www.areuout.de zeigt nur Informationen, diese Rechtstexte und die Seiten hinter geteilten Links; anmelden kannst du dich dort nicht. Sie setzt keine Cookies, außer kurz beim Zurücksetzen deines Passworts. Deshalb fragt dich auch kein Banner um Erlaubnis.',
     ],
   },
   {
@@ -233,7 +231,7 @@ const SECTIONS: LegalSection[] = [
       'Der Gastgeber kann dich von seiner Gästeliste entfernen. Deine Stimmen und Antworten in seinen Umfragen verschwinden dann mit. Eine Anfrage an eine private Party sieht nur ihr Gastgeber, mit deinem Namen und Bild.',
       'Dein Profil in der iOS-App sieht jede angemeldete Person: deinen Vor- und Nachnamen, dein Profilbild beziehungsweise deine Initialen, die Zahl deiner Freunde, die Zahl der Partys, zu denen du zugesagt hast, die Zahl der Partys, die du hostest oder gehostet hast, und deine kommenden Partys als Gastgeber. Sie finden dich über die Personensuche, die nach Namen sucht und höchstens 20 Treffer zeigt, über einen Link zu deinem Profil, den du teilst, und überall dort, wo du mit einer Party verbunden bist: als Gastgeber, auf einer Gästeliste, bei einer Umfrageantwort, im Chat einer Party oder in einer Anfrage.',
       'Nur deine Freunde sehen zusätzlich, wer deine Freunde sind, alle Partys, zu denen du zugesagt hast, und alle Partys, die du gehostet hast, auch vergangene. Das gilt auch für öffentliche Partys, deren Gästeliste sonst nur der Gastgeber sieht. Wer dir eine Freundschaftsanfrage schickt, sieht, ob sie noch offen ist; lehnst du ab, bekommt er keine Mitteilung, sieht aber wieder „Folgen". Entfernst du jemanden als Freund oder blockierst du ihn, sieht er diese Listen nicht mehr. Wen du blockiert hast oder wer dich blockiert hat, sieht dein Profil nicht und findet dich nicht in der Suche.',
-      'Wer den Einladungslink einer Party hat, sieht auch ohne Konto ihren Titel, ihre Beschreibung, das Datum und das Hintergrundbild. Die Adresse, die Gästeliste und die Umfragen zeigt die App nur angemeldeten Gästen. Der Link ist das einzige Geheimnis, das diese Angaben schützt — gib ihn nur an Menschen weiter, die eingeladen sein sollen.',
+      'Wer den Einladungslink einer Party hat, bekommt auch ohne Konto ihren Titel, ihre Beschreibung, das Datum und das Hintergrundbild zu sehen, als Vorschau des Links. Die Adresse, die Gästeliste und die Umfragen zeigt die App nur angemeldeten Gästen. Der Link ist das einzige Geheimnis, das diese Angaben schützt — gib ihn nur an Menschen weiter, die eingeladen sein sollen.',
       'Ist eine Party vorbei, blendet die App die Adresse aus. Der Link bleibt gültig, die Anschrift steht dann aber nicht mehr darin.',
       'Wird ein Einladungslink in einem Chat geteilt, erzeugt der Messenger daraus eine Vorschau und lädt dafür Titel, Beschreibung und Hintergrundbild von unserem Server. Die Adresse steht bewusst nicht in dieser Vorschau, weil sie sonst in fremden Chatverläufen und auf gesperrten Bildschirmen auftauchen würde.',
       'Profilbilder und Party-Hintergründe liegen in einem öffentlichen Dateispeicher. Wer die Adresse einer solchen Datei kennt, kann das Bild auch ohne Konto abrufen, solange es dort liegt. Lädst du ein neues Bild hoch oder wechselst du zurück zu den Initialen, wird das alte gelöscht und seine Adresse ungültig.',
@@ -247,27 +245,25 @@ const SECTIONS: LegalSection[] = [
     paragraphs: [
       'Supabase (Supabase Inc., USA) betreibt Datenbank, Nutzerkonten und Dateispeicher. Die Server stehen in Frankfurt am Main, AWS-Region eu-central-1, also in der EU — nachgemessen, nicht abgeschrieben. Bei jeder Abfrage protokolliert Supabase technische Angaben, darunter IP-Adresse, Herkunftsland, Browserkennung und die aufgerufene Adresse. Mit Supabase besteht ein Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.',
       'Cloudflare (Cloudflare, Inc., USA) liegt technisch vor der Datenbank und dem Bildspeicher von Supabase und sichert die Verbindung ab. Jede Abfrage und jeder Bildabruf läuft darüber, wobei deine IP-Adresse verarbeitet wird. Die Verarbeitung erfolgt in einem weltweiten Netz, in der Regel am nächstgelegenen Standort. Wir sind bei Cloudflare nicht selbst Kunde: Der Dienst ist Supabase vorgeschaltet und über deren Vertrag als Unterauftragsverarbeiter nach Art. 28 Abs. 2 und 4 DSGVO eingebunden.',
-      'Vercel (Vercel Inc., USA) hostet die Anwendung. Beim Aufruf entstehen technisch notwendige Server-Protokolle, darunter IP-Adresse, Zeitpunkt und aufgerufene Adresse. Auch mit Vercel besteht ein Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.',
+      'Vercel (Vercel Inc., USA) hostet die Website www.areuout.de. Von dort lädt die App die vorgegebenen Hintergrundbilder und diese Rechtstexte, und dorthin führen geteilte Links und der Link zum Zurücksetzen des Passworts. Beim Aufruf entstehen technisch notwendige Server-Protokolle, darunter IP-Adresse, Zeitpunkt und aufgerufene Adresse. Auch mit Vercel besteht ein Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.',
       'Resend (Plus Five Five, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA) verschickt die E-Mails der App: den Bestätigungscode bei der Anmeldung und die Nachricht zum Zurücksetzen des Passworts. Übertragen werden dabei deine E-Mail-Adresse und der Inhalt der jeweiligen Nachricht; die Verarbeitung findet in den USA statt. Bis zur Umstellung auf Resend übernimmt diesen Versand der Standarddienst von Supabase. Mit Resend besteht ein Vertrag zur Auftragsverarbeitung (Data Processing Addendum), der Teil der Nutzungsbedingungen von Resend ist.',
       'Geht eine Meldung ein, erfährt der Betreiber das per E-Mail, ebenfalls über Resend. Diese Benachrichtigung enthält nur eine zufällige Kennnummer der Meldung, ihre Art, den gewählten Grund und den Zeitpunkt — keinen Namen, keine E-Mail-Adresse, keine Party und keinen Wortlaut. Wer gemeldet hat und wer gemeldet wurde, steht nur in unserer Datenbank. Die Benachrichtigung geht an die Adresse aus Abschnitt 2, deren Postfach Google Mail führt.',
-      'OpenFreeMap (Hyperknot Software Kft., Petőfi Sándor utca 48., 2724 Újlengyel, Ungarn; Datenschutzkontakt privacy@openfreemap.org) liefert in der Web-App und in der iOS-App bis Version 1.0 die Karte, die hinter jedem Bildschirm liegt. Dabei gehen deine IP-Adresse und der angezeigte Kartenausschnitt an OpenFreeMap, automatisch beim Öffnen der App. OpenFreeMap setzt keine Cookies und verlangt keine Registrierung. Die IP-Adresse speichert OpenFreeMap nur in Fehlerprotokollen und löscht sie nach 7 Tagen, bei Verdacht auf einen Sicherheitsvorfall nach bis zu 30 Tagen. Der Betreiber sitzt in Ungarn, also in der EU. Nach seinen Angaben kann Cloudflare als Auslieferungsnetz davorgeschaltet sein.',
-      'Apple Karten, Kartendarstellung (Apple Distribution International Limited): Ab Version 2.0 der iOS-App kommen die Karten von Apple, auf Explore und bei einer Party. Dabei gehen deine IP-Adresse und der angezeigte Kartenausschnitt an Apple, sobald eine Karte angezeigt wird. Dein Standort wird dabei nicht abgefragt.',
+      'Apple Karten, Kartendarstellung (Apple Distribution International Limited): Die Karten der App kommen von Apple, auf Explore und bei einer Party. Dabei gehen deine IP-Adresse und der angezeigte Kartenausschnitt an Apple, sobald eine Karte angezeigt wird. Dein Standort wird dabei nicht abgefragt.',
       'Tippst du bei einer Party auf „Route anzeigen", öffnet sich Apple Karten oder Google Maps mit der Adresse als Ziel. Dann gelten deren Bestimmungen.',
-      'Tippst du bei einer Party auf „Website öffnen", öffnet sich die Seite in Safari beziehungsweise deinem Browser. Dann gelten die Bestimmungen dieser Website. areuout überträgt dabei nichts über dich.',
+      'Tippst du bei einer Party auf „Website öffnen", öffnet sich die Seite in Safari. Dann gelten die Bestimmungen dieser Website. areuout überträgt dabei nichts über dich.',
       'areuout listet zusätzlich öffentliche Veranstaltungen in Leipzig, die ein automatischer Suchdienst auf öffentlichen Webseiten findet. Jede wird vor der Veröffentlichung von uns geprüft und als „gelistet von areuout" gekennzeichnet. Gespeichert werden nur Angaben, die auf der Quellseite öffentlich stehen: Name, Datum, Ort, Preis, Veranstalter und der Link zur Quelle. Die Suche und das Auslesen übernimmt Anthropic (Anthropic, PBC, USA); dabei gehen keine Daten von Nutzerinnen und Nutzern an Anthropic. Grundlage ist unser berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO, Partys in Leipzig auffindbar zu machen. Bist du Veranstalter und möchtest nicht gelistet werden, wähle bei der Party „Melden" → „Ich bin der Veranstalter"; wir entfernen das Event und nehmen die Quelle nicht wieder auf.',
-      'Google Sign-In (Google Ireland Limited): nur, wenn du dich für die Anmeldung mit Google entscheidest — im Browser über die Seite von Google, in der iOS-App über das Anmeldefenster von Google. Wir erhalten dabei deine E-Mail-Adresse, eine Kennung deines Google-Kontos, deinen Namen und die Adresse deines Google-Profilbilds und legen sie in deinem Konto ab. Für dein Profil in areuout nutzt die App davon nichts; Namen und Bild gibst du dort selbst an. Google erfährt, dass du dich bei areuout anmeldest. Wählst du diesen Weg nicht, wird nichts an Google übertragen.',
+      'Google Sign-In (Google Ireland Limited): nur, wenn du dich für die Anmeldung mit Google entscheidest, über das Anmeldefenster von Google. Wir erhalten dabei deine E-Mail-Adresse, eine Kennung deines Google-Kontos, deinen Namen und die Adresse deines Google-Profilbilds und legen sie in deinem Konto ab. Für dein Profil in areuout nutzt die App davon nichts; Namen und Bild gibst du dort selbst an. Google erfährt, dass du dich bei areuout anmeldest. Wählst du diesen Weg nicht, wird nichts an Google übertragen.',
       'Mit Apple anmelden (Apple Distribution International Limited, Hollyhill Industrial Estate, Hollyhill, Cork, Irland): nur in der iOS-App und nur, wenn du dich dafür entscheidest. Wir erhalten dabei eine Kennung deines Apple-Accounts und deine E-Mail-Adresse — oder, wenn du deine Adresse bei Apple verbirgst, eine Weiterleitungsadresse von Apple, über die unsere E-Mails dich erreichen. Bei der ersten Anmeldung schickt Apple außerdem deinen Namen mit; wir legen ihn in deinem Konto ab und schlagen ihn dir beim Einrichten deines Profils vor. Apple erfährt, dass du dich bei areuout anmeldest. Löschst du dein Konto in der iOS-App, bestätigst du einmal mit Apple, und die App beendet die Anmeldung mit Apple auch dort. Klappt das nicht, kannst du dein Konto trotzdem löschen und die Verbindung selbst in den Einstellungen deines Apple-Accounts beenden.',
       'Apple Push Notification Service (Apple Distribution International Limited) stellt die Mitteilungen der iOS-App zu. Dafür gehen das Token deines Geräts, der Titel der Party, ein fester Satz und eine Kennung der Party an Apple, bei einer angenommenen Freundschaftsanfrage statt der Party die Kennung der Person, bei einer Direktnachricht die Kennung des Gesprächs — kein Name, keine Adresse, keine Uhrzeit. Verschickt werden sie von Supabase aus; die Tokens liegen dort in der Datenbank in Frankfurt.',
-      'Photon (komoot GmbH, Potsdam): Die Adresssuche beim Erstellen einer Party in der Web-App und in der iOS-App bis Version 1.0 schickt deine Eingabe an Photon — ab drei Zeichen und sobald du beim Tippen kurz innehältst, also nicht erst beim Absenden. Übertragen werden der eingegebene Adressanfang und deine IP-Adresse. Kürzere Eingaben verlassen dein Gerät nicht. Die Server stehen in Deutschland.',
-      'Apple Karten, Adresssuche (Apple Distribution International Limited): Ab Version 2.0 der iOS-App schickt die Adresssuche beim Erstellen oder Bearbeiten einer Party deine Eingabe an Apple — schon während du tippst, also nicht erst beim Absenden. Übertragen werden der eingegebene Text, die ausgewählte Adresse und deine IP-Adresse. Dein Standort wird dabei nicht abgefragt.',
-      'Google, Apple, komoot und OpenFreeMap sind an dieser Stelle keine Auftragsverarbeiter: Bei der Anmeldung mit Google oder Apple, bei den Mitteilungen über Apple, der Adresssuche und der Karte entscheiden sie selbst über die Verarbeitung und sind dafür eigenständig verantwortlich. Ein Vertrag nach Art. 28 DSGVO besteht mit ihnen deshalb nicht — sie handeln nicht auf unsere Weisung, sondern nach ihren eigenen Bestimmungen.',
-      'Analyse-, Werbe- oder Fehlerüberwachungsdienste setzen wir nicht ein. Auch die Schriftarten der App liegen auf unserem eigenen Server: Beim Laden einer Seite geht deshalb keine Anfrage an einen Schriften-Server von Google.',
+      'Apple Karten, Adresssuche (Apple Distribution International Limited): Die Adresssuche beim Erstellen oder Bearbeiten einer Party deine Eingabe an Apple — schon während du tippst, also nicht erst beim Absenden. Übertragen werden der eingegebene Text, die ausgewählte Adresse und deine IP-Adresse. Dein Standort wird dabei nicht abgefragt.',
+      'Google und Apple sind an dieser Stelle keine Auftragsverarbeiter: Bei der Anmeldung mit Google oder Apple, bei den Mitteilungen über Apple, der Adresssuche und der Karte entscheiden sie selbst über die Verarbeitung und sind dafür eigenständig verantwortlich. Ein Vertrag nach Art. 28 DSGVO besteht mit ihnen deshalb nicht — sie handeln nicht auf unsere Weisung, sondern nach ihren eigenen Bestimmungen.',
+      'Analyse-, Werbe- oder Fehlerüberwachungsdienste setzen wir nicht ein. Auch die Schriftarten der Website liegen auf unserem eigenen Server: Beim Laden einer Seite geht deshalb keine Anfrage an einen Schriften-Server von Google.',
     ],
   },
   {
     heading: '8. Übermittlung in Länder außerhalb der EU',
     paragraphs: [
-      'Die Daten, die die App selbst speichert, liegen in der EU. Bei Cloudflare, Vercel, Google, Apple und OpenFreeMap lässt sich eine Verarbeitung in den USA nicht ausschließen, beim Mailversand über Resend findet sie dort statt. Supabase ist ein US-Unternehmen, auch wenn seine Server für dieses Projekt in Frankfurt stehen.',
+      'Die Daten, die die App selbst speichert, liegen in der EU. Bei Cloudflare, Vercel, Google und Apple lässt sich eine Verarbeitung in den USA nicht ausschließen, beim Mailversand über Resend findet sie dort statt. Supabase ist ein US-Unternehmen, auch wenn seine Server für dieses Projekt in Frankfurt stehen.',
       'Google, Cloudflare und Resend sind nach dem EU-US Data Privacy Framework zertifiziert. Für sie stützt sich die Übermittlung auf den Angemessenheitsbeschluss der EU-Kommission vom 10. Juli 2023 und ergänzend auf die Standardvertragsklauseln der EU-Kommission.',
       'Bei Apple stützt sich eine Übermittlung in die USA nach Apples eigenen Angaben auf die Standardvertragsklauseln der EU-Kommission.',
       'Bei Supabase und Vercel stützt sie sich auf die Standardvertragsklauseln der EU-Kommission, die Bestandteil der jeweiligen Verträge zur Auftragsverarbeitung sind.',
@@ -277,16 +273,15 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '9. Cookies und Speicherung auf deinem Gerät',
     paragraphs: [
-      'areuout setzt ausschließlich technisch notwendige Cookies, und es gibt nur eine Sorte davon: das Anmelde-Token, mit dem dein Gerät angemeldet bleibt. Es wird von Supabase gesetzt, kann aus technischen Gründen auf mehrere Teil-Cookies aufgeteilt sein, hat eine Laufzeit von bis zu 400 Tagen und verschwindet, wenn du dich abmeldest.',
-      'Besuchst du nur eine Einladungsseite, ohne dich anzumelden, setzt die App überhaupt kein Cookie.',
-      'localStorage nutzt die App nicht. Nur in der iOS-App merkt sich die App im sessionStorage den zuletzt geöffneten Einladungslink, damit dieselbe Party nach einem Neuladen nicht erneut aufgeht. Dieser Eintrag ist technisch notwendig, verlässt dein Gerät nicht und verschwindet, sobald die App geschlossen wird.',
-      'Es gibt keine Analyse-, Tracking- oder Werbe-Cookies. Deshalb fragt die App auch nicht nach einer Cookie-Einwilligung: Für technisch notwendige Cookies ist nach § 25 Abs. 2 Nr. 2 TDDDG keine erforderlich.',
+      'Die App speichert das Anmelde-Token, mit dem du angemeldet bleibst, im Schlüsselbund deines iPhones. Dazu merkt sie sich auf dem Gerät einige Einstellungen, etwa ob ein Hinweis schon angezeigt wurde. Das ist technisch notwendig, verlässt dein Gerät nicht und verschwindet, wenn du dich abmeldest beziehungsweise die App löschst.',
+      'Die Website setzt nur ein Cookie, und nur, wenn du über den Link aus der E-Mail dein Passwort zurücksetzt: das Anmelde-Token von Supabase, damit das neue Passwort deinem Konto zugeordnet werden kann. Es kann aus technischen Gründen auf mehrere Teil-Cookies aufgeteilt sein. Wer die Website sonst besucht, bekommt kein Cookie.',
+      'Es gibt keine Analyse-, Tracking- oder Werbe-Cookies. Deshalb fragt auch niemand nach einer Cookie-Einwilligung: Für technisch notwendige Cookies ist nach § 25 Abs. 2 Nr. 2 TDDDG keine erforderlich.',
     ],
   },
   {
     heading: '10. Server-Protokolle',
     paragraphs: [
-      'Wie jeder Webserver protokollieren die Server unserer Dienstleister automatisch Angaben, die dein Browser mitschickt: Browsertyp und -version, Betriebssystem, Herkunftsseite, Hostname, Uhrzeit der Anfrage und IP-Adresse.',
+      'Wie jeder Webserver protokollieren die Server unserer Dienstleister automatisch Angaben, die die App oder dein Browser mitschickt: App- oder Browsertyp und -version, Betriebssystem, Herkunftsseite, Hostname, Uhrzeit der Anfrage und IP-Adresse.',
       'Diese Daten werden nicht mit anderen Quellen zusammengeführt und nicht dazu verwendet, dich wiederzuerkennen. Grundlage ist Art. 6 Abs. 1 lit. f DSGVO: Ein Dienst, der nicht protokolliert, lässt sich weder betreiben noch absichern.',
       'Die Protokolle löschen die Anbieter nach ihren eigenen Fristen. Wir nutzen bei allen die kostenlosen Tarife, in denen die kürzesten Aufbewahrungszeiten gelten.',
     ],
@@ -333,7 +328,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '15. Datensicherheit',
     paragraphs: [
-      'Die Verbindung zur App ist durchgehend mit TLS verschlüsselt, im Browser wie in der iOS-App. Im Browser erkennst du das am https:// in der Adresszeile und am Schloss-Symbol.',
+      'Jede Verbindung der App und der Website ist mit TLS verschlüsselt. Im Browser erkennst du das am https:// in der Adresszeile und am Schloss-Symbol.',
       'Der Zugriff auf die Datenbank ist zeilenweise abgesichert: Jede Abfrage wird auf dem Server daraufhin geprüft, ob das anfragende Konto die betreffende Zeile überhaupt sehen darf. Das gilt auch dann, wenn jemand die App umgeht und direkt mit der Datenbank spricht.',
       'Passwörter werden nur als Hash gespeichert, hochgeladene Bilder vor dem Speichern von ihren Kameradaten befreit.',
       'Einen absoluten Schutz vor unbefugtem Zugriff gibt es technisch nicht. Auch die Datenübertragung im Internet — etwa per E-Mail — kann Sicherheitslücken aufweisen.',
@@ -356,6 +351,6 @@ const SECTIONS: LegalSection[] = [
 
 export const DATENSCHUTZ: LegalDocument = {
   title: 'Datenschutz',
-  updated: '7. Dezember 2026',
+  updated: '8. Dezember 2026',
   sections: SECTIONS,
 }
