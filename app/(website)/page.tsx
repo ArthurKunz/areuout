@@ -63,7 +63,7 @@ export default function HomePage() {
 
       {/* So funktioniert’s */}
       <section id='so' className={`${wrap} scroll-mt-6 pt-24`}>
-        <SectionHead pill='So funktioniert’s' title='Ein Link statt Gruppenchat' text='Datum, Ort und Gästeliste an einem Ort. Alle sehen immer dieselbe, aktuelle Version.' />
+        <SectionHead pill='So funktioniert’s' title='Ein Link statt Gruppenchat' text='Datum, Ort, Gästeliste und Chat: alles zu deiner Party an einem Ort.' />
         <div className='flex flex-wrap gap-4'>
           <div className={`${tile} flex min-h-[640px] flex-[1_1_380px] flex-col`}>
             <div className='flex min-h-[380px] flex-1 items-end justify-center overflow-hidden pt-10'>
@@ -133,7 +133,7 @@ export default function HomePage() {
       {/* Für Hosts */}
       <section className={`${wrap} pt-36`}>
         <div className='relative flex min-h-[520px] items-end overflow-hidden rounded-[36px] bg-[#0B0B0C]'>
-          <Image src='/website/party-1.jpg' alt='' fill sizes='1280px' className='object-cover opacity-75' />
+          <Image src='/website/party-8.jpg' alt='' fill sizes='1280px' className='object-cover opacity-75' />
           <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-r from-black/80 to-black/10' />
           <div className='relative flex max-w-[600px] flex-col gap-6 p-8 text-white md:p-14'>
             <Pill className='bg-white/15 text-white'>Für Hosts</Pill>

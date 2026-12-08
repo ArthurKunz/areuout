@@ -41,7 +41,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
 
       <aside className='flex min-w-0 flex-[1_1_400px] flex-col gap-4'>
         <div className='relative flex min-h-[220px] items-end overflow-hidden rounded-[28px] bg-[#0B0B0C] text-white'>
-          <Image src='/website/party-6.jpg' alt='' fill sizes='520px' className='object-cover opacity-60' />
+          <Image src='/website/party-10.jpg' alt='' fill sizes='520px' className='object-cover' />
+          <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-t from-black/70 to-transparent' />
           <p className='relative m-0 p-7 text-[22px] leading-tight font-medium tracking-[-0.02em]'>
             Lieber direkt in der App? <span className='text-white/70'>Unter Profil findest du alles zu deinem Account.</span>
           </p>

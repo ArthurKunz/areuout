@@ -14,7 +14,7 @@ const wrap = 'mx-auto max-w-[1280px] px-5 md:px-8'
 const tile = 'relative overflow-hidden rounded-[28px] bg-[#EDEDF0]'
 
 const VALUES = [
-  { lead: 'Kostenlos.', rest: 'Für immer. areuout verdient kein Geld und will es auch nicht.', icon: null },
+  { lead: 'Kostenlos.', rest: 'Für immer. areuout verdient kein Geld und will es auch nicht.', icon: 'M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10h10M4 14h10' },
   { lead: 'Keine Werbung.', rest: 'Keine Anzeigen, keine gekauften Platzierungen.', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8' },
   { lead: 'Deine Daten.', rest: 'Wir verkaufen nichts. Private Adressen sieht nur, wer eingeladen ist.', icon: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z' },
 ]
@@ -49,7 +49,7 @@ export default function AboutPage() {
                 <TwoTone lead='Partys in Leipzig werden in Gruppenchats geplant.' rest='Wer kommt, wo genau, ab wann: alles verstreut über hunderte Nachrichten.' />
               </p>
               <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Und was sonst in der Stadt los ist, erfährt man nur über Stories oder von Freunden. Einen Ort, an dem man sieht, was heute Abend in Leipzig passiert, gab es nicht.</p>
-              <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Deshalb habe ich areuout gebaut, neben der Schule. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
+              <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Deshalb habe ich areuout gebaut. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
             </div>
             <div className='flex items-center gap-3.5'>
               <div className='flex size-11 items-center justify-center rounded-full bg-[#1E5CFF] text-[15px] font-semibold text-white'>AK</div>
@@ -68,13 +68,7 @@ export default function AboutPage() {
         <div className='grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-4'>
           {VALUES.map((value) => (
             <div key={value.lead} className={`${tile} flex min-h-[260px] flex-col justify-between gap-6 p-8`}>
-              {value.icon ? (
-                <div className='flex size-14 items-center justify-center rounded-full bg-white'>
-                  <svg width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d={value.icon} /></svg>
-                </div>
-              ) : (
-                <p className='m-0 text-[56px] leading-none font-semibold tracking-[-0.045em]'>0 €</p>
-              )}
+              <svg width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.6' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d={value.icon} /></svg>
               <p className='m-0 text-[22px] leading-tight font-medium tracking-[-0.02em]'><TwoTone lead={value.lead} rest={value.rest} /></p>
             </div>
           ))}
@@ -84,8 +78,9 @@ export default function AboutPage() {
       {/* Wohin es geht */}
       <section className={`${wrap} pt-36`}>
         <div className='relative overflow-hidden rounded-[36px] bg-[#0B0B0C] text-white'>
-          <Image src='/website/party-1.jpg' alt='' fill sizes='1280px' className='object-cover opacity-35' />
-          <div className='relative flex flex-col gap-12 p-8 md:p-14'>
+          <Image src='/website/party-9.jpg' alt='' fill sizes='1280px' className='object-cover opacity-70' />
+          <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/60' />
+          <div className='relative flex min-h-[600px] flex-col justify-between gap-12 p-8 md:p-14'>
             <div className='flex max-w-[640px] flex-col gap-[18px]'>
               <Pill className='bg-white/15 text-white'>Wohin es geht</Pill>
               <h2 className='m-0 text-[clamp(34px,3.4vw,48px)] leading-[1.08] font-medium tracking-[-0.035em]'>
@@ -94,7 +89,7 @@ export default function AboutPage() {
             </div>
             <ol className='m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-3 p-0'>
               {ROADMAP.map((step) => (
-                <li key={step.when} className='flex flex-col gap-2.5 rounded-[22px] border border-white/15 bg-white/10 p-6'>
+                <li key={step.when} className='flex flex-col gap-2.5 rounded-[24px] border border-white/10 bg-black/35 p-6 shadow-[0_16px_40px_rgba(0,0,0,0.25)] backdrop-blur-2xl backdrop-saturate-150'>
                   <span className='text-[13px] font-semibold text-[#6E93FF]'>{step.when}</span>
                   <span className='text-[20px] font-semibold tracking-[-0.015em]'>{step.title}</span>
                   <span className='text-[15px] leading-normal text-white/75'>{step.text}</span>
@@ -111,16 +106,16 @@ export default function AboutPage() {
           <div className='flex max-w-[560px] flex-[1_1_420px] flex-col gap-[18px]'>
             <Pill className='bg-white'>Presse</Pill>
             <h2 className='m-0 text-[36px] leading-[1.12] font-medium tracking-[-0.03em]'>
-              <TwoTone lead='Du schreibst über areuout?' rest='Schreib uns, dann schicken wir dir Logo, Screenshots und einen Kurztext.' />
+              <TwoTone lead='Du schreibst über areuout?' rest='Schreib uns an, und wir geben dir alles, was du brauchst.' />
             </h2>
             <div className='mt-2'>
               <ArrowButton href='/kontakt?thema=presse'>Presseanfrage</ArrowButton>
             </div>
           </div>
           <div className='flex flex-[0_1_460px] gap-3'>
-            <div className='self-end'><LogoPlaceholder size={140} radius={32} label /></div>
-            <Image src='/website/app-parties.jpg' alt='Screenshot der Parties-Seite' width={140} height={250} className='h-[250px] w-[140px] rounded-[22px] border-[5px] border-[#1D1D1F] object-cover object-top' />
-            <Image src='/website/app-detail.jpg' alt='Screenshot einer Party' width={140} height={250} className='hidden h-[250px] w-[140px] rounded-[22px] border-[5px] border-[#1D1D1F] object-cover object-top sm:block' />
+            <div className='self-end'><LogoPlaceholder size={120} radius={28} label /></div>
+            <Image src='/website/app-parties.jpg' alt='Screenshot der Parties-Seite' width={603} height={1311} sizes='130px' className='h-auto w-[130px] rounded-[24px] border-[4px] border-[#1D1D1F]' />
+            <Image src='/website/app-detail.jpg' alt='Screenshot einer Party' width={603} height={1311} sizes='130px' className='hidden h-auto w-[130px] rounded-[24px] border-[4px] border-[#1D1D1F] sm:block' />
           </div>
         </div>
       </section>
