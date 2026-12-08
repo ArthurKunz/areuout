@@ -37,6 +37,7 @@ struct PartyChatView: View {
     @State private var askDelete: ChatMessage?
     @State private var askReport: ChatMessage?
     @State private var askBlock: ChatMessage?
+    @State private var askHide = false
     /// Profil des Absenders (Arthur 2026-12-07: fremde Profile auch aus dem Chat).
     @State private var shownProfile: UUID?
     @State private var notice: (title: String, message: String)?
@@ -103,6 +104,14 @@ struct PartyChatView: View {
             } message: {
                 Text("Ihr seht gegenseitig keine Partys und Nachrichten mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
             }
+            .alert("Chat löschen?", isPresented: $askHide) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Löschen", role: .destructive) { Task { await hide() } }
+            } message: {
+                Text(partner == nil
+                     ? "Der Chat verschwindet aus deinen Chats und schickt dir keine Mitteilungen mehr. Die Nachrichten bleiben für alle anderen. Über die Party kannst du jederzeit wieder beitreten."
+                     : "Der Chat verschwindet aus deinen Chats, bis eine neue Nachricht kommt. Die Nachrichten bleiben erhalten.")
+            }
             .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
                 Button("Fertig") {}
             } message: {
@@ -152,15 +161,22 @@ struct PartyChatView: View {
                 .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel("Zurück")
                 Spacer()
-                // Stumm: keine Mitteilungen mehr für diesen Chat (Chat Plan, Push).
-                Button { Task { await toggleMute() } } label: {
-                    Image(systemName: isMuted ? "bell.slash.fill" : "bell.fill")
+                // Stummschalten und Chat löschen (Arthur, 2026-12-08).
+                Menu {
+                    Button { Task { await toggleMute() } } label: {
+                        Label(isMuted ? "Mitteilungen einschalten" : "Stummschalten",
+                              systemImage: isMuted ? "bell.fill" : "bell.slash.fill")
+                    }
+                    Button(role: .destructive) { askHide = true } label: {
+                        Label("Chat löschen", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 44, height: 44)
                 }
                 .glassEffect(.regular.interactive(), in: Circle())
-                .accessibilityLabel(isMuted ? "Mitteilungen einschalten" : "Stummschalten")
+                .accessibilityLabel("Mehr")
             }
 
             // Wie bei Apple: das Bild rund, darunter der Name in einer Glas-Kapsel.
@@ -480,6 +496,15 @@ struct PartyChatView: View {
         } catch {
             isMuted = !muted
             errorMessage = muted ? "Der Chat konnte nicht stummgeschaltet werden." : "Die Mitteilungen konnten nicht eingeschaltet werden."
+        }
+    }
+
+    private func hide() async {
+        do {
+            try await model.hide()
+            dismiss()
+        } catch {
+            errorMessage = "Der Chat konnte nicht gelöscht werden."
         }
     }
 

@@ -190,33 +190,16 @@ struct ChatsInbox: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var items: [InboxItem] = []
     @State private var hasLoaded = false
-    @State private var showCompose = false
     @State private var openThread: UUID?
     @State private var openParty: InboxItem?
-    @State private var errorMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Chats").font(.headline)
-                Spacer()
-                Button { showCompose = true } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color(.label))
-                        .frame(width: 44, height: 44)
-                }
-                .glassEffect(.regular.interactive(), in: Circle())
-                .accessibilityLabel("Neue Nachricht")
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-
             if items.isEmpty {
                 ContentUnavailableView(
                     "Noch keine Chats",
                     systemImage: "bubble.left.and.bubble.right",
-                    description: Text("Schreib einem Freund oder sag in einer Party etwas im Chat.")
+                    description: Text("Schreib einem Freund über sein Profil oder sag in einer Party etwas im Chat.")
                 )
                 .padding(.top, 12)
                 .opacity(hasLoaded ? 1 : 0)
@@ -226,7 +209,7 @@ struct ChatsInbox: View {
                         Button { open(item) } label: { InboxRow(item: item) }
                             .buttonStyle(.plain)
                         if item.id != items.last?.id {
-                            Divider().padding(.leading, 20 + 52 + 12)
+                            Divider().padding(.leading, 20 + 52 + 12).padding(.trailing, 20)
                         }
                     }
                 }
@@ -236,13 +219,6 @@ struct ChatsInbox: View {
         .task { await listen() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
-        }
-        .sheet(isPresented: $showCompose) {
-            FriendPickerSheet { friend in
-                showCompose = false
-                Task { await startChat(with: friend) }
-            }
-            .withoutTabBarClearance()
         }
         .fullScreenCover(item: $openThread, onDismiss: { Task { await load() } }) { id in
             DirectChatScreen(threadID: id)
@@ -256,11 +232,6 @@ struct ChatsInbox: View {
                 myUserID: profile.userID,
                 isMuted: item.muted
             )
-        }
-        .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(errorMessage ?? "")
         }
     }
 
@@ -302,17 +273,6 @@ struct ChatsInbox: View {
         switch item.kind {
         case .dm: openThread = item.id
         case .party: openParty = item
-        }
-    }
-
-    private func startChat(with friend: PersonSummary) async {
-        do {
-            // Erst das Sheet schließen lassen, dann den Chat öffnen.
-            let id = try await DirectMessages.open(with: friend.userID)
-            try? await Task.sleep(for: .milliseconds(400))
-            openThread = id
-        } catch {
-            errorMessage = "Der Chat mit \(friend.name) konnte nicht geöffnet werden."
         }
     }
 }
@@ -409,62 +369,6 @@ enum InboxFormat {
         case 1: return "Gestern"
         case 2..<7: return weekday.string(from: date)
         default: return day.string(from: date)
-        }
-    }
-}
-
-// MARK: Neue Nachricht
-
-/// Die eigenen Freunde; ein Tipp öffnet den Chat.
-struct FriendPickerSheet: View {
-    let pick: (PersonSummary) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @Environment(ProfileStore.self) private var profile
-    @State private var friends: [PersonSummary] = []
-    @State private var hasLoaded = false
-    @State private var query = ""
-
-    private var shown: [PersonSummary] {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return friends }
-        return friends.filter { $0.name.localizedCaseInsensitiveContains(text) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List(shown) { friend in
-                Button { pick(friend) } label: { PersonListRow(person: friend) }
-                    .buttonStyle(.plain)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Color.appBackground)
-            .overlay {
-                if hasLoaded, friends.isEmpty {
-                    ContentUnavailableView(
-                        "Noch keine Freunde",
-                        systemImage: "person.2",
-                        description: Text("Du kannst nur Freunden schreiben. Folge Leuten über ihr Profil.")
-                    )
-                } else if hasLoaded, shown.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                }
-            }
-            .searchable(text: $query, prompt: "Freunde suchen")
-            .navigationTitle("Neue Nachricht")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("Schließen")
-                }
-            }
-        }
-        .task {
-            if let me = profile.userID, let list = try? await Friends.friends(of: me) {
-                friends = list
-            }
-            hasLoaded = true
         }
     }
 }
