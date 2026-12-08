@@ -14,6 +14,7 @@ struct DetailCardItem {
 
 struct DetailCard: View {
     let item: DetailCardItem
+    @Environment(\.detailCardFill) private var cardFill
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -58,7 +59,7 @@ struct DetailCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(cardFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 

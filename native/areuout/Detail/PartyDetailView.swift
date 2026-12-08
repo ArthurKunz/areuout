@@ -8,6 +8,7 @@ struct PartyDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(ProfileStore.self) private var profile
 
     /// Wird nach Löschen oder Antwort-Löschen gerufen, damit Karte und Listen neu laden.
@@ -32,6 +33,7 @@ struct PartyDetailView: View {
     /// Gemerkt (Stern neben Teilnehmen). Nil, bis es geladen ist.
     @State private var isSaved: Bool?
     @State private var shownProfile: UUID?
+    @State private var hero = PartyHero()
     @Namespace private var zoom
 
     init(partyID: UUID, onChange: @escaping () -> Void = {}) {
@@ -42,6 +44,11 @@ struct PartyDetailView: View {
     init(model: PartyDetailModel) {
         _model = State(initialValue: model)
     }
+
+    private static let heroHeight: CGFloat = 460
+
+    /// Hintergrund der Seite: die Farbe aus dem Bild, bis sie da ist das normale Schwarz/Grau.
+    private var pageColor: Color { hero.color ?? Color.appBackground }
 
     private var role: PartyDetailModel.Role { model.role(for: profile.userID, isAdmin: profile.isAdmin) }
 
@@ -184,39 +191,30 @@ struct PartyDetailView: View {
     private func content(_ detail: PartyDetail) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                // Das Bild füllt die Fläche, bestimmt aber nicht die Breite der Seite.
-                Color.appPlaceholder
-                    .frame(height: 320)
-                    .overlay {
-                        AsyncImage(url: detail.imageURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Color.appPlaceholder
-                        }
-                    }
-                    .clipped()
-                    // Federt die Seite oben nach, wächst das Bild mit: über dem Bild erscheint
-                    // nie die graue Sheet-Fläche (Arthur 2026-12-05). Nach unten gezogen schließt
-                    // das Sheet wie bei Apple.
+                // Bild oben, unten Blur und dann die Farbe des Bildes (wie Apple Invites,
+                // Arthur 2026-12-08). Federt die Seite oben nach, wächst das Bild mit.
+                PartyHeroImage(image: hero.image, background: pageColor, height: Self.heroHeight)
                     .visualEffect { content, proxy in
                         let pull = max(0, proxy.frame(in: .scrollView).minY)
-                        return content.scaleEffect(1 + pull / 320, anchor: .bottom)
+                        return content.scaleEffect(1 + pull / Self.heroHeight, anchor: .bottom)
                     }
 
+                // Titel und Host liegen schon auf dem verschwommenen Teil des Bildes.
                 VStack(spacing: 16) {
                     header(detail)
                     cards(detail)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, -150)
                 // Mit Knopf unten: derselbe Abstand wie zwischen den Karten (Arthur 2026-12-05).
                 .padding(.bottom, showsJoinBar ? 12 : 32)
-                .background(Color.appBackground, in: UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
-                .offset(y: -32)
-                .padding(.bottom, -32)
             }
         }
         .ignoresSafeArea(edges: .top)
+        .background(pageColor)
+        .environment(\.detailCardFill, hero.color == nil ? Color.appSurface : Color.white.opacity(0.1))
+        .environment(\.colorScheme, hero.color == nil ? colorScheme : .dark)
+        .task(id: detail.imageURL) { await hero.load(detail.imageURL) }
         // Die Glas-Knöpfe wachsen wie Apples eigene Leisten nur bis zu einer Grenze mit.
         .overlay(alignment: .top) { topBar(detail).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -354,7 +352,7 @@ struct PartyDetailView: View {
             let friends = FriendsGoing.shared.friends(at: model.partyID)
             if !friends.isEmpty {
                 Button { showFriends = true } label: {
-                    FriendsRow(friends: friends, maxShown: 4, size: 36, ring: Color.appBackground)
+                    FriendsRow(friends: friends, maxShown: 4, size: 36, ring: pageColor)
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 6)

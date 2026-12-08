@@ -1,0 +1,87 @@
+import CoreImage
+import SwiftUI
+import UIKit
+
+/// Das Partybild oben im Detail wie bei Apple Invites (Arthur 2026-12-08): unten geht es über
+/// einen reinen Blur in die Farbe des Bildes über, und die Seite darunter trägt diese Farbe weiter.
+@Observable
+final class PartyHero {
+    private(set) var image: UIImage?
+    /// Abgedunkelte Durchschnittsfarbe des unteren Bildrands; nil, solange kein Bild da ist.
+    private(set) var color: Color?
+    private var loadedURL: URL?
+
+    func load(_ url: URL?) async {
+        guard let url, url != loadedURL else { return }
+        loadedURL = url
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let loaded = UIImage(data: data) else { return }
+        let tint = await Task.detached { Self.bottomColor(of: loaded) }.value
+        image = loaded
+        color = tint
+    }
+
+    /// Mittelwert der unteren 25 % des Bildes, dunkel genug für weiße Schrift.
+    nonisolated private static func bottomColor(of image: UIImage) -> Color? {
+        guard let input = CIImage(image: image) else { return nil }
+        let extent = input.extent
+        // Core Image zählt von unten: der untere Streifen beginnt bei minY.
+        let strip = CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height * 0.25)
+        guard let filter = CIFilter(name: "CIAreaAverage", parameters: [
+            kCIInputImageKey: input,
+            kCIInputExtentKey: CIVector(cgRect: strip),
+        ]), let output = filter.outputImage else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        CIContext(options: [.workingColorSpace: NSNull()]).render(
+            output, toBitmap: &pixel, rowBytes: 4,
+            bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil
+        )
+        let average = UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
+                              blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        average.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        return Color(hue: hue, saturation: min(saturation * 1.1, 0.85),
+                     brightness: min(max(brightness * 0.6, 0.16), 0.38))
+    }
+}
+
+/// Bild mit Blur-Übergang und Farbverlauf nach unten in `background`.
+struct PartyHeroImage: View {
+    let image: UIImage?
+    let background: Color
+    let height: CGFloat
+
+    var body: some View {
+        // Das Bild füllt die Fläche, bestimmt aber nicht die Breite der Seite.
+        Color.appPlaceholder
+            .frame(height: height)
+            .overlay { layers }
+            .clipped()
+    }
+
+    private var layers: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+                // Nur Blur, ohne Farbe: dieselbe Aufnahme verschwommen, nach unten eingeblendet.
+                Image(uiImage: image).resizable().scaledToFill()
+                    .blur(radius: 28, opaque: true)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0.42),
+                        .init(color: .black, location: 0.72),
+                    ], startPoint: .top, endPoint: .bottom))
+            }
+            // Erst ganz unten kommt die Farbe dazu und läuft in die Seite weiter.
+            LinearGradient(stops: [
+                .init(color: background.opacity(0), location: 0.55),
+                .init(color: background.opacity(0.55), location: 0.8),
+                .init(color: background, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Füllung der Karten im Detail; auf der farbigen Seite durchscheinend wie bei Apple.
+    @Entry var detailCardFill: Color = .appSurface
+}
