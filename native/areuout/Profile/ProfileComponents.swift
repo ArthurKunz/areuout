@@ -190,7 +190,7 @@ struct WidePartyCard: View {
             cornerRadius: 24,
             blurFrom: 0.35,
             subtitle: "\(party.organizer) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
-            showsHost: unsave == nil
+            reservesTopLeading: unsave != nil
         )
     }
 }

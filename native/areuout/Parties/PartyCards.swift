@@ -45,7 +45,8 @@ struct PhotoCard: View {
     var subtitle: String?
     /// `.large` für die Highlights, sonst `.regular` (auch die nächste Party, Arthur 2026-12-05).
     var size: Size = .regular
-    var showsHost = false
+    /// Oben links liegt etwas über der Karte (der Stern bei gemerkten Partys): dort Platz lassen.
+    var reservesTopLeading = false
     var topLabel: String?
     var trailingLabel: String?
     /// Oben rechts die Freunde, die hingehen (Profil-Redesign, Schritt 8).
@@ -54,7 +55,7 @@ struct PhotoCard: View {
 
     /// Abstand der Freunde-Reihe zu beiden Seiten: frei für das Host-Bild oder das Label links.
     private var topInset: CGFloat {
-        if showsHost { return 44 }
+        if reservesTopLeading { return 48 }
         if topLabel != nil { return 84 }
         return 10
     }
@@ -81,28 +82,18 @@ struct PhotoCard: View {
                 .padding(12)
             }
             .overlay(alignment: .topLeading) {
-                Group {
-                    if showsHost {
-                        AvatarView(
-                            url: party.hostAvatarURL,
-                            color: party.hostAvatarColor ?? "#C4C4C6",
-                            initials: party.hostInitials,
-                            size: 26
-                        )
-                        .overlay { Circle().stroke(.white.opacity(0.8), lineWidth: 1.5) }
-                    } else if let topLabel {
-                        CardLabel(text: topLabel)
-                    }
+                if let topLabel {
+                    CardLabel(text: topLabel).padding(10)
                 }
-                .padding(10)
             }
-            // Freunde oben in der Mitte (Mockup, Arthur 2026-12-08); neben dem Host-Bild oder
-            // einem Label bleibt links und rechts gleich viel Platz frei, damit nichts überlappt.
-            .overlay(alignment: .top) {
+            // Freunde oben links (Arthur 2026-12-08); liegt dort schon der Stern oder
+            // ein Label, rücken sie daneben, damit nichts überlappt.
+            .overlay(alignment: .topLeading) {
                 if !friends.isEmpty {
                     FriendsRow(friends: friends, maxShown: 5, size: size == .large ? 34 : 26)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, topInset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, topInset)
+                        .padding(.trailing, 10)
                         .padding(.top, 10)
                         .transition(.opacity)
                 }
@@ -309,7 +300,6 @@ struct GoingRow: View {
                     ratio: 1,
                     blurFrom: 0.35,
                     subtitle: "\(party.hostName) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
-                    showsHost: true,
                     trailingLabel: party.myStatus == "waitlisted" ? "Warteliste" : nil
                 )
             }

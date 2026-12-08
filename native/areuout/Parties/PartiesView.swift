@@ -139,7 +139,7 @@ struct PartiesView: View {
         let privateParties = shownUpcoming.filter { !$0.isPublic }
         if !privateParties.isEmpty {
             CardRow(title: "Private Parties", parties: privateParties, open: open("Private Parties")) { party in
-                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate), showsHost: true)
+                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
             }
         }
 
