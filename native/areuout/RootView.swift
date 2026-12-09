@@ -27,6 +27,11 @@ struct RootView: View {
                 .environment(ProfileStore())
                 .environment(PartyFeed())
                 .profileNotice(force: true)
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewCode") {
+            // Login-Schritt `Code` ohne echte Mail (Mockup A, 2026-12-09).
+            EmailFlowView(start: .code, email: "lena@mail.de") {}.environment(auth)
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewOnboarding") {
+            OnboardingView().environment(auth)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewExplore") {
             ExploreView(sample: PartySummary.exploreSamples())
                 .environment(ProfileStore())

@@ -1,8 +1,9 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Startseite (Native Redesign 5.1): Apple, Google oder E-Mail. Apple und Google melden
-/// direkt an, egal ob das Konto neu ist oder nicht.
+/// Startseite (Mockup A · Foto-Collage, Arthur 2026-12-09): oben schräge Party-Fotos wie
+/// die Pins in Explore, darunter zentriert `areuout` und ein Satz, dann Apple, Google oder
+/// E-Mail. Apple und Google melden direkt an, egal ob das Konto neu ist oder nicht.
 struct WelcomeView: View {
     @Environment(AuthModel.self) private var auth
     @State private var showEmail = false
@@ -11,18 +12,21 @@ struct WelcomeView: View {
     var body: some View {
         ZStack {
             Color.appBackground.ignoresSafeArea()
-            BackgroundShapes()
 
             VStack(spacing: 12) {
-                Spacer()
+                WelcomeCollage()
+                    .frame(maxHeight: .infinity)
 
-                VStack(spacing: 0) {
-                    Text("Willkommen bei")
-                        .font(.title2.bold())
+                VStack(spacing: 8) {
                     Text("areuout")
-                        .font(.system(size: 44, weight: .bold))
+                        .font(.system(size: 54, weight: .black))
+                        .tracking(-2)
+                    Text("Partys in Leipzig. Sehen, wer hingeht, und dabei sein.")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.bottom, 20)
+                .multilineTextAlignment(.center)
+                .padding(.bottom, 16)
 
                 // Apple und Google mit demselben Knopf-Stil, damit Schrift und Größe gleich sind
                 // (Arthur, 2026-11-22). Apple erlaubt einen eigenen Knopf mit seinem Logo.
@@ -118,28 +122,71 @@ struct WelcomeView: View {
     }
 }
 
-/// Die hellen, gedrehten Flächen im Hintergrund der Startseite (Mockup).
-private struct BackgroundShapes: View {
+/// Oben auf der Startseite: drei schräge Party-Fotos mit weißem Rand wie die Pins in Explore,
+/// dazu die rote Stapel-Zahl, `Lena ist dabei` und ein Ortsschild. Nur Deko, nicht antippbar.
+private struct WelcomeCollage: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
+            // Die Collage ist für 402 × 372 Punkte entworfen und skaliert mit der Höhe.
+            let k = min(w / 402, h / 372, 1.15)
             ZStack {
-                shape(size: 200).position(x: w * 0.95, y: h * 0.12)
-                shape(size: 230).position(x: w * 0.12, y: h * 0.32)
-                shape(size: 170).position(x: w * 0.95, y: h * 0.52)
-                shape(size: 170).position(x: w * 0.0, y: h * 0.98)
+                photo("WelcomePhoto1", width: 150, height: 184, angle: -8)
+                    .position(x: w / 2 - 104, y: h / 2 - 64)
+                photo("WelcomePhoto2", width: 160, height: 196, angle: 7)
+                    .position(x: w / 2 + 92, y: h / 2 - 82)
+                photo("WelcomePhoto3", width: 170, height: 206, angle: -2)
+                    .position(x: w / 2 + 2, y: h / 2 + 95)
+                Text("3")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 34, minHeight: 34)
+                    .background(Color.red, in: Circle())
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
+                    .position(x: w / 2 + 80, y: h / 2 - 2)
+                chip {
+                    Text("LS")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Color(hexString: "#EB4C46"), in: Circle())
+                    Text("Lena ist dabei")
+                }
+                .position(x: w / 2 - 118, y: h / 2 + 50)
+                chip {
+                    Image(systemName: "mappin").font(.footnote.weight(.bold))
+                    Text("Connewitz")
+                }
+                .position(x: w / 2 + 112, y: h / 2 + 172)
             }
+            .scaleEffect(k)
+            .frame(width: w, height: h)
         }
-        .ignoresSafeArea()
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
-    private func shape(size: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-            .fill(Color.appBackgroundShape)
-            .frame(width: size, height: size)
-            .rotationEffect(.degrees(-20))
+    private func photo(_ name: String, width: CGFloat, height: CGFloat, angle: Double) -> some View {
+        Image(name)
+            .resizable()
+            .scaledToFill()
+            .frame(width: width, height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white, lineWidth: 4)
+            }
+            .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+            .rotationEffect(.degrees(angle))
+    }
+
+    private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 7) { content() }
+            .font(.footnote.weight(.bold))
+            .padding(.leading, 5)
+            .padding(.trailing, 12)
+            .frame(height: 34)
+            .glassEffect(.regular, in: Capsule())
     }
 }
 
