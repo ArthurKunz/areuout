@@ -578,17 +578,22 @@ struct PartyDetailView: View {
             PlaceCard(
                 title: location, subtitle: nil, coordinate: coordinate, isExact: true,
                 route: coordinate == nil ? nil : { openRoute(detail) },
-                copy: {
-                    UIPasteboard.general.string = location
-                }
+                showOnMap: coordinate.map { point in { showOnMap(detail.id, point) } }
             )
         } else if coordinate != nil {
             PlaceCard(
                 title: "Ungefährer Ort",
                 subtitle: "Die genaue Adresse siehst du, sobald du dabei bist.",
-                coordinate: coordinate, isExact: false
+                coordinate: coordinate, isExact: false,
+                showOnMap: coordinate.map { point in { showOnMap(detail.id, point) } }
             )
         }
+    }
+
+    /// Schließt die Seite und zeigt die Party in Explore.
+    private func showOnMap(_ id: UUID, _ coordinate: CLLocationCoordinate2D) {
+        dismiss()
+        MapFocus.shared.show(id, at: coordinate)
     }
 
     private func infoRows(_ detail: PartyDetail) -> [InfoRow] {

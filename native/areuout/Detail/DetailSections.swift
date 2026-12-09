@@ -357,15 +357,15 @@ struct ChatPreviewCard: View {
     }
 }
 
-/// Ort mit kleiner Karte. Genau: Stecknadel, Route und Kopieren. Ungefähr: blauer Kreis.
+/// Ort mit kleiner Karte. Genau: Stecknadel, Route und „Auf Karte“ (zeigt die Party in
+/// Explore, statt Kopieren seit 2026-12-09). Ungefähr: blauer Kreis.
 struct PlaceCard: View {
     let title: String
     let subtitle: String?
     let coordinate: CLLocationCoordinate2D?
     let isExact: Bool
     var route: (() -> Void)?
-    var copy: (() -> Void)?
-    @State private var copied = false
+    var showOnMap: (() -> Void)?
 
     var body: some View {
         GlassCard(padding: 14) {
@@ -393,7 +393,7 @@ struct PlaceCard: View {
             if let subtitle {
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary).padding(.top, 1)
             }
-            if route != nil || copy != nil {
+            if route != nil || showOnMap != nil {
                 HStack(spacing: 8) {
                     if let route {
                         Button(action: route) {
@@ -403,17 +403,9 @@ struct PlaceCard: View {
                                 .background(Color.white, in: Capsule())
                         }
                     }
-                    if let copy {
-                        Button {
-                            copy()
-                            withAnimation(.snappy) { copied = true }
-                            Task {
-                                try? await Task.sleep(for: .seconds(2))
-                                withAnimation(.snappy) { copied = false }
-                            }
-                        } label: {
-                            Label(copied ? "Kopiert" : "Kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
-                                .contentTransition(.symbolEffect(.replace))
+                    if let showOnMap {
+                        Button(action: showOnMap) {
+                            Label("Auf Karte", systemImage: "map.fill")
                                 .frame(maxWidth: .infinity, minHeight: 42)
                                 .foregroundStyle(Color(.label))
                                 .background(Color(.label).opacity(0.16), in: Capsule())

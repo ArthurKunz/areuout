@@ -74,6 +74,15 @@ struct MainTabView: View {
         .onChange(of: feed.version) { FriendsGoing.shared.refreshAll() }
         .onChange(of: profile.userID) { FriendsGoing.shared.clear() }
         .task(id: links.pending) { await openLink() }
+        // „Auf Karte“ aus einer Party-Seite: alles hier Geöffnete schließen, zu Explore.
+        .onChange(of: MapFocus.shared.request) { _, request in
+            guard request != nil else { return }
+            createdPartyID = nil
+            linkedPartyID = nil
+            linkedUserID = nil
+            linkedThreadID = nil
+            selection = .explore
+        }
         .alert("Diese Party existiert nicht (mehr).", isPresented: $linkMissing) {
             Button("OK") {}
         }

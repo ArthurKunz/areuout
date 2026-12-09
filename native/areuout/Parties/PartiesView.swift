@@ -75,6 +75,13 @@ struct PartiesView: View {
         .background(Color.appBackground)
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
+        .onChange(of: MapFocus.shared.request) { _, request in
+            guard request != nil else { return }
+            selected = nil
+            openCategory = nil
+            searchPick = nil
+            showSearch = false
+        }
         .task(id: nextParty?.id) {
             await pageHero.load(nextParty?.imageURL)
             await loadNextChat()

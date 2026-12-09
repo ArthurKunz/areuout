@@ -24,6 +24,8 @@ struct ExploreView: View {
     @State private var selected: PartySummary?
     /// Aufgefächerter Stapel; zeigt unten den Ort.
     @State private var openVenue: ExploreVenue?
+    /// Pin, der nach „Auf Karte“ kurz hervorgehoben ist.
+    @State private var highlighted: String?
     /// Party, die das Orts-Sheet beim Schließen öffnen soll.
     @State private var pendingOpen: PartySummary?
     @State private var loadFailed = false
@@ -78,6 +80,7 @@ struct ExploreView: View {
             PartyDetailView(partyID: party.id) { feed.changed() }
         }
         .task(id: feed.version) { await load() }
+        .task(id: MapFocus.shared.request?.token) { await focusRequested() }
     }
 
     // MARK: Pins
@@ -98,10 +101,11 @@ struct ExploreView: View {
                     selected = venue.first
                 }
             } label: {
-                ExplorePin(venue: venue)
+                ExplorePin(venue: venue, isHighlighted: highlighted == venue.id)
             }
             .buttonStyle(.plain)
             .opacity(openVenue == nil ? 1 : 0.35)
+            .zIndex(highlighted == venue.id ? 1 : 0)
         }
     }
 
@@ -152,6 +156,28 @@ struct ExploreView: View {
             .frame(height: 36)
             .glassEffect(.regular, in: Capsule())
             .padding(.top, 8)
+    }
+
+    // MARK: Auf Karte
+
+    /// Zeigt die Party aus „Auf Karte“: Filter weg, nah heranzoomen, Pin kurz hervorheben.
+    private func focusRequested() async {
+        guard let request = MapFocus.shared.request else { return }
+        MapFocus.shared.handled()
+        selected = nil
+        openVenue = nil
+        filter = PartyFilter()
+        day = nil
+        let tight = MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.016)
+        span = tight
+        withAnimation(.smooth(duration: 0.8)) {
+            position = .region(MKCoordinateRegion(center: request.coordinate, span: tight))
+        }
+        let venue = venues.first { $0.parties.contains { $0.id == request.partyID } }
+        try? await Task.sleep(for: .seconds(0.6))
+        withAnimation(.bouncy) { highlighted = venue?.id }
+        try? await Task.sleep(for: .seconds(2.5))
+        withAnimation(.smooth) { highlighted = nil }
     }
 
     // MARK: Daten

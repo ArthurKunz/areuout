@@ -82,6 +82,12 @@ struct ProfileView: View {
         }
         .environment(\.zoomNamespace, zoom)
         .task(id: feed.version) { await load() }
+        .onChange(of: MapFocus.shared.request) { _, request in
+            guard request != nil else { return }
+            pendingOpen = nil
+            opened = nil
+            sheet = nil
+        }
         .sheet(item: $sheet, onDismiss: sheetDismissed) { sheet in
             Group {
                 switch sheet {

@@ -54,6 +54,8 @@ private struct MapPhoto: View {
 /// Ohne Freunde-Bilder an der Ecke (Arthur 2026-12-09).
 struct ExplorePin: View {
     let venue: ExploreVenue
+    /// Nach „Auf Karte“: größer, bis Explore es wieder zurücksetzt.
+    var isHighlighted = false
 
     var body: some View {
         VStack(spacing: 5) {
@@ -86,6 +88,7 @@ struct ExplorePin: View {
                 .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
         }
+        .scaleEffect(isHighlighted ? 1.35 : 1, anchor: .bottom)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(venue.isStack ? "\(venue.name), \(venue.parties.count) Partys" : venue.first.title)
     }
