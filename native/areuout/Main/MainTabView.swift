@@ -142,7 +142,7 @@ extension View {
 }
 
 /// Die Glas-Kapsel mit den drei Tabs und der runde Plus-Knopf daneben.
-private struct BottomBar: View {
+struct BottomBar: View {
     /// Leistenhöhe (62) minus Absenkung (10) plus 20 Luft.
     static let clearance: CGFloat = 72
 

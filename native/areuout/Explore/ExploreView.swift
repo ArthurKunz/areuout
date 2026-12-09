@@ -2,41 +2,45 @@ import MapKit
 import Supabase
 import SwiftUI
 
-/// Explore (Native Redesign 5.2): Apple-Karte von Leipzig, jede sichtbare Party als Kreis
-/// mit ihrem Bild. Ein Tipp öffnet die Party. Kein eigener Standort, keine Standort-Abfrage
-/// (entschieden 2026-10-22), kein Radar (2026-11-20).
+/// Explore (Mockup A + B, Arthur 2026-12-09): Apple-Karte von Leipzig mit Foto-Pins. Mehrere
+/// Partys am selben Ort sind ein Stapel; ein Tipp fächert ihn auf und zeigt den Ort mit allen
+/// Partys unten. Ein einzelner Pin öffnet die Party direkt.
+/// Kein eigener Standort, keine Standort-Abfrage (entschieden 2026-10-22), kein Radar
+/// (2026-11-20); die Route öffnet Apple Karten.
 struct ExploreView: View {
-    /// Leipzig mit Umland, wie LEIPZIG_BOUNDS der Web-App (Brehna bis Lucka).
-    private static let leipzig = MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 51.33, longitude: 12.38),
-        span: MKCoordinateSpan(latitudeDelta: 0.46, longitudeDelta: 0.36)
+    /// Nur im Simulator ohne Login (-uiPreviewExplore): Beispieldaten statt Server.
+    var sample: [PartySummary]?
+
+    /// Start: Innenstadt, damit die Foto-Pins nicht übereinander liegen; Umland per Zoom.
+    private static let city = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 51.338, longitude: 12.375),
+        span: MKCoordinateSpan(latitudeDelta: 0.11, longitudeDelta: 0.09)
     )
 
-    @State private var position: MapCameraPosition = .region(leipzig)
+    @State private var position: MapCameraPosition = .region(city)
+    @State private var span = city.span
     @State private var parties: [PartySummary] = []
+    @State private var saved: Set<UUID> = []
     @State private var selected: PartySummary?
+    /// Aufgefächerter Stapel; zeigt unten den Ort.
+    @State private var openVenue: ExploreVenue?
+    /// Party, die das Orts-Sheet beim Schließen öffnen soll.
+    @State private var pendingOpen: PartySummary?
     @Namespace private var zoom
     @State private var loadFailed = false
     @State private var isLoading = true
     @State private var day: Date?
     @State private var filter = PartyFilter()
 
-    private var shown: [PartySummary] { filter.apply(parties).on(day) }
+    private var shown: [PartySummary] { filter.apply(parties).on(day).sorted { $0.eventDate < $1.eventDate } }
+    private var venues: [ExploreVenue] { ExploreVenue.group(shown) }
     @Environment(PartyFeed.self) private var feed
 
     var body: some View {
         Map(position: $position) {
-            ForEach(shown) { party in
-                Annotation(party.title, coordinate: party.coordinate, anchor: .center) {
-                    Button {
-                        selected = party
-                    } label: {
-                        PartyCircle(url: party.imageURL)
-                    }
-                    .buttonStyle(.plain)
-                    // Die Party öffnet sich aus ihrem Kreis auf der Karte.
-                    .zoomSource(party.id, in: zoom, cornerRadius: 23)
-                    .accessibilityLabel(party.title)
+            ForEach(venues) { venue in
+                Annotation(venue.name, coordinate: venue.coordinate, anchor: .bottom) {
+                    pin(venue)
                 }
                 .annotationTitles(.hidden)
             }
@@ -45,46 +49,29 @@ struct ExploreView: View {
         .mapControls {
             MapCompass()
         }
-        // Apples Karten-Hinweis muss sichtbar bleiben und sitzt immer unten links. Der
-        // Abstand rückt ihn bündig unter die linke Kante der Tab-Leiste statt in die Ecke.
+        .onMapCameraChange(frequency: .onEnd) { context in
+            span = context.region.span
+        }
         .safeAreaPadding(.horizontal, 12)
+        // Apples Karten-Hinweis bleibt über der Leiste unten sichtbar.
+        .safeAreaPadding(.bottom, BottomBar.clearance)
         .ignoresSafeArea()
-        .overlay(alignment: .top) {
-            VStack(spacing: 0) {
-                PartyFilterBar(filter: $filter, day: $day)
-                if isLoading && parties.isEmpty {
-                    ProgressView()
-                        .padding(10)
-                        .glassEffect(.regular, in: Circle())
-                        .padding(.top, 8)
-                } else if !loadFailed && parties.isEmpty {
-                    Text("Gerade keine Partys in Leipzig")
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .glassEffect(.regular, in: Capsule())
-                        .padding(.top, 8)
-                } else if !loadFailed && shown.isEmpty {
-                    Text(filter.isActive ? "Keine Party passt zu deinem Filter" : "An diesem Tag gibt es keine Party")
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .glassEffect(.regular, in: Capsule())
-                        .padding(.top, 8)
+        .overlay(alignment: .top) { status }
+        .motion(.snappy, value: openVenue?.id)
+        .sheet(item: $openVenue, onDismiss: venueClosed) { venue in
+            ExploreVenueSheet(
+                venue: venue,
+                saved: saved,
+                toggleSave: { party in Task { await toggleSave(party) } },
+                open: { party in
+                    pendingOpen = party
+                    openVenue = nil
                 }
-                if loadFailed {
-                    Button("Partys konnten nicht geladen werden. Nochmal versuchen") {
-                        Task { await load() }
-                    }
-                    .font(.footnote)
-                    .buttonStyle(.glass)
-                    .padding(.top, 8)
-                }
-            }
-            // Hinweise unter der Filterleiste blenden ein und aus statt zu springen.
-            .motion(value: isLoading)
-            .motion(value: loadFailed)
-            .motion(value: shown.map(\.id))
+            )
+            .presentationDetents([.height(360), .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: .height(360)))
+            .presentationDragIndicator(.visible)
+            .withoutTabBarClearance()
         }
         .fullScreenCover(item: $selected) { party in
             PartyDetailView(partyID: party.id) { feed.changed() }
@@ -93,7 +80,97 @@ struct ExploreView: View {
         .task(id: feed.version) { await load() }
     }
 
+    // MARK: Pins
+
+    @ViewBuilder
+    private func pin(_ venue: ExploreVenue) -> some View {
+        if openVenue?.id == venue.id {
+            ExploreFan(venue: venue) { party in
+                pendingOpen = party
+                openVenue = nil
+            }
+        } else {
+            Button {
+                if venue.isStack {
+                    openVenue = venue
+                    move(to: venue.coordinate, sheetOpen: true)
+                } else {
+                    selected = venue.first
+                }
+            } label: {
+                ExplorePin(venue: venue)
+            }
+            .buttonStyle(.plain)
+            .opacity(openVenue == nil ? 1 : 0.35)
+        }
+    }
+
+    /// Bewegt die Karte auf den Ort, ohne den Zoom zu ändern. Mit offenem Sheet steht der Ort
+    /// im oberen Teil, damit der Fächer nicht verdeckt ist.
+    private func move(to coordinate: CLLocationCoordinate2D, sheetOpen: Bool = false) {
+        var center = coordinate
+        if sheetOpen { center.latitude -= span.latitudeDelta * 0.18 }
+        withAnimation(.smooth) {
+            position = .region(MKCoordinateRegion(center: center, span: span))
+        }
+    }
+
+    // MARK: Hinweise oben
+
+    private var status: some View {
+        VStack(spacing: 0) {
+            PartyFilterBar(filter: $filter, day: $day)
+            if isLoading && parties.isEmpty {
+                ProgressView()
+                    .padding(10)
+                    .glassEffect(.regular, in: Circle())
+                    .padding(.top, 8)
+            } else if !loadFailed && parties.isEmpty {
+                hint("Gerade keine Partys in Leipzig")
+            } else if !loadFailed && shown.isEmpty {
+                hint(filter.isActive ? "Keine Party passt zu deinem Filter" : "An diesem Tag gibt es keine Party")
+            }
+            if loadFailed {
+                Button("Partys konnten nicht geladen werden. Nochmal versuchen") {
+                    Task { await load() }
+                }
+                .font(.footnote)
+                .buttonStyle(.glass)
+                .padding(.top, 8)
+            }
+        }
+        // Hinweise unter der Filterleiste blenden ein und aus statt zu springen.
+        .motion(value: isLoading)
+        .motion(value: loadFailed)
+        .motion(value: shown.map(\.id))
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .glassEffect(.regular, in: Capsule())
+            .padding(.top, 8)
+    }
+
+    // MARK: Daten
+
+    private func venueClosed() {
+        if let party = pendingOpen {
+            pendingOpen = nil
+            selected = party
+        }
+    }
+
     private func load() async {
+        #if DEBUG
+        if let sample {
+            parties = sample
+            isLoading = false
+            return
+        }
+        #endif
         isLoading = true
         defer { isLoading = false }
         do {
@@ -102,23 +179,21 @@ struct ExploreView: View {
         } catch {
             loadFailed = true
         }
+        if let list = try? await SavedParties.list() { saved = Set(list.map(\.id)) }
     }
-}
 
-/// Der runde Party-Kreis auf der Karte: Bild mit dünnem dunklem Rand, alle gleich groß.
-private struct PartyCircle: View {
-    let url: URL?
-
-    var body: some View {
-        AsyncImage(url: url) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Color.appPlaceholder
+    private func toggleSave(_ party: PartySummary) async {
+        let wasSaved = saved.contains(party.id)
+        withAnimation(.snappy) {
+            if wasSaved { saved.remove(party.id) } else { saved.insert(party.id) }
         }
-        .frame(width: 46, height: 46)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Color.black.opacity(0.8), lineWidth: 2))
-        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-        .contentShape(Circle())
+        if sample != nil { return }
+        do {
+            if wasSaved { try await SavedParties.remove(party.id) } else { try await SavedParties.save(party.id) }
+        } catch {
+            withAnimation(.snappy) {
+                if wasSaved { saved.insert(party.id) } else { saved.remove(party.id) }
+            }
+        }
     }
 }

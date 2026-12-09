@@ -27,6 +27,11 @@ struct RootView: View {
                 .environment(ProfileStore())
                 .environment(PartyFeed())
                 .profileNotice(force: true)
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewExplore") {
+            ExploreView(sample: PartySummary.exploreSamples())
+                .environment(ProfileStore())
+                .environment(PartyFeed())
+                .overlay(alignment: .bottom) { BottomBar(selection: .constant(.explore), onCreated: { _ in }) }
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewParties") {
             PartiesView(openProfile: {}, sample: PartySummary.samples())
                 .environment(ProfileStore())
