@@ -1,17 +1,19 @@
 import Supabase
 import SwiftUI
 
-/// Profil-Tab (Mockups Arthur 2026-12-07): oben News, Name und Einstellungen; darunter Bild und
-/// die Zähler Friends, Attended, Hosted; `Bearbeiten` und Teilen; dann vier Tabs: Partys, bei
-/// denen man dabei ist, eigene Partys, gemerkte Partys und (später) Chats.
+/// Profil-Tab, Variante C1 (Mockup Arthur 2026-12-09): oben News und Einstellungen; darunter
+/// Profilbild, Name, die Zähler Friends, Attended, Hosted, `Bearbeiten` und Teilen;
+/// dann vier Kacheln (Dabei, Meine, Gemerkt, Chats), die je ein Sheet öffnen, und die
+/// Erinnerungen an vergangene Partys.
 struct ProfileView: View {
     enum Sheet: String, Identifiable {
-        case news, settings, edit, admin
+        case news, settings, edit, admin, going, hosting, saved, chats, memories
         var id: String { rawValue }
     }
 
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
+    @Environment(\.colorScheme) private var colorScheme
     /// Nur im Simulator ohne Login (-uiPreviewProfile): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
@@ -23,11 +25,16 @@ struct ProfileView: View {
         #endif
     }
 
-    @State private var tab: ProfileTab = .going
     @State private var stats: PublicProfile?
     @State private var going: [PartySummary] = []
     @State private var hosting: [PartySummary] = []
     @State private var saved: [PartySummary] = []
+    @State private var memories: [PartySummary] = []
+    @State private var hostedIDs: Set<UUID> = []
+    @State private var unread = 0
+    /// Party, die ein Listen-Sheet beim Schließen öffnen soll.
+    @State private var pendingOpen: PartySummary?
+    @State private var opened: OpenedParty?
     @State private var newsCount = 0
     @State private var hasLoaded = false
     @State private var sheet: Sheet?
@@ -37,31 +44,33 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 0) {
                     header
-                    ProfileStatsRow(
+                    ProfileHead(
                         avatarURL: profile.profile?.avatarURL,
-                        avatarColor: profile.profile?.avatarColor ?? "#C4C4C6",
+                        avatarColor: avatarColor,
                         initials: profile.initials,
+                        name: profile.fullName,
                         friends: stats?.friendsCount,
                         attended: stats?.attendedCount,
                         hosted: stats?.hostedCount,
                         openFriends: route { .friends($0) },
                         openAttended: route { .parties($0, .attended) },
-                        openHosted: route { .parties($0, .hosted) }
+                        openHosted: route { .parties($0, .hosted) },
+                        edit: { sheet = .edit },
+                        user: profile.userID
                     )
-                    ProfileActionRow(title: "Bearbeiten", action: { sheet = .edit }) {
-                        if let id = profile.userID { ShareProfileButton(user: id) }
+                    tiles.padding(.top, 22)
+                    if !memories.isEmpty {
+                        MemoriesSection(parties: memories, hostedIDs: hostedIDs, open: { openDirect($0, row: "profile-memories") },
+                                        showAll: { sheet = .memories })
+                            .padding(.top, 28)
                     }
-                    ProfileTabBar(selection: $tab)
-                        .padding(.top, 8)
-                    tabContent
-                        .frame(maxWidth: .infinity)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 24)
-                .motion(.snappy, value: tab)
-                .motion(value: going.map(\.id) + hosting.map(\.id) + saved.map(\.id))
+                .background(alignment: .top) { glow }
+                .motion(value: memories.map(\.id))
             }
             .background(Color.appBackground)
             .refreshable { await load() }
@@ -73,16 +82,25 @@ struct ProfileView: View {
         }
         .environment(\.zoomNamespace, zoom)
         .task(id: feed.version) { await load() }
-        .sheet(item: $sheet) { sheet in
+        .sheet(item: $sheet, onDismiss: sheetDismissed) { sheet in
             Group {
                 switch sheet {
                 case .news: NewsView()
                 case .settings: SettingsSheet(openAdmin: { openAdmin() })
                 case .edit: EditProfileSheet()
                 case .admin: AdminView()
+                case .going: list("Dabei", going)
+                case .hosting: list("Meine Parties", hosting)
+                case .saved: list("Gemerkt", saved)
+                case .memories: list("Erinnerungen", memories)
+                case .chats: ChatsSheet(sample: sampleInbox)
                 }
             }
             .withoutTabBarClearance()
+        }
+        .fullScreenCover(item: $opened) { opened in
+            PartyDetailView(partyID: opened.party.id) { feed.changed() }
+                .zoomDestination(opened.id, in: zoom)
         }
         // Über die Mitteilung des Agents kann das vor dem Profil ankommen, darum auch isAdmin beobachten.
         .onChange(of: profile.showAdmin, initial: true) { openAdminIfAsked() }
@@ -95,38 +113,90 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: Tabs
+    // MARK: Kacheln
 
-    @ViewBuilder
-    private var tabContent: some View {
-        switch tab {
-        case .going:
-            if going.isEmpty {
-                empty("Noch keine Partys", icon: "ticket", text: "Partys, bei denen du dabei bist, stehen hier.")
+    private var tiles: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ProfileTile(title: "Dabei", subtitle: ProfileTile.count(going.count), icon: "ticket.fill",
+                        color: .green) { sheet = .going }
+            ProfileTile(title: "Meine", subtitle: ProfileTile.count(hosting.count), icon: "crown.fill",
+                        color: .orange) { sheet = .hosting }
+            ProfileTile(title: "Gemerkt", subtitle: ProfileTile.count(saved.count), icon: "star.fill",
+                        color: .yellow, iconColor: .black) { sheet = .saved }
+            ProfileTile(title: "Chats", subtitle: unread > 0 ? "\(unread) neu" : "Gespräche",
+                        icon: "bubble.left.and.bubble.right.fill", color: .blue, badge: unread) { sheet = .chats }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// Eine Liste als Kalenderblätter, wie die Kategorien auf der Partys-Seite.
+    private func list(_ title: String, _ parties: [PartySummary]) -> some View {
+        Group {
+            if parties.isEmpty {
+                NavigationStack {
+                    ContentUnavailableView(emptyTitle(title), systemImage: "calendar", description: Text(emptyText(title)))
+                        .navigationTitle(title)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button { sheet = nil } label: { Image(systemName: "xmark") }
+                                    .accessibilityLabel("Schließen")
+                            }
+                        }
+                }
             } else {
-                WidePartyList(parties: going, row: "profile-going")
+                CategoryPartiesSheet(
+                    category: PartyCategory(id: title, name: title, icon: "calendar", color: .accentColor, parties: parties),
+                    saved: Set(saved.map(\.id)),
+                    toggleSave: { party in Task { await toggleSave(party) } },
+                    open: { pendingOpen = $0 }
+                )
             }
-        case .hosting:
-            if hosting.isEmpty {
-                empty("Keine eigene Party", icon: "crown", text: "Partys, die du hostest, stehen hier.")
-            } else {
-                WidePartyList(parties: hosting, row: "profile-hosting")
-            }
-        case .saved:
-            if saved.isEmpty {
-                empty("Nichts gemerkt", icon: "star", text: "Tippe in einer Party auf den Stern, um sie dir zu merken.")
-            } else {
-                WidePartyList(parties: saved, row: "profile-saved", unsave: { party in Task { await unsave(party) } })
-            }
-        case .chats:
-            ChatsInbox(sample: sampleInbox)
         }
     }
 
-    private func empty(_ title: String, icon: String, text: String) -> some View {
-        ContentUnavailableView(title, systemImage: icon, description: Text(text))
-        .padding(.top, 12)
-        .opacity(hasLoaded ? 1 : 0)
+    private func emptyTitle(_ list: String) -> String {
+        switch list {
+        case "Dabei": "Noch keine Partys"
+        case "Meine Parties": "Keine eigene Party"
+        case "Gemerkt": "Nichts gemerkt"
+        default: "Noch keine Erinnerungen"
+        }
+    }
+
+    private func emptyText(_ list: String) -> String {
+        switch list {
+        case "Dabei": "Partys, bei denen du dabei bist, stehen hier."
+        case "Meine Parties": "Partys, die du hostest, stehen hier."
+        case "Gemerkt": "Tippe in einer Party auf den Stern, um sie dir zu merken."
+        default: "Partys, bei denen du warst, stehen hier."
+        }
+    }
+
+    /// Nach einem Listen-Sheet: die gewählte Party öffnen; nach dem Chat-Sheet Ungelesene neu zählen.
+    private func sheetDismissed() {
+        if let party = pendingOpen {
+            pendingOpen = nil
+            opened = OpenedParty(party: party, row: "profile-list")
+        }
+        Task { await loadUnread() }
+    }
+
+    private func openDirect(_ party: PartySummary, row: String) {
+        opened = OpenedParty(party: party, row: row)
+    }
+
+    private var avatarColor: String { profile.profile?.avatarColor ?? "#C4C4C6" }
+
+    /// Leichter Schein in der Farbe des Profilbilds hinter dem Kopf, nur im Dunkeln.
+    @ViewBuilder
+    private var glow: some View {
+        if colorScheme == .dark {
+            RadialGradient(colors: [Color(hexString: avatarColor).opacity(0.35), .clear],
+                           center: .init(x: 0.5, y: 0.18), startRadius: 0, endRadius: 280)
+                .frame(height: 520)
+                .padding(.top, -120)
+                .allowsHitTesting(false)
+        }
     }
 
     // MARK: Daten
@@ -136,7 +206,7 @@ struct ProfileView: View {
         return { pushed = make(id) }
     }
 
-    /// Oberste Zeile im Scrollbereich: News links, Name in der Mitte, Einstellungen rechts.
+    /// Oberste Zeile im Scrollbereich: News links, Einstellungen rechts; der Name steht groß darunter.
     private var header: some View {
         HStack {
             Button { sheet = .news } label: {
@@ -156,10 +226,6 @@ struct ProfileView: View {
                     }
             }
             .accessibilityLabel(newsCount > 0 ? "News, \(newsCount) neu" : "News")
-            Spacer(minLength: 8)
-            Text(profile.fullName)
-                .font(.headline)
-                .lineLimit(1)
             Spacer(minLength: 8)
             Button { sheet = .settings } label: { headerIcon("gearshape") }
                 .accessibilityLabel("Einstellungen")
@@ -184,6 +250,9 @@ struct ProfileView: View {
             going = sample.filter { $0.myStatus != nil }
             hosting = sample.filter { $0.hostFirstname == "Arthur" }
             saved = Array(sample.prefix(2))
+            memories = PartySummary.pastSamples()
+            hostedIDs = Set(memories.suffix(1).map(\.id))
+            unread = sampleInbox?.reduce(0) { $0 + $1.unreadCount } ?? 0
             newsCount = 2
             hasLoaded = true
             return
@@ -196,11 +265,27 @@ struct ProfileView: View {
         async let savedList = try? SavedParties.list()
         async let friendRequests = try? Friends.requests()
         async let joinRequests = try? Friends.joinRequests()
+        async let attendedList = try? Friends.parties(of: id, list: .attended)
+        async let hostedList = try? Friends.parties(of: id, list: .hosted)
+        async let inbox = try? DirectMessages.inbox()
 
         if let loaded = await head { stats = loaded }
         if let mine = await mine { going = mine.filter { $0.myStatus != "not_going" } }
         if let hosted = await hosted { hosting = hosted }
         if let savedList = await savedList { saved = savedList }
+        let attendedPast = await attendedList
+        let hostedPast = await hostedList
+        if attendedPast != nil || hostedPast != nil {
+            let now = Date()
+            let all = (attendedPast ?? []) + (hostedPast ?? [])
+            var seen = Set<UUID>()
+            memories = all
+                .filter { ($0.endsAt ?? $0.eventDate.addingTimeInterval(6 * 3600)) < now }
+                .filter { seen.insert($0.id).inserted }
+                .sorted { $0.eventDate > $1.eventDate }
+            hostedIDs = Set((hostedPast ?? []).map(\.id))
+        }
+        if let inbox = await inbox { unread = inbox.reduce(0) { $0 + $1.unreadCount } }
         let friendCount = await friendRequests?.count
         let joinCount = await joinRequests?.count
         if friendCount != nil || joinCount != nil {
@@ -209,10 +294,20 @@ struct ProfileView: View {
         hasLoaded = true
     }
 
-    private func unsave(_ party: PartySummary) async {
-        withAnimation { saved.removeAll { $0.id == party.id } }
+    private func loadUnread() async {
+        guard sample == nil, let inbox = try? await DirectMessages.inbox() else { return }
+        unread = inbox.reduce(0) { $0 + $1.unreadCount }
+    }
+
+    /// Stern in einer Liste: sofort umschalten, bei Fehler neu laden.
+    private func toggleSave(_ party: PartySummary) async {
+        let wasSaved = saved.contains { $0.id == party.id }
+        withAnimation(.snappy) {
+            if wasSaved { saved.removeAll { $0.id == party.id } } else { saved.append(party) }
+        }
+        if sample != nil { return }
         do {
-            try await SavedParties.remove(party.id)
+            if wasSaved { try await SavedParties.remove(party.id) } else { try await SavedParties.save(party.id) }
             feed.changed()
         } catch {
             await load()

@@ -25,6 +25,16 @@ struct PartiesView: View {
     @Namespace private var zoom
     @State private var filter = PartyFilter()
     @State private var day: Date?
+    @State private var saved: Set<UUID> = []
+    @State private var nextChat: ChatSummary?
+    @State private var showSearch = false
+    /// Aus der Suche gewählt: öffnet, sobald die Suche zu ist.
+    @State private var searchPick: PartySummary?
+    @State private var openCategory: PartyCategory?
+    @State private var hostStats: [UUID: HostStats] = [:]
+    /// Bild und Farbe der nächsten Party: die Seite trägt oben ihre Farbe (wie das Detail).
+    @State private var pageHero = PartyHero()
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ScrollView {
@@ -59,10 +69,37 @@ struct PartiesView: View {
             .motion(value: isLoading)
             .motion(.snappy, value: day)
             .motion(.snappy, value: filter)
+            // Scrollt mit dem Inhalt, wie die Farbe im Detail.
+            .background(alignment: .top) { pageTint }
         }
         .background(Color.appBackground)
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
+        .task(id: nextParty?.id) {
+            await pageHero.load(nextParty?.imageURL)
+            await loadNextChat()
+        }
+        .task(id: [feed.version.hashValue] + hosting.map(\.id.hashValue)) { await loadHostStats() }
+        .task(id: friendCandidates.map(\.id)) {
+            for party in friendCandidates { FriendsGoing.shared.want(party.id) }
+        }
+        .sheet(isPresented: $showSearch, onDismiss: {
+            if let searchPick { selected = OpenedParty(party: searchPick, row: "Search") }
+            searchPick = nil
+        }) {
+            PartySearchSheet(parties: allParties) { searchPick = $0 }
+        }
+        .sheet(item: $openCategory, onDismiss: {
+            if let searchPick { selected = OpenedParty(party: searchPick, row: "Category") }
+            searchPick = nil
+        }) { category in
+            CategoryPartiesSheet(
+                category: category,
+                saved: saved,
+                toggleSave: { party in Task { await toggleSave(party) } },
+                open: { searchPick = $0 }
+            )
+        }
         .environment(\.zoomNamespace, zoom)
         .createPartySheet(isPresented: $showCreate, from: ZoomSource.createCard, in: zoom, onCreated: onCreated)
         .fullScreenCover(item: $selected) { opened in
@@ -77,6 +114,15 @@ struct PartiesView: View {
         HStack(alignment: .center, spacing: 12) {
             Text("Parties").font(.largeTitle.bold())
             Spacer()
+            Button { showSearch = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color(.label))
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Suchen")
             Button(action: openProfile) {
                 AvatarView(
                     url: profile.profile?.avatarURL,
@@ -100,51 +146,58 @@ struct PartiesView: View {
         let open: (String) -> (PartySummary) -> Void = { row in { selected = OpenedParty(party: $0, row: row) } }
 
         if let next = nextParty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionTitle(text: "Deine nächste Party")
-                Button { open("Next")(next) } label: {
-                    PhotoCard(
-                        party: next,
-                        ratio: 1.8,
-                        cornerRadius: 24,
-                        blurFrom: 0.3,
-                        subtitle: "\(next.hostName) · \(PartyFormat.dayAndTime(next.eventDate, allDay: next.isAllDay ?? false))",
-                        // Schrift wie bei Upcoming (Arthur 2026-12-05).
-                        trailingLabel: PartyFormat.countdown(next.eventDate)
-                    )
+            NextPartyCard(
+                party: next,
+                unread: nextChat?.unreadCount ?? 0,
+                canChat: nextChat?.canChat ?? false,
+                open: { open("Next")(next) },
+                openChat: {
+                    DeepLinkRouter.shared.chatToOpen = next.id
+                    open("Next")(next)
                 }
-                .buttonStyle(.plain)
-                .zoomSource(ZoomSource(row: "Next", party: next.id), in: zoom, cornerRadius: 24)
-                .padding(.horizontal, 20)
-            }
+            )
         }
 
-        if !shownUpcoming.isEmpty {
-            CardRow(title: "Upcoming", parties: shownUpcoming, open: open("Upcoming")) { party in
-                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
-            }
+        if !friendParties.isEmpty {
+            FriendsGoingSection(parties: friendParties, open: open("Friends"))
+        }
+
+        let upcomingList = shownUpcoming.filter { $0.id != nextParty?.id && $0.eventDate > .now.addingTimeInterval(-6 * 3600) }
+        if !upcomingList.isEmpty {
+            UpcomingSection(
+                parties: Array(upcomingList.prefix(5)),
+                saved: saved,
+                toggleSave: { party in Task { await toggleSave(party) } },
+                open: open("Upcoming"),
+                showAll: {
+                    openCategory = PartyCategory(id: "upcoming", name: "Upcoming", icon: "calendar", color: .accentColor,
+                                                 parties: upcomingList.sorted { $0.eventDate < $1.eventDate })
+                }
+            )
         }
 
         if let highlights {
             HighlightsSection(month: highlights.month, parties: highlights.parties, open: open("Highlights"))
         }
 
-        let clubs = shownUpcoming.filter { $0.category == "club" }
-        if !clubs.isEmpty {
-            CardRow(title: "Clubs", parties: clubs, open: open("Clubs")) { party in
-                PhotoCard(party: party, subtitle: party.organizer)
-            }
+        let categories = PartyCategory.all(from: shownUpcoming.filter { $0.eventDate > .now.addingTimeInterval(-6 * 3600) })
+        if !categories.isEmpty {
+            CategoriesSection(categories: categories) { openCategory = $0 }
         }
 
-        let privateParties = shownUpcoming.filter { !$0.isPublic }
-        if !privateParties.isEmpty {
-            CardRow(title: "Private Parties", parties: privateParties, open: open("Private Parties")) { party in
-                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
-            }
-        }
-
-        GoingRow(parties: shownGoing, filtering: isFiltering, open: open("Going"), explore: openExplore)
-        HostingRow(title: "Meine Parties", parties: shownHosting, filtering: isFiltering, open: open("Meine Parties"), create: { showCreate = true })
+        ZugesagtSection(
+            parties: shownGoing.sorted { $0.eventDate < $1.eventDate },
+            filtering: isFiltering,
+            open: open("Going"),
+            explore: openExplore
+        )
+        HostingSection(
+            parties: shownHosting.sorted { $0.eventDate < $1.eventDate },
+            stats: hostStats,
+            filtering: isFiltering,
+            open: open("Meine Parties"),
+            create: { showCreate = true }
+        )
     }
 
     // MARK: Daten
@@ -174,6 +227,91 @@ struct PartiesView: View {
 
     private var isFiltering: Bool { filter.isActive || day != nil }
 
+    /// Alles, was die Seite kennt, ohne Doppelte (für die Suche).
+    private var allParties: [PartySummary] {
+        var seen = Set<UUID>()
+        return (upcoming + going + hosting).filter { seen.insert($0.id).inserted }
+    }
+
+    /// Kommende Partys außer der nächsten, bei denen Freunde zugesagt haben könnten.
+    private var friendCandidates: [PartySummary] {
+        var seen: Set<UUID> = [nextParty?.id].compactMap { $0 }.reduce(into: []) { $0.insert($1) }
+        return (shownUpcoming + shownGoing)
+            .filter { $0.eventDate > .now.addingTimeInterval(-6 * 3600) && $0.hostID != profile.userID }
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.eventDate < $1.eventDate }
+    }
+
+    /// `Deine Freunde gehen hin`: nur Partys, bei denen der Server Freunde gemeldet hat.
+    private var friendParties: [PartySummary] {
+        Array(friendCandidates.filter { !FriendsGoing.shared.friends(at: $0.id).isEmpty }.prefix(10))
+    }
+
+    /// Oben die Farbe der nächsten Party, die nach unten in die Seite ausläuft (nur dunkel,
+    /// hell bleibt die Seite ruhig grau).
+    @ViewBuilder
+    private var pageTint: some View {
+        if colorScheme == .dark, nextParty != nil, let color = pageHero.color {
+            LinearGradient(stops: [
+                .init(color: color, location: 0),
+                .init(color: color, location: 0.2),
+                .init(color: Color.appBackground, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            .frame(height: 760)
+            .padding(.top, -200)
+            .transition(.opacity)
+        }
+    }
+
+    /// Zahlen für die Ring-Karten unter `Meine Parties`, alle eigenen Partys parallel.
+    private func loadHostStats() async {
+        #if DEBUG
+        if sample != nil {
+            hostStats = Dictionary(uniqueKeysWithValues: hosting.map { ($0.id, HostStats(going: 12, maxGuests: 20, requests: 3)) })
+            return
+        }
+        #endif
+        let ids = hosting.map(\.id)
+        let loaded = await withTaskGroup(of: (UUID, HostStats).self) { group in
+            for id in ids { group.addTask { (id, await HostStats.load(id)) } }
+            var result: [UUID: HostStats] = [:]
+            for await (id, stats) in group { result[id] = stats }
+            return result
+        }
+        hostStats = loaded
+    }
+
+    private func loadNextChat() async {
+        guard let next = nextParty else { nextChat = nil; return }
+        #if DEBUG
+        if sample != nil {
+            nextChat = ChatSummary(canChat: true, lastFirstname: nil, lastBody: nil, lastAt: nil, unreadCount: 3, muted: false)
+            return
+        }
+        #endif
+        nextChat = try? await supabase.rpc("get_chat_summary", params: ["p_event_id": next.id]).single().execute().value
+    }
+
+    /// Stern unter Upcoming: sofort umschalten, dann speichern; bei Fehler zurück.
+    private func toggleSave(_ party: PartySummary) async {
+        let wasSaved = saved.contains(party.id)
+        withAnimation(.snappy) {
+            if wasSaved { saved.remove(party.id) } else { saved.insert(party.id) }
+        }
+        if sample != nil { return }
+        do {
+            if wasSaved {
+                try await SavedParties.remove(party.id)
+            } else {
+                try await SavedParties.save(party.id)
+            }
+        } catch {
+            withAnimation(.snappy) {
+                if wasSaved { saved.insert(party.id) } else { saved.remove(party.id) }
+            }
+        }
+    }
+
     private func load() async {
         if let sample {
             upcoming = sample
@@ -188,7 +326,9 @@ struct PartiesView: View {
             async let explore: [PartySummary] = supabase.rpc("get_explore_parties").execute().value
             async let mine: [PartySummary] = supabase.rpc("get_my_parties").execute().value
             async let hosted: [PartySummary] = supabase.rpc("get_hosting_parties").execute().value
+            async let savedList = try? SavedParties.list()
             (upcoming, going, hosting) = try await (explore, mine, hosted)
+            if let savedList = await savedList { saved = Set(savedList.map(\.id)) }
             loadFailed = false
         } catch {
             loadFailed = true

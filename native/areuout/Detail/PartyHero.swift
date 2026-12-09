@@ -13,9 +13,10 @@ final class PartyHero {
 
     func load(_ url: URL?) async {
         guard let url, url != loadedURL else { return }
-        loadedURL = url
+        // Erst nach dem Laden merken: wird die Aufgabe abgebrochen, versucht es der nächste Aufruf.
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let loaded = UIImage(data: data) else { return }
+        loadedURL = url
         await use(loaded)
     }
 
