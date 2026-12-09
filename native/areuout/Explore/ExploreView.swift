@@ -26,7 +26,6 @@ struct ExploreView: View {
     @State private var openVenue: ExploreVenue?
     /// Party, die das Orts-Sheet beim Schließen öffnen soll.
     @State private var pendingOpen: PartySummary?
-    @Namespace private var zoom
     @State private var loadFailed = false
     @State private var isLoading = true
     @State private var day: Date?
@@ -74,8 +73,9 @@ struct ExploreView: View {
             .withoutTabBarClearance()
         }
         .fullScreenCover(item: $selected) { party in
+            // Ohne Zoom: auf der Karte gibt es keine Quelle, sonst ließe sich die Seite
+            // seitwärts ziehen (Arthur 2026-12-09). Kommt wie ein Sheet von unten.
             PartyDetailView(partyID: party.id) { feed.changed() }
-                .zoomDestination(party.id, in: zoom)
         }
         .task(id: feed.version) { await load() }
     }
