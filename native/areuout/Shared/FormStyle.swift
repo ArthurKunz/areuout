@@ -43,15 +43,18 @@ struct UsernameField: View {
     let email: String
 
     var body: some View {
+        // Unsichtbar (Arthur 2026-12-10: E-Mail und Passwort auf getrennten Seiten), aber im
+        // Bildschirm vorhanden, damit AutoFill weiß, zu welchem Konto das Passwort gehört.
+        // Nicht .hidden und nicht .disabled: beides übergeht AutoFill.
         TextField("Email", text: .constant(email))
-            .multilineTextAlignment(.center)
             .textContentType(.username)
             .keyboardType(.emailAddress)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .foregroundStyle(Color(.secondaryLabel))
-            .disabled(true)
-            .capsuleField()
+            .allowsHitTesting(false)
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
+            .accessibilityHidden(true)
     }
 }
 
