@@ -8,7 +8,10 @@ import Foundation
 /// dann zeigt die Seite schon die volle Adresse.
 enum PartyCalendar {
     enum Failure: Error {
-        case noAccess
+        /// Früher abgelehnt: iOS fragt nicht nochmal, nur die Einstellungen helfen.
+        case deniedBefore
+        /// Gerade in der iOS-Abfrage abgelehnt: still hinnehmen.
+        case declined
     }
 
     /// Ohne Ende rechnet der Eintrag mit drei Stunden, damit er im Kalender sichtbar ist.
@@ -30,8 +33,13 @@ enum PartyCalendar {
     }
 
     static func add(_ party: PartyDetail) async throws {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .denied, .restricted: throw Failure.deniedBefore
+        default: break
+        }
+        // Noch nicht entschieden: iOS zeigt hier die Abfrage direkt in der App.
         let store = EKEventStore()
-        guard try await store.requestWriteOnlyAccessToEvents() else { throw Failure.noAccess }
+        guard try await store.requestWriteOnlyAccessToEvents() else { throw Failure.declined }
 
         let event = EKEvent(eventStore: store)
         event.calendar = store.defaultCalendarForNewEvents

@@ -32,6 +32,7 @@ struct ProfileView: View {
     @State private var memories: [PartySummary] = []
     @State private var hostedIDs: Set<UUID> = []
     @State private var unread = 0
+    @State private var chatCount = 0
     /// Party, die ein Listen-Sheet beim Schließen öffnen soll.
     @State private var pendingOpen: PartySummary?
     @State private var opened: OpenedParty?
@@ -129,7 +130,7 @@ struct ProfileView: View {
                         color: .orange) { sheet = .hosting }
             ProfileTile(title: "Gemerkt", subtitle: ProfileTile.count(saved.count), icon: "star.fill",
                         color: .yellow, iconColor: .black) { sheet = .saved }
-            ProfileTile(title: "Chats", subtitle: unread > 0 ? "\(unread) neu" : "Gespräche",
+            ProfileTile(title: "Chats", subtitle: chatCount == 1 ? "1 Chat" : "\(chatCount) Chats",
                         icon: "bubble.left.and.bubble.right.fill", color: .blue, badge: unread) { sheet = .chats }
         }
         .padding(.horizontal, 16)
@@ -259,6 +260,7 @@ struct ProfileView: View {
             memories = PartySummary.pastSamples()
             hostedIDs = Set(memories.suffix(1).map(\.id))
             unread = sampleInbox?.reduce(0) { $0 + $1.unreadCount } ?? 0
+            chatCount = sampleInbox?.count ?? 0
             newsCount = 2
             hasLoaded = true
             return
@@ -291,7 +293,10 @@ struct ProfileView: View {
                 .sorted { $0.eventDate > $1.eventDate }
             hostedIDs = Set((hostedPast ?? []).map(\.id))
         }
-        if let inbox = await inbox { unread = inbox.reduce(0) { $0 + $1.unreadCount } }
+        if let inbox = await inbox {
+            unread = inbox.reduce(0) { $0 + $1.unreadCount }
+            chatCount = inbox.count
+        }
         let friendCount = await friendRequests?.count
         let joinCount = await joinRequests?.count
         if friendCount != nil || joinCount != nil {
@@ -303,6 +308,7 @@ struct ProfileView: View {
     private func loadUnread() async {
         guard sample == nil, let inbox = try? await DirectMessages.inbox() else { return }
         unread = inbox.reduce(0) { $0 + $1.unreadCount }
+        chatCount = inbox.count
     }
 
     /// Stern in einer Liste: sofort umschalten, bei Fehler neu laden.

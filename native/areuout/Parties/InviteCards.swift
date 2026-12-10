@@ -424,6 +424,7 @@ struct HighlightInviteCard: View {
 
     private var facts: [String] {
         var result: [String] = []
+        // 0 € heißt "Kostenlos". Ohne Preis kein Label: der Preis ist dann unbekannt, nicht 0 (2026-12-10).
         if let price = party.price { result.append(PartyFormat.price(price)) }
         if let age = party.minAge { result.append("ab \(age)") }
         return result

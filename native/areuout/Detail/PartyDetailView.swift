@@ -22,6 +22,7 @@ struct PartyDetailView: View {
     @State private var notice: (title: String, message: String)?
     @State private var errorMessage: String?
     @State private var askCalendar = false
+    @State private var calendarDenied = false
     @State private var askBlockHost = false
     @State private var isBusy = false
     @State private var isAnswering = false
@@ -185,6 +186,15 @@ struct PartyDetailView: View {
             Button("Hinzufügen") { Task { await addToCalendar() } }
         } message: {
             Text("Titel, Uhrzeit und Ort der Party kommen in deinen Kalender.")
+        }
+        // iOS fragt nur einmal. Wurde schon abgelehnt, geht es nur noch über die Einstellungen.
+        .alert("Kalender erlauben", isPresented: $calendarDenied) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Einstellungen öffnen") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        } message: {
+            Text("Du hast areuout den Kalender bisher nicht erlaubt. Tippe auf Einstellungen öffnen und schalte Kalender ein.")
         }
         .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("Fertig") {}
@@ -723,8 +733,9 @@ struct PartyDetailView: View {
         do {
             try await PartyCalendar.add(detail)
             notice = ("Im Kalender", "Die Party steht jetzt in deinem Kalender.")
-        } catch PartyCalendar.Failure.noAccess {
-            errorMessage = "areuout darf nicht in deinen Kalender schreiben. Das kannst du in den Einstellungen unter areuout erlauben."
+        } catch PartyCalendar.Failure.deniedBefore {
+            calendarDenied = true
+        } catch PartyCalendar.Failure.declined {
         } catch {
             errorMessage = "Die Party konnte nicht in deinen Kalender eingetragen werden."
         }
