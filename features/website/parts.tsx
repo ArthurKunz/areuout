@@ -29,15 +29,6 @@ export function AppStoreBadge() {
   )
 }
 
-/** Kleine graue Kapsel über einer Überschrift. */
-export function Pill({ children, className = '', center = false }: { children: ReactNode; className?: string; center?: boolean }) {
-  return (
-    <span className={`inline-flex h-[30px] items-center rounded-full ${center ? 'self-center' : 'self-start'} ${className.includes('bg-') ? '' : 'bg-[#EBEBEE]'} px-4 text-[12px] font-medium uppercase tracking-[0.08em] ${className.includes('text-') ? '' : 'text-[#636366]'} ${className}`}>
-      {children}
-    </span>
-  )
-}
-
 function Arrow({ down = false }: { down?: boolean }) {
   return (
     <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
@@ -58,11 +49,10 @@ export function ArrowButton({ href, children, light = false, down = false }: { h
   )
 }
 
-/** Überschrift einer Rubrik: Kapsel, Titel, Unterzeile, zentriert. */
-export function SectionHead({ pill, title, text }: { pill: string; title: string; text?: string }) {
+/** Überschrift einer Rubrik: Titel und Unterzeile, zentriert. Ohne Label darüber. */
+export function SectionHead({ title, text }: { title: string; text?: string }) {
   return (
     <div className='mb-10 flex flex-col items-center gap-4 text-center md:mb-14'>
-      <Pill center>{pill}</Pill>
       <h2 className='m-0 text-[clamp(32px,3.6vw,52px)] leading-[1.05] font-medium tracking-[-0.035em]'>{title}</h2>
       {text ? <p className='m-0 max-w-[520px] text-[17px] leading-normal text-[#636366]'>{text}</p> : null}
     </div>

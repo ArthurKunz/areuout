@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import SwipeRow from '@/features/website/SwipeRow'
-import { ArrowButton, LogoTile, Pill, SectionHead, TwoTone } from '@/features/website/parts'
+import { ArrowButton, LogoTile, SectionHead, TwoTone } from '@/features/website/parts'
 
 // „Über uns“ (Arthur 2026-12-08). Vorlage: Artboard „Über uns“ auf dem Canvas
 // „areuout Website Mockups“.
@@ -30,7 +30,6 @@ export default function AboutPage() {
   return (
     <>
       <section className='mx-auto flex max-w-[980px] flex-col items-center gap-6 px-5 pt-16 pb-14 text-center md:px-8 md:pt-28 md:pb-[88px]'>
-        <Pill center>Über uns</Pill>
         <h1 className='m-0 text-[clamp(48px,6vw,84px)] leading-none font-semibold tracking-[-0.05em]'>
           <TwoTone lead='Gebaut in Leipzig.' rest='Für alle, die hier feiern.' />
         </h1>
@@ -44,7 +43,6 @@ export default function AboutPage() {
             <span className='text-[14px]'>Foto folgt</span>
           </div>
           <div className={`${tile} flex flex-[2_1_560px] flex-col justify-between gap-10 p-8 md:p-14`}>
-            <Pill className='bg-white'>Die Story</Pill>
             <div className='flex max-w-[640px] flex-col gap-[22px]'>
               <p className='m-0 text-[28px] leading-tight font-medium tracking-[-0.025em]'>
                 <TwoTone lead='Partys in Leipzig werden in Gruppenchats geplant.' rest='Wer kommt, wo genau, ab wann: alles verstreut über hunderte Nachrichten.' />
@@ -53,7 +51,7 @@ export default function AboutPage() {
               <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Deshalb habe ich areuout gebaut. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
             </div>
             <div className='flex items-center gap-3.5'>
-              <div className='flex size-11 items-center justify-center rounded-full bg-[#1E5CFF] text-[15px] font-semibold text-white'>AK</div>
+              <div className='flex size-11 items-center justify-center rounded-full bg-[#1D1D1F] text-[15px] font-semibold text-white'>AK</div>
               <div>
                 <p className='m-0 text-[15px] font-semibold'>Arthur Kunz</p>
                 <p className='m-0 text-[14px] text-[#636366]'>Gründer von areuout</p>
@@ -65,7 +63,7 @@ export default function AboutPage() {
 
       {/* Werte */}
       <section className={`${wrap} pt-24 md:pt-36`}>
-        <SectionHead pill='Wofür wir stehen' title='Eine App von hier, nicht von einem Konzern' />
+        <SectionHead title='Eine App von hier, nicht von einem Konzern' />
         <SwipeRow label='Wofür wir stehen' grid='md:grid md:grid-cols-3'>
           {VALUES.map((value) => (
             <div key={value.lead} className={`${tile} flex min-h-[260px] w-full flex-col justify-between gap-6 p-8`}>
@@ -83,7 +81,6 @@ export default function AboutPage() {
           <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/60' />
           <div className='relative flex min-h-[560px] flex-col justify-between gap-10 p-8 md:min-h-[600px] md:gap-12 md:p-14'>
             <div className='flex max-w-[640px] flex-col gap-[18px]'>
-              <Pill className='bg-white/15 text-white'>Wohin es geht</Pill>
               <h2 className='m-0 text-[clamp(34px,3.4vw,48px)] leading-[1.08] font-medium tracking-[-0.035em]'>
                 Leipzig zuerst. <span className='text-white/60'>Dann Schritt für Schritt weiter.</span>
               </h2>
@@ -91,7 +88,7 @@ export default function AboutPage() {
             <SwipeRow label='Roadmap' grid='md:grid md:grid-cols-3' bleed='-mx-8 px-8 scroll-px-8' dark>
               {ROADMAP.map((step) => (
                 <div key={step.when} className='flex w-full flex-col gap-2.5 rounded-[24px] border border-white/10 bg-black/35 p-6 shadow-[0_16px_40px_rgba(0,0,0,0.25)] backdrop-blur-2xl backdrop-saturate-150'>
-                  <span className='text-[13px] font-semibold text-[#6E93FF]'>{step.when}</span>
+                  <span className='text-[13px] font-semibold text-white/60'>{step.when}</span>
                   <span className='text-[20px] font-semibold tracking-[-0.015em]'>{step.title}</span>
                   <span className='text-[15px] leading-normal text-white/75'>{step.text}</span>
                 </div>
@@ -105,7 +102,6 @@ export default function AboutPage() {
       <section id='presse' className={`${wrap} scroll-mt-24 pt-24 md:pt-36`}>
         <div className={`${tile} flex flex-wrap items-center justify-between gap-12 p-8 md:p-14`}>
           <div className='flex max-w-[560px] flex-[1_1_420px] flex-col gap-[18px]'>
-            <Pill className='bg-white'>Presse</Pill>
             <h2 className='m-0 text-[36px] leading-[1.12] font-medium tracking-[-0.03em]'>
               <TwoTone lead='Du schreibst über areuout?' rest='Schreib uns an, und wir geben dir alles, was du brauchst.' />
             </h2>

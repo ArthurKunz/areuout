@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import SwipeRow from '@/features/website/SwipeRow'
 import Hero from '@/features/website/Hero'
-import { AppStoreBadge, ArrowButton, LogoTile, Pill, PhoneShot, SectionHead, TwoTone } from '@/features/website/parts'
+import { AppStoreBadge, ArrowButton, LogoTile, PhoneShot, SectionHead, TwoTone } from '@/features/website/parts'
 
 // Startseite der Website (Arthur 2026-12-08). Vorlage: „Startseite“ auf dem Canvas
 // „areuout Website Mockups“.
@@ -30,7 +30,7 @@ export default function HomePage() {
 
       {/* So funktioniert’s */}
       <section id='so' className={`${wrap} scroll-mt-24 pt-20 md:pt-24`}>
-        <SectionHead pill='So funktioniert’s' title='Finde deinen Abend' text='Alle Partys in Leipzig auf einer Karte. Ansehen, zusagen, hingehen.' />
+        <SectionHead title='Finde deinen Abend' text='Alle Partys in Leipzig auf einer Karte. Ansehen, zusagen, hingehen.' />
         <div className='flex flex-wrap gap-4'>
           <div className={`${tile} flex min-h-[560px] flex-[1_1_380px] flex-col md:min-h-[640px]`}>
             <div className='flex min-h-[340px] flex-1 items-end justify-center overflow-hidden pt-10 md:min-h-[380px]'>
@@ -56,7 +56,7 @@ export default function HomePage() {
                 </h3>
               </div>
               <div className={`${tile} flex h-[312px] flex-[1_1_240px] flex-col justify-between p-7`}>
-                <div className='flex size-16 items-center justify-center rounded-[20px] bg-[#1E5CFF] text-white'>
+                <div className='flex size-16 items-center justify-center rounded-[20px] bg-[#1D1D1F] text-white'>
                   <svg width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><rect x='4' y='11' width='16' height='10' rx='2.5' /><path d='M8 11V8a4 4 0 0 1 8 0v3' /></svg>
                 </div>
                 <div>
@@ -81,7 +81,7 @@ export default function HomePage() {
 
       {/* Funktionen */}
       <section id='funktionen' className={`${wrap} scroll-mt-24 pt-24 md:pt-36`}>
-        <SectionHead pill='Funktionen' title='Alles für deinen Abend' text='Alles, um die richtige Party zu finden. Und alles, um deine eigene zu planen.' />
+        <SectionHead title='Alles für deinen Abend' text='Alles, um die richtige Party zu finden. Und alles, um deine eigene zu planen.' />
         <SwipeRow label='Funktionen' grid='md:grid md:grid-cols-2 lg:grid-cols-3'>
           {FEATURES.map((feature) => (
             <div key={feature.title} className={`${tile} flex min-h-[240px] w-full flex-col justify-between gap-7 p-7`}>
@@ -103,7 +103,6 @@ export default function HomePage() {
           <Image src='/website/party-8.jpg' alt='' fill sizes='1280px' className='object-cover opacity-75' />
           <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-r from-black/80 to-black/10' />
           <div className='relative flex max-w-[600px] flex-col gap-6 p-8 text-white md:p-14'>
-            <Pill className='bg-white/15 text-white'>Für Hosts</Pill>
             <h2 className='m-0 text-[clamp(34px,3.4vw,48px)] leading-[1.08] font-medium tracking-[-0.035em]'>
               Du schmeißt eine Party? <span className='text-white/60'>Erstell sie in einer Minute und teil deinen Einladungslink.</span>
             </h2>
@@ -122,7 +121,6 @@ export default function HomePage() {
       <section className={`${wrap} pt-4`}>
         <div className={`${tile} flex flex-wrap justify-between gap-8 px-8 py-12 md:px-14`}>
           <div className='flex max-w-[640px] flex-col gap-[18px]'>
-            <Pill className='bg-white'>Bald</Pill>
             <h2 className='m-0 text-[32px] leading-[1.15] font-medium tracking-[-0.03em]'>
               <TwoTone lead='Für Clubs und Veranstalter.' rest='Stell deine Partys bald selbst auf areuout ein, mit eigenem Dashboard.' />
             </h2>

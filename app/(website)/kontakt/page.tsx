@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import ContactForm from '@/features/website/ContactForm'
 import { isContactTopic } from '@/features/website/contact'
 import FaqList from '@/features/website/FaqList'
-import { AppStoreBadge, Pill, TwoTone } from '@/features/website/parts'
+import { AppStoreBadge, TwoTone } from '@/features/website/parts'
 
 // Kontakt (Arthur 2026-12-08). Vorlage: Artboard „Kontakt“ auf dem Canvas
 // „areuout Website Mockups“. Das Formular schickt über app/api/kontakt eine E-Mail.
@@ -29,7 +29,6 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     <section className='mx-auto flex max-w-[1280px] flex-wrap items-start gap-4 px-5 pt-12 md:px-8 md:pt-24'>
       <div className='flex min-w-0 flex-[1.3_1_520px] flex-col gap-10'>
         <div className='flex flex-col gap-5'>
-          <Pill>Kontakt</Pill>
           <h1 className='m-0 text-[clamp(48px,5.4vw,76px)] leading-none font-semibold tracking-[-0.05em]'>
             <TwoTone lead='Schreib uns.' rest='Wir lesen alles.' />
           </h1>

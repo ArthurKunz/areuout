@@ -20,7 +20,7 @@ export default function SiteFooter() {
             <div key={column.title} className='flex flex-col gap-0 text-[15px] md:gap-3 md:text-[14px]'>
               <span className='mb-1 text-[13px] text-[#636366] md:mb-0'>{column.title}</span>
               {column.links.map(([href, label]) => (
-                <Link key={href} href={href} className='inline-flex min-h-11 items-center hover:text-[#1E5CFF] md:min-h-0'>{label}</Link>
+                <Link key={href} href={href} className='inline-flex min-h-11 items-center transition-colors hover:text-[#8E8E93] md:min-h-0'>{label}</Link>
               ))}
             </div>
           ))}
