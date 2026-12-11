@@ -126,7 +126,7 @@ struct ExploreView: View {
         VStack(spacing: 0) {
             PartyFilterBar(filter: $filter, day: $day)
             if isLoading && parties.isEmpty {
-                ProgressView()
+                LogoLoader(size: 22)
                     .padding(10)
                     .glassEffect(.regular, in: Circle())
                     .padding(.top, 8)

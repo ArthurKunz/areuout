@@ -45,7 +45,7 @@ struct PartiesView: View {
                     PartyFilterBar(filter: $filter, day: $day)
                 }
                 if isLoading && upcoming.isEmpty && going.isEmpty && hosting.isEmpty {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    LogoLoader().frame(maxWidth: .infinity).padding(.top, 80)
                 } else if loadFailed {
                     ContentUnavailableView {
                         Label("Nicht geladen", systemImage: "wifi.exclamationmark")
@@ -120,7 +120,14 @@ struct PartiesView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            Text("Parties").font(.largeTitle.bold())
+            // Der Schriftzug statt des Titels, wie bei Instagram (Logo-Mockup, Arthur 2026-12-11).
+            Image("LogoWordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 30)
+                .foregroundStyle(Color(.label))
+                .accessibilityLabel("areuout")
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { showSearch = true } label: {
                 Image(systemName: "magnifyingglass")

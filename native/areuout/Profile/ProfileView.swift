@@ -142,7 +142,7 @@ struct ProfileView: View {
         Group {
             if parties.isEmpty {
                 NavigationStack {
-                    ContentUnavailableView(emptyTitle(title), systemImage: "calendar", description: Text(emptyText(title)))
+                    ContentUnavailableView { LogoEmptyLabel(emptyTitle(title)) } description: { Text(emptyText(title)) }
                         .navigationTitle(title)
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {

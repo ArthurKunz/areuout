@@ -166,8 +166,8 @@ struct GlassActionLabel: View {
 // MARK: Karten
 
 /// Gastgeber mit Bild und der Beschreibung als seine Nachricht, mittig wie bei Invites.
-struct HostNoteCard: View {
-    let avatar: AvatarView
+struct HostNoteCard<Avatar: View>: View {
+    let avatar: Avatar
     let title: String
     let note: String?
     let open: (() -> Void)?

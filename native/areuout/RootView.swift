@@ -3,6 +3,8 @@ import SwiftUI
 /// Entscheidet, was die App zeigt: Start und Login, Onboarding oder die App selbst.
 struct RootView: View {
     @State private var auth = AuthModel()
+    @State private var introShown = true
+    @State private var introRevealed = false
 
     #if DEBUG
     init() {
@@ -16,7 +18,10 @@ struct RootView: View {
     var body: some View {
         #if DEBUG
         // Nur im Simulator zum Ansehen der Oberfläche ohne Login: Startargument -uiPreviewTabs.
-        if ProcessInfo.processInfo.arguments.contains("-uiPreviewTabs") {
+        if ProcessInfo.processInfo.arguments.contains("-uiPreviewIntro") {
+            // Startanimation, die auf dem Symbol stehen bleibt (wartet bis zu 4 Sekunden).
+            LaunchIntro(isReady: { false }, onReveal: {}, onFinish: {})
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewTabs") {
             MainTabView().environment(auth)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewProfile") {
             ProfileView(sample: PartySummary.samples())
@@ -85,25 +90,39 @@ struct RootView: View {
     }
 
     private var content: some View {
-        Group {
-            switch auth.phase {
-            case .loading:
-                ProgressView()
-            case .signedOut, .onboarding:
-                WelcomeView()
-            case .signedIn:
-                MainTabView()
-            case .failed(let message):
-                VStack(spacing: 16) {
-                    Text(message)
-                        .multilineTextAlignment(.center)
-                    Button("Nochmal versuchen") { Task { await auth.refresh() } }
+        // Die Startanimation als feste zweite Ebene, damit der Wechsel von Laden zu Startseite
+        // sie nicht neu anlegt und abbricht.
+        ZStack {
+            Group {
+                switch auth.phase {
+                case .loading:
+                    // Die Startanimation liegt darüber; danach erst ein Ladekreis, falls es noch dauert.
+                    LogoLoader().opacity(introShown ? 0 : 1)
+                case .signedOut, .onboarding:
+                    WelcomeView()
+                case .signedIn:
+                    MainTabView()
+                case .failed(let message):
+                    VStack(spacing: 16) {
+                        Text(message)
+                            .multilineTextAlignment(.center)
+                        Button("Nochmal versuchen") { Task { await auth.refresh() } }
+                    }
+                    .padding(24)
                 }
-                .padding(24)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.appBackground)
+            .environment(\.launchRevealed, introRevealed)
+            if introShown {
+                LaunchIntro(isReady: { [auth] in auth.phase != .loading }) {
+                    introRevealed = true
+                } onFinish: {
+                    introShown = false
+                }
+                .zIndex(1)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.appBackground)
         .environment(auth)
         .task { await auth.start() }
     }

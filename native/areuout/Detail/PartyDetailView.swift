@@ -551,12 +551,8 @@ struct PartyDetailView: View {
     @ViewBuilder
     private func hostCard(_ detail: PartyDetail) -> some View {
         if model.isAgentEvent {
-            if let description = detail.description {
-                GlassCard(padding: 18) {
-                    CardHeader(icon: "text.alignleft", title: "Über die Party")
-                    Text(description).font(.body).fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            // Host ist das Systemkonto areuout: das Symbol statt eines Initialen-Kreises.
+            HostNoteCard(avatar: LogoAvatar(size: 44), title: "Entdeckt von areuout", note: detail.description, open: nil)
         } else {
             HostNoteCard(
                 avatar: AvatarView(

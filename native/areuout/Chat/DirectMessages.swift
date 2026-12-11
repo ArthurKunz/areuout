@@ -196,11 +196,11 @@ struct ChatsInbox: View {
     var body: some View {
         VStack(spacing: 0) {
             if items.isEmpty {
-                ContentUnavailableView(
-                    "Noch keine Chats",
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text("Schreib einem Freund über sein Profil oder sag in einer Party etwas im Chat.")
-                )
+                ContentUnavailableView {
+                    LogoEmptyLabel("Noch keine Chats")
+                } description: {
+                    Text("Schreib einem Freund über sein Profil oder sag in einer Party etwas im Chat.")
+                }
                 .padding(.top, 12)
                 .opacity(hasLoaded ? 1 : 0)
             } else {

@@ -93,9 +93,18 @@ struct InvitePill: View {
     var iconColor: Color?
     var white = false
     var small = false
+    /// Das areuout-Symbol vor dem Text (beim Label `Highlight`).
+    var logo = false
 
     var body: some View {
         HStack(spacing: 5) {
+            if logo {
+                Image("LogoSymbol")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: small ? 13 : 16, height: small ? 13 : 16)
+                    .foregroundStyle(white ? .black : .white)
+            }
             if let icon {
                 Image(systemName: icon)
                     .font((small ? Font.caption : .subheadline).weight(.bold))
@@ -382,7 +391,7 @@ struct HighlightInviteCard: View {
             .aspectRatio(0.76, contentMode: .fit)
             .background { Background() }
             .overlay(alignment: .topLeading) {
-                InvitePill(text: "Highlight").padding(16)
+                InvitePill(text: "Highlight", logo: true).padding(16)
             }
             .overlay(alignment: .bottom) {
                 VStack(spacing: 0) {
