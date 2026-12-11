@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import SwipeRow from '@/features/website/SwipeRow'
-import { AppStoreBadge, ArrowButton, LogoPlaceholder, Pill, PhoneShot, SectionHead, TwoTone } from '@/features/website/parts'
+import { LogoWordmark } from '@/features/website/Logo'
+import { AppStoreBadge, ArrowButton, LogoTile, Pill, PhoneShot, SectionHead, TwoTone } from '@/features/website/parts'
 
 // Startseite der Website (Arthur 2026-12-08). Vorlage: „Startseite“ auf dem Canvas
 // „areuout Website Mockups“.
@@ -47,7 +48,10 @@ export default function HomePage() {
             ))}
           </div>
           <div className='pointer-events-none absolute inset-x-6 bottom-5 flex justify-center text-white mix-blend-difference md:inset-x-10 md:bottom-[30px]'>
-            <h1 className='m-0 text-center text-[clamp(64px,11vw,168px)] leading-[0.9] font-semibold tracking-[-0.055em]'>areuout</h1>
+            <h1 className='m-0 flex justify-center'>
+              <span className='sr-only'>areuout</span>
+              <LogoWordmark className='h-[clamp(40px,7.4vw,112px)] w-auto' />
+            </h1>
           </div>
         </div>
       </section>
@@ -169,7 +173,7 @@ export default function HomePage() {
 
       {/* Schluss */}
       <section className='mx-auto flex max-w-[900px] flex-col items-center gap-8 px-5 pt-28 pb-6 md:pt-44 md:pb-10 text-center md:px-8'>
-        <LogoPlaceholder size={96} radius={24} label />
+        <LogoTile size={96} radius={22} />
         <h2 className='m-0 text-[clamp(48px,6vw,88px)] leading-[0.98] font-semibold tracking-[-0.05em]'>Bist du heute<br />Abend dabei?</h2>
         <AppStoreBadge />
       </section>

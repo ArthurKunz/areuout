@@ -9,24 +9,23 @@ struct BlurredPhoto: View {
     let url: URL?
     /// Ab welcher Höhe (0 oben, 1 unten) die Unschärfe einsetzt.
     var blurFrom: CGFloat = 0.4
+    var imageSize: ImagePipeline.Size = .card
 
     var body: some View {
         Color.appPlaceholder.overlay {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    ZStack {
-                        Color.clear.overlay { image.resizable().scaledToFill() }
-                        Color.clear
-                            .overlay { image.resizable().scaledToFill().blur(radius: 20, opaque: true) }
-                            .clipped()
-                            .mask {
-                                LinearGradient(
-                                    stops: [.init(color: .clear, location: blurFrom), .init(color: .black, location: 1)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            }
-                    }
+            RemoteImage(url: url, size: imageSize) { image in
+                ZStack {
+                    Color.clear.overlay { image.resizable().scaledToFill() }
+                    Color.clear
+                        .overlay { image.resizable().scaledToFill().blur(radius: 20, opaque: true) }
+                        .clipped()
+                        .mask {
+                            LinearGradient(
+                                stops: [.init(color: .clear, location: blurFrom), .init(color: .black, location: 1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
                 }
             }
         }
@@ -45,17 +44,25 @@ struct PhotoCard: View {
     var subtitle: String?
     /// `.large` für die Highlights, sonst `.regular` (auch die nächste Party, Arthur 2026-12-05).
     var size: Size = .regular
-    var showsHost = false
+    /// Oben links liegt etwas über der Karte (der Stern bei gemerkten Partys): dort Platz lassen.
+    var reservesTopLeading = false
     var topLabel: String?
     var trailingLabel: String?
     /// Oben rechts die Freunde, die hingehen (Profil-Redesign, Schritt 8).
     var showsFriends = true
     private var friends: [PersonSummary] { showsFriends ? FriendsGoing.shared.friends(at: party.id) : [] }
 
+    /// Abstand der Freunde-Reihe zu beiden Seiten: frei für das Host-Bild oder das Label links.
+    private var topInset: CGFloat {
+        if reservesTopLeading { return 48 }
+        if topLabel != nil { return 84 }
+        return 10
+    }
+
     var body: some View {
         Color.clear
             .aspectRatio(ratio, contentMode: .fit)
-            .background { BlurredPhoto(url: party.imageURL, blurFrom: blurFrom) }
+            .background { BlurredPhoto(url: party.imageURL, blurFrom: blurFrom, imageSize: size == .large ? .full : .card) }
             .overlay(alignment: .bottomLeading) {
                 HStack(alignment: .bottom, spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -74,25 +81,19 @@ struct PhotoCard: View {
                 .padding(12)
             }
             .overlay(alignment: .topLeading) {
-                Group {
-                    if showsHost {
-                        AvatarView(
-                            url: party.hostAvatarURL,
-                            color: party.hostAvatarColor ?? "#C4C4C6",
-                            initials: party.hostInitials,
-                            size: 26
-                        )
-                        .overlay { Circle().stroke(.white.opacity(0.8), lineWidth: 1.5) }
-                    } else if let topLabel {
-                        CardLabel(text: topLabel)
-                    }
+                if let topLabel {
+                    CardLabel(text: topLabel).padding(10)
                 }
-                .padding(10)
             }
-            .overlay(alignment: .topTrailing) {
+            // Freunde oben links (Arthur 2026-12-08); liegt dort schon der Stern oder
+            // ein Label, rücken sie daneben, damit nichts überlappt.
+            .overlay(alignment: .topLeading) {
                 if !friends.isEmpty {
-                    FriendAvatarStack(friends: friends, size: size == .large ? 30 : 24)
-                        .padding(10)
+                    FriendsRow(friends: friends, maxShown: 5, size: size == .large ? 34 : 26)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, topInset)
+                        .padding(.trailing, 10)
+                        .padding(.top, 10)
                         .transition(.opacity)
                 }
             }
@@ -140,33 +141,6 @@ private struct CardLabel: View {
             .padding(.horizontal, 10)
             .frame(height: 24)
             .glassEffect(.regular, in: Capsule())
-    }
-}
-
-/// Grauer Platzhalter am Ende von `Meine Parties`, wenn es schon eigene Partys gibt: Plus.
-struct PlaceholderCard: View {
-    var ratio: CGFloat = 0.68
-    let action: () -> Void
-    @Environment(\.zoomNamespace) private var zoom
-
-    var body: some View {
-        Button(action: action) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.appPlaceholder)
-                .aspectRatio(ratio, contentMode: .fit)
-                .cardBorder(cornerRadius: 20)
-                .overlay {
-                    Image(systemName: "plus")
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        // Das Erstellen-Sheet wächst aus dem Plus (Herkunft). Die Seite öffnet es selbst,
-        // damit Quelle und Sheet im selben Namespace liegen.
-        .zoomSource(ZoomSource.createCard, in: zoom)
-        .accessibilityLabel("Party erstellen")
     }
 }
 
@@ -223,122 +197,7 @@ struct SectionTitle: View {
     }
 }
 
-/// Waagerechte Reihe aus Karten. `count`/`span` legen die Kartenbreite fest: bei 5/2 passen
-/// zwei ganze Karten auf die Seite, die dritte ist angeschnitten.
-struct CardRow<Card: View, Trailing: View>: View {
-    let title: String
-    let parties: [PartySummary]
-    var count = 5
-    var span = 2
-    let open: (PartySummary) -> Void
-    let card: (PartySummary) -> Card
-    let trailing: () -> Trailing
-    @Environment(\.zoomNamespace) private var zoom
-
-    init(
-        title: String,
-        parties: [PartySummary],
-        count: Int = 5,
-        span: Int = 2,
-        open: @escaping (PartySummary) -> Void,
-        @ViewBuilder card: @escaping (PartySummary) -> Card,
-        @ViewBuilder trailing: @escaping () -> Trailing = { EmptyView() }
-    ) {
-        (self.title, self.parties, self.count, self.span, self.open) = (title, parties, count, span, open)
-        (self.card, self.trailing) = (card, trailing)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: title)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(parties) { party in
-                        Button { open(party) } label: { card(party) }
-                            .buttonStyle(.plain)
-                            .zoomSource(ZoomSource(row: title, party: party.id), in: zoom)
-                            .containerRelativeFrame(.horizontal, count: count, span: span, spacing: 12)
-                    }
-                    trailing()
-                        .containerRelativeFrame(.horizontal, count: count, span: span, spacing: 12)
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 20, for: .scrollContent)
-            .scrollIndicators(.hidden)
-        }
-    }
-}
-
-/// `Going`: quadratische Karten mit Host, Tag und Uhrzeit. Leer: Karte mit `Partys entdecken`.
-struct GoingRow: View {
-    let parties: [PartySummary]
-    /// Filter aktiv: der leere Zustand sagt dann, dass nur nichts passt.
-    var filtering = false
-    let open: (PartySummary) -> Void
-    let explore: () -> Void
-
-    var body: some View {
-        if parties.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionTitle(text: "Going")
-                EmptyRowCard(
-                    icon: "party.popper",
-                    title: "Noch keine Zusagen",
-                    text: filtering ? "Keine Zusage passt zu deinen Filtern." : "Finde eine Party in Leipzig und sag zu.",
-                    button: "Entdecken",
-                    action: explore
-                )
-            }
-        } else {
-            CardRow(title: "Going", parties: parties, span: 3, open: open) { party in
-                PhotoCard(
-                    party: party,
-                    ratio: 1,
-                    blurFrom: 0.35,
-                    subtitle: "\(party.hostName) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
-                    showsHost: true,
-                    trailingLabel: party.myStatus == "waitlisted" ? "Warteliste" : nil
-                )
-            }
-        }
-    }
-}
-
-/// Eigene Partys mit Tag und Titel, rechts daneben das Plus zum Erstellen.
-/// Leer: Karte mit `Party erstellen`.
-struct HostingRow: View {
-    let title: String
-    let parties: [PartySummary]
-    var filtering = false
-    let open: (PartySummary) -> Void
-    let create: () -> Void
-
-    var body: some View {
-        if parties.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionTitle(text: title)
-                EmptyRowCard(
-                    icon: "calendar.badge.plus",
-                    title: "Noch keine eigene Party",
-                    text: filtering ? "Keine deiner Partys passt zu deinen Filtern." : "Lade Freunde ein oder mach sie öffentlich.",
-                    button: "Erstellen",
-                    zoomSource: ZoomSource.createCard,
-                    action: create
-                )
-            }
-        } else {
-            CardRow(title: title, parties: parties, open: open) { party in
-                PhotoCard(party: party, subtitle: PartyFormat.shortDay(party.eventDate))
-            } trailing: {
-                PlaceholderCard(action: create)
-            }
-        }
-    }
-}
-
-/// `Highlights im Dezember`: fünf große Karten zum Wischen, oben `1 von 5`, darunter Punkte.
+/// `Highlights im Dezember`: fünf große Einladungen im Hochformat zum Wischen, darunter Punkte.
 struct HighlightsSection: View {
     let month: String
     let parties: [PartySummary]
@@ -351,20 +210,10 @@ struct HighlightsSection: View {
             SectionTitle(text: "Highlights im \(month)")
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
-                    ForEach(Array(parties.enumerated()), id: \.element.id) { index, party in
-                        Button { open(party) } label: {
-                            PhotoCard(
-                                party: party,
-                                ratio: 0.72,
-                                cornerRadius: 28,
-                                blurFrom: 0.55,
-                                subtitle: "\(party.organizer) · \(PartyFormat.shortDay(party.eventDate))",
-                                size: .large,
-                                topLabel: "\(index + 1) von \(parties.count)"
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .zoomSource(ZoomSource(row: "Highlights", party: party.id), in: zoom, cornerRadius: 28)
+                    ForEach(parties) { party in
+                        Button { open(party) } label: { HighlightInviteCard(party: party) }
+                        .buttonStyle(.pressable)
+                        .zoomSource(ZoomSource(row: "Highlights", party: party.id), in: zoom, cornerRadius: 32)
                         .containerRelativeFrame(.horizontal)
                     }
                 }

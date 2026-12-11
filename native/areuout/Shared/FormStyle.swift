@@ -43,14 +43,18 @@ struct UsernameField: View {
     let email: String
 
     var body: some View {
+        // Unsichtbar (Arthur 2026-12-10: E-Mail und Passwort auf getrennten Seiten), aber im
+        // Bildschirm vorhanden, damit AutoFill weiß, zu welchem Konto das Passwort gehört.
+        // Nicht .hidden und nicht .disabled: beides übergeht AutoFill.
         TextField("Email", text: .constant(email))
             .textContentType(.username)
             .keyboardType(.emailAddress)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .foregroundStyle(Color(.secondaryLabel))
-            .disabled(true)
-            .capsuleField()
+            .allowsHitTesting(false)
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
+            .accessibilityHidden(true)
     }
 }
 
@@ -68,6 +72,8 @@ struct PasswordField<Focus: Hashable>: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            // Gleich breit wie das Auge rechts, damit der Text genau in der Mitte steht.
+            Color.clear.frame(width: 28, height: 28)
             Group {
                 if isVisible {
                     TextField(placeholder, text: $text)
@@ -77,6 +83,7 @@ struct PasswordField<Focus: Hashable>: View {
                     SecureField(placeholder, text: $text)
                 }
             }
+            .multilineTextAlignment(.center)
             .textContentType(contentType)
             .submitLabel(.go)
             .onSubmit(onSubmit)
@@ -111,13 +118,68 @@ extension View {
 }
 
 /// Großer Titel in der Mitte eines Sheets, wie `Log in oder sign up`.
+/// Kopf eines Login- oder Onboarding-Schritts (Mockup A, 2026-12-09): große Überschrift,
+/// darunter ein Satz Erklärung, beides zentriert.
 struct SheetTitle: View {
     let text: String
+    var subtitle: String?
 
     var body: some View {
-        Text(text)
-            .font(.title2.bold())
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
+        VStack(spacing: 10) {
+            Text(text)
+                .font(.system(size: 32, weight: .heavy))
+                .tracking(-0.6)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Sechs einzelne Kästchen für den Code aus der Mail. Darunter liegt ein unsichtbares
+/// Textfeld, damit Einfügen und der Code-Vorschlag der Tastatur weiter gehen.
+struct CodeBoxes<Focus: Hashable>: View {
+    @Binding var code: String
+    let length: Int
+    var focus: FocusState<Focus?>.Binding
+    let focusValue: Focus
+
+    var body: some View {
+        let digits = Array(code)
+        let isFocused = focus.wrappedValue == focusValue
+        ZStack {
+            TextField("", text: $code)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .focused(focus, equals: focusValue)
+                .foregroundStyle(.clear)
+                .tint(.clear)
+                .accessibilityLabel("Code")
+            HStack(spacing: 8) {
+                ForEach(0..<length, id: \.self) { index in
+                    let isCurrent = isFocused && index == min(digits.count, length - 1)
+                    Text(index < digits.count ? String(digits[index]) : "")
+                        .font(.system(size: 28, weight: .heavy))
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 64)
+                        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(Color(.label), lineWidth: isCurrent ? 2 : 0)
+                        }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focus.wrappedValue = focusValue }
+        .animation(.snappy(duration: 0.15), value: code)
     }
 }

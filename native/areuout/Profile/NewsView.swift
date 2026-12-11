@@ -23,6 +23,8 @@ struct NewsView: View {
                                 NavigationLink { UserProfileView(userID: person.userID) } label: {
                                     PersonListRow(person: person)
                                 }
+                                // Kein Pfeil neben Kreuz und Haken (Arthur 2026-12-08), wie bei den Beitrittsanfragen.
+                                .navigationLinkIndicatorVisibility(.hidden)
                                 decisionButtons(id: person.userID.uuidString,
                                                 accept: { Task { await answer(person, accept: true) } },
                                                 decline: { Task { await answer(person, accept: false) } })
@@ -63,15 +65,9 @@ struct NewsView: View {
             .background(Color.appBackground)
             .overlay {
                 if isLoading && friendRequests.isEmpty && joinRequests.isEmpty {
-                    ProgressView()
+                    PageLoader()
                 } else if loadFailed {
-                    ContentUnavailableView {
-                        Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text("Deine News konnten nicht geladen werden.")
-                    } actions: {
-                        Button("Nochmal versuchen") { Task { await load() } }
-                    }
+                    LoadFailedView(message: "Deine News konnten nicht geladen werden.") { await load() }
                 } else if friendRequests.isEmpty && joinRequests.isEmpty {
                     ContentUnavailableView(
                         "Keine News",
@@ -91,7 +87,7 @@ struct NewsView: View {
         .motion(value: friendRequests.map(\.userID))
         .motion(value: joinRequests.map(\.id))
         .task(id: feed.version) { await load() }
-        .sheet(item: $openedParty) { id in
+        .fullScreenCover(item: $openedParty) { id in
             PartyDetailView(partyID: id) { feed.changed() }
         }
         .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {

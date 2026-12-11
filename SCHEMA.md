@@ -1196,6 +1196,22 @@ table, one function.
   private party 0 for an outsider and shown after answering, `maybe` hidden, blocked
   hidden, 101 ids rejected, no `anon` execute.
 
+## 9p. Delete a chat from the inbox (2026-12-08)
+
+Migration `20261208183520_hide_chats_from_inbox.sql`, rollback in `supabase/rollbacks/`.
+"Chat löschen" in the chat's three-dot menu. No message is deleted.
+
+- **`chat_state.hidden_at`**, **`dm_state.hidden_at`** (new): since when the person hid the
+  chat.
+- **`hide_chat(event_id)`**, **`hide_dm(thread_id)`** (`authenticated`, `service_role`):
+  set `hidden_at` and `last_read_at` to now. Only for people who may use the chat.
+- **`get_inbox()`**: a hidden party chat stays out; a hidden DM stays out until a message
+  newer than `hidden_at` arrives.
+- **`mark_chat_read`**, **`mark_dm_read`** clear `hidden_at`, so opening the chat again
+  (party detail, friend's profile) brings it back.
+- **`private.push_chat_message()`** skips people who hid the party chat. DM pushes are
+  unchanged.
+
 ## 10. Checking this file against the database
 
 Do not trust the above. The database answers all of it, and the Supabase MCP is the

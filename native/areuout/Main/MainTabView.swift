@@ -34,6 +34,13 @@ struct MainTabView: View {
     @Environment(DeepLinkRouter.self) private var links
     @State private var feed = PartyFeed()
     @State private var profile = ProfileStore()
+    /// Aufbau der App nach der Startanimation oder der Begrüßung: Inhalt zoomt weich auf seine
+    /// Größe, die Tab-Leiste gleitet kurz danach von unten herein.
+    @Environment(\.launchRevealed) private var launchRevealed
+    @Environment(\.firstEntryRevealed) private var entryRevealed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var contentShown = false
+    @State private var barShown = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -55,16 +62,25 @@ struct MainTabView: View {
                     .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
+        .scaleEffect(contentShown || reduceMotion ? 1 : 1.06)
+        .opacity(contentShown ? 1 : 0)
         // Die Leiste liegt über den Tabs. Der Platz darunter kommt pro Tab über
         // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
         .overlay(alignment: .bottom) {
             BottomBar(selection: $selection, onCreated: created)
+                .offset(y: barShown || reduceMotion ? 0 : 140)
+                .opacity(barShown ? 1 : 0)
         }
-        .sheet(item: $createdPartyID) { id in
+        .task(id: launchRevealed && entryRevealed) {
+            guard launchRevealed && entryRevealed, !contentShown else { return }
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: reduceMotion ? 0.3 : 1.0)) { contentShown = true }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.7, bounce: 0.2).delay(0.25)) { barShown = true }
+        }
+        .fullScreenCover(item: $createdPartyID) { id in
             // Nach dem Erstellen gleich die neue Party zeigen (Teilen-Knopf bereit).
             PartyDetailView(partyID: id) { feed.changed() }
         }
-        .sheet(item: $linkedPartyID) { id in
+        .fullScreenCover(item: $linkedPartyID) { id in
             PartyDetailView(partyID: id) { feed.changed() }
         }
         .profileSheet(user: $linkedUserID)
@@ -74,6 +90,15 @@ struct MainTabView: View {
         .onChange(of: feed.version) { FriendsGoing.shared.refreshAll() }
         .onChange(of: profile.userID) { FriendsGoing.shared.clear() }
         .task(id: links.pending) { await openLink() }
+        // „Auf Karte“ aus einer Party-Seite: alles hier Geöffnete schließen, zu Explore.
+        .onChange(of: MapFocus.shared.request) { _, request in
+            guard request != nil else { return }
+            createdPartyID = nil
+            linkedPartyID = nil
+            linkedUserID = nil
+            linkedThreadID = nil
+            selection = .explore
+        }
         .alert("Diese Party existiert nicht (mehr).", isPresented: $linkMissing) {
             Button("OK") {}
         }
@@ -142,7 +167,7 @@ extension View {
 }
 
 /// Die Glas-Kapsel mit den drei Tabs und der runde Plus-Knopf daneben.
-private struct BottomBar: View {
+struct BottomBar: View {
     /// Leistenhöhe (62) minus Absenkung (10) plus 20 Luft.
     static let clearance: CGFloat = 72
 
@@ -150,6 +175,8 @@ private struct BottomBar: View {
     let onCreated: (UUID) -> Void
     @State private var showCreate = false
     @Namespace private var zoom
+    /// Die helle Kapsel unter dem gewählten Tab gleitet zum neuen Tab, statt zu springen.
+    @Namespace private var selectionPill
 
     var body: some View {
         GlassEffectContainer(spacing: 12) {
@@ -161,6 +188,8 @@ private struct BottomBar: View {
                 }
                 .padding(4)
                 .glassEffect(.regular.interactive(), in: Capsule())
+                .motion(.spring(duration: 0.35, bounce: 0.15), value: selection)
+                .sensoryFeedback(.selection, trigger: selection)
 
                 Button { showCreate = true } label: {
                     Image(systemName: "plus")
@@ -204,7 +233,10 @@ private struct BottomBar: View {
             .frame(maxWidth: .infinity)
             .frame(height: 54)
             .background {
-                if isSelected { Capsule().fill(Color.appSelectedFill) }
+                if isSelected {
+                    Capsule().fill(Color.appSelectedFill)
+                        .matchedGeometryEffect(id: "pill", in: selectionPill)
+                }
             }
             .contentShape(Capsule())
         }

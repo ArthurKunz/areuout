@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import StepFrame from '@/features/create-party/StepFrame'
+import { LogoSymbol } from '@/features/website/Logo'
 
 // areuout gibt es nur noch als App (Arthur 2026-12-08): die Web-App ist abgeschaltet, bis
 // eine eigene Website kommt. Jede öffentliche Seite, die übrig ist (Startseite, Einladungs-,
@@ -16,6 +17,7 @@ export default function AppLinkScreen({ title, text, footer }: { title: string; 
         title={title}
         button={{ label: 'App laden', onClick: () => window.location.assign(APP_STORE_URL) }}
       >
+        <LogoSymbol title='areuout' className='h-16 w-auto text-main-white' />
         <p className='w-full text-center text-text-2 text-main-white'>{text}</p>
         {footer}
       </StepFrame>

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { LogoPlaceholder } from './parts'
+import { LogoCombined } from './Logo'
 
 const COLUMNS = [
   { title: 'App', links: [['/#so', 'So funktioniert’s'], ['/#funktionen', 'Funktionen'], ['/#laden', 'Download']] },
@@ -12,10 +12,7 @@ export default function SiteFooter() {
     <footer className='mt-20 border-t border-[#E3E3E6] md:mt-[120px]'>
       <div className='mx-auto flex max-w-[1280px] flex-wrap justify-between gap-10 px-5 pt-12 pb-8 md:gap-12 md:px-8 md:pt-14 md:pb-10'>
         <div className='flex max-w-[300px] flex-col gap-3.5'>
-          <span className='flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.02em]'>
-            <LogoPlaceholder size={28} radius={8} />
-            areuout
-          </span>
+          <LogoCombined title='areuout' className='h-6 w-auto self-start' />
           <p className='m-0 text-[14px] leading-normal text-[#636366]'>Die Party-App für Leipzig. Gemacht in Leipzig.</p>
         </div>
         <div className='grid w-full grid-cols-2 gap-x-6 gap-y-8 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-[72px] sm:gap-y-10'>

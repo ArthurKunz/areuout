@@ -3,7 +3,7 @@ import SwiftUI
 /// Der Weg über `Weiter mit Email` (Native Redesign 5.1): E-Mail, dann Passwort (Konto da)
 /// oder Code und neues Passwort (neues Konto).
 struct EmailFlowView: View {
-    enum Step {
+    enum Step: Hashable {
         case email
         case password
         case code
@@ -13,8 +13,9 @@ struct EmailFlowView: View {
     @Environment(AuthModel.self) private var auth
     let onClose: () -> Void
 
-    @State private var step: Step = .email
-    @State private var email = ""
+    /// Jeder Schritt nach der E-Mail ist eine eigene Seite mit Zurück-Pfeil (Arthur 2026-12-10).
+    @State private var path: [Step]
+    @State private var email: String
     @State private var password = ""
     @State private var code = ""
     @State private var newPassword = ""
@@ -26,22 +27,19 @@ struct EmailFlowView: View {
 
     private let codeLength = 6
 
+    /// `start` und `email` nur für die Vorschau im Simulator (-uiPreviewCode).
+    init(start: Step = .email, email: String = "", onClose: @escaping () -> Void) {
+        _path = State(initialValue: start == .email ? [] : [start])
+        _email = State(initialValue: email)
+        self.onClose = onClose
+    }
+
+    private var step: Step { path.last ?? .email }
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
-                SheetTitle(text: title)
-                    .padding(.bottom, 8)
-                content
-                Spacer()
-            }
-            .padding(.horizontal, 24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.appBackground)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .close) { close() }
-                }
-            }
+        NavigationStack(path: $path) {
+            page(.email)
+                .navigationDestination(for: Step.self) { page($0) }
         }
         .focusSoon { focused = step }
         .alert("Das ging nicht", isPresented: binding(for: $errorMessage)) {
@@ -54,7 +52,28 @@ struct EmailFlowView: View {
         }
     }
 
-    private var title: String {
+    private func page(_ step: Step) -> some View {
+        VStack(spacing: 16) {
+            SheetTitle(text: title(step), subtitle: subtitle(step))
+                .padding(.bottom, 12)
+            content(step)
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.appBackground)
+        // Kein Platz für einen großen Titel: der Inhalt beginnt direkt unter dem X.
+        .toolbarTitleDisplayMode(.inline)
+        // Ab dem neuen Passwort ist das Konto schon angelegt: kein Weg zurück, nur das X.
+        .navigationBarBackButtonHidden(step == .newPassword)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(role: .close) { close() }
+            }
+        }
+    }
+
+    private func title(_ step: Step) -> String {
         switch step {
         case .email: "Log in oder sign up"
         case .password: "Gib dein Password ein"
@@ -63,12 +82,22 @@ struct EmailFlowView: View {
         }
     }
 
+    private func subtitle(_ step: Step) -> String {
+        switch step {
+        case .email: "Hast du schon ein Konto, kommt dein Passwort. Sonst schicken wir dir einen Code."
+        case .password: "Schön, dass du wieder da bist."
+        case .code: "Wir haben dir einen \(codeLength)-stelligen Code an \(trimmedEmail) geschickt."
+        case .newPassword: "Damit meldest du dich ab jetzt mit deiner E-Mail an."
+        }
+    }
+
     @ViewBuilder
-    private var content: some View {
+    private func content(_ step: Step) -> some View {
         switch step {
         case .email:
             // .username statt .emailAddress: so ordnet die Passwörter-App die E-Mail dem Passwort zu.
             TextField("Email", text: $email)
+                .multilineTextAlignment(.center)
                 .textContentType(.username)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
@@ -95,18 +124,14 @@ struct EmailFlowView: View {
                 .disabled(isBusy)
 
         case .code:
-            TextField("Code", text: $code)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-                .focused($focused, equals: .code)
-                .capsuleField()
+            CodeBoxes(code: $code, length: codeLength, focus: $focused, focusValue: .code)
                 .onChange(of: code) { _, value in
                     let digits = String(value.filter(\.isNumber).prefix(codeLength))
                     if digits != value { code = digits }
                     if digits.count == codeLength { submitCode() }
                 }
             PrimaryButton(title: "Weiter", isLoading: isBusy, isEnabled: code.count == codeLength, action: submitCode)
-            Button("erneut senden", action: resendCode)
+            Button("Nichts angekommen? Erneut senden", action: resendCode)
                 .font(.subheadline)
                 .tint(.primary)
                 .disabled(isBusy)
@@ -208,10 +233,10 @@ struct EmailFlowView: View {
     // MARK: Hilfen
 
     private func go(to next: Step) {
-        withAnimation { step = next }
-        // Das neue Feld entsteht erst mit dem Schritt; kurz warten, dann fokussieren.
+        path.append(next)
+        // Das neue Feld entsteht erst mit der neuen Seite; nach dem Schieben fokussieren.
         Task {
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(450))
             focused = next
         }
     }

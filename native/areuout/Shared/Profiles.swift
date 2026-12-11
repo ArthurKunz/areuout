@@ -88,7 +88,7 @@ struct AvatarView: View {
                 .font(.system(size: size * 0.34, weight: .semibold))
                 .foregroundStyle(.white)
             if let url, let parsed = URL(string: url) {
-                AsyncImage(url: parsed) { image in
+                RemoteImage(url: parsed, size: size > 100 ? .card : .thumb) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     Color.clear
@@ -97,5 +97,43 @@ struct AvatarView: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+    }
+}
+
+/// Profilbild des Systemkontos areuout (Partys des Agents): weißes Symbol im schwarzen Kreis,
+/// wie das App-Icon.
+struct LogoAvatar: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image("LogoSymbol")
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(.white)
+            .padding(size * 0.2)
+            .frame(width: size, height: size)
+            .background(.black, in: Circle())
+            .overlay { Circle().strokeBorder(.white.opacity(0.2), lineWidth: 1) }
+            .accessibilityLabel("areuout")
+    }
+}
+
+/// Überschrift eines leeren Zustands mit dem areuout-Symbol statt eines Systemsymbols
+/// (Logo-Mockup Stelle 6). Für `ContentUnavailableView { LogoEmptyLabel(…) } description: { … }`.
+struct LogoEmptyLabel: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image("LogoSymbol")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 56, height: 58)
+                .foregroundStyle(.secondary)
+        }
     }
 }

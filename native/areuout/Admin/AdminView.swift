@@ -24,13 +24,7 @@ struct AdminView: View {
                 if isLoading && drafts.isEmpty && proposals.isEmpty && reports.isEmpty {
                     ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 } else if loadFailed {
-                    ContentUnavailableView {
-                        Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text("Die Entwürfe konnten nicht geladen werden.")
-                    } actions: {
-                        Button("Nochmal versuchen") { Task { await load() } }
-                    }
+                    LoadFailedView(message: "Die Entwürfe konnten nicht geladen werden.") { await load() }
                     .listRowBackground(Color.clear)
                 } else if drafts.isEmpty && proposals.isEmpty && reports.isEmpty {
                     ContentUnavailableView(
@@ -75,7 +69,7 @@ struct AdminView: View {
                 ForEach(drafts) { draft in
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            AsyncImage(url: URL(string: draft.backgroundURL)) { $0.resizable().scaledToFill() } placeholder: { Color.appPlaceholder }
+                            RemoteImage(url: URL(string: draft.backgroundURL)) { $0.resizable().scaledToFill() } placeholder: { Color.appPlaceholder }
                                 .frame(height: 170)
                                 .frame(maxWidth: .infinity)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

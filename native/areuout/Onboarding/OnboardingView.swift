@@ -27,8 +27,13 @@ struct OnboardingView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                SheetTitle(text: step == .name ? "Wie heißt du?" : "Und jetzt dein Profilbild?")
-                    .padding(.bottom, 8)
+                SheetTitle(
+                    text: step == .name ? "Wie heißt du?" : "Und jetzt dein Profilbild?",
+                    subtitle: step == .name
+                        ? "So sehen dich deine Freunde, wenn du zu einer Party zusagst."
+                        : "Ein Foto oder nur deine Farbe. Geht auch später."
+                )
+                .padding(.bottom, 12)
                 switch step {
                 case .name: nameStep
                 case .picture: pictureStep
@@ -38,6 +43,8 @@ struct OnboardingView: View {
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBackground)
+            // Kein Platz für einen großen Titel: der Inhalt beginnt direkt unter dem X.
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     // Abbrechen heißt hier ausloggen: ohne Profil gibt es keine App.
@@ -64,6 +71,7 @@ struct OnboardingView: View {
     private var nameStep: some View {
         Group {
             TextField("Vor- und Nachname", text: $fullName)
+                .multilineTextAlignment(.center)
                 .textContentType(.name)
                 .submitLabel(.continue)
                 .onSubmit { if nameProblem == nil { goToPicture() } }
@@ -90,11 +98,20 @@ struct OnboardingView: View {
     // MARK: Profilbild
 
     private var pictureStep: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 24) {
             PhotosPicker(selection: $photoItem, matching: .images) {
                 avatarCircle
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color.appOnPrimaryButton)
+                            .frame(width: 48, height: 48)
+                            .background(Color.appPrimaryButton, in: Circle())
+                            .overlay { Circle().strokeBorder(Color.appBackground, lineWidth: 4) }
+                    }
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Foto wählen")
 
             HStack(spacing: 10) {
                 ForEach(Self.swatches, id: \.self) { hex in
@@ -105,7 +122,7 @@ struct OnboardingView: View {
                     } label: {
                         Circle()
                             .fill(Color(hexString: hex))
-                            .frame(width: 30, height: 30)
+                            .frame(width: 36, height: 36)
                             .overlay {
                                 if color == hex {
                                     Image(systemName: "checkmark")
@@ -118,13 +135,14 @@ struct OnboardingView: View {
                 }
             }
 
-            PrimaryButton(title: "Weiter", isLoading: isBusy, action: save)
+            // Ohne Foto und Farbe heißt der Knopf `Überspringen`: dann gibt es eine zufällige Farbe.
+            PrimaryButton(title: photo == nil && color == nil ? "Überspringen" : "Los geht’s", isLoading: isBusy, action: save)
         }
     }
 
     @ViewBuilder
     private var avatarCircle: some View {
-        let size: CGFloat = 130
+        let size: CGFloat = 170
         if let photo {
             Image(uiImage: photo)
                 .resizable()
@@ -137,7 +155,7 @@ struct OnboardingView: View {
                 .frame(width: size, height: size)
                 .overlay {
                     Text(initials)
-                        .font(.system(size: 44, weight: .semibold))
+                        .font(.system(size: 60, weight: .heavy))
                         .foregroundStyle(.white)
                 }
         } else {
@@ -145,9 +163,10 @@ struct OnboardingView: View {
                 .fill(Color.appSurface)
                 .frame(width: size, height: size)
                 .overlay {
-                    Image(systemName: "photo.badge.arrow.down")
-                        .font(.system(size: 40))
-                        .foregroundStyle(Color.appPlaceholder)
+                    // Initialen statt Bild-Symbol: die Kamera daneben sagt schon, was geht.
+                    Text(initials)
+                        .font(.system(size: 60, weight: .heavy))
+                        .foregroundStyle(.secondary)
                 }
         }
     }
@@ -189,7 +208,7 @@ struct OnboardingView: View {
                 } catch let error as PostgrestError where error.code == "23505" {
                     // Die Zeile gibt es schon (zweiter Tipp): so lassen, nie überschreiben.
                 }
-                await auth.refresh()
+                await auth.finishOnboarding(firstname: parts.first)
             } catch {
                 errorMessage = "Dein Profil konnte nicht gespeichert werden."
             }

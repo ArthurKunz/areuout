@@ -131,6 +131,30 @@ final class PartyDetailModel {
     /// Die Party gibt es nicht (mehr), etwa nach einer Absage-Push (App 2.1).
     private(set) var isGone = false
     private(set) var polls: [PollData] = []
+
+    /// Zeigt eine Stimme sofort an, bevor der Server antwortet.
+    func applyLocalVote(_ option: UUID, in poll: PollData, user: UUID) {
+        guard let index = polls.firstIndex(where: { $0.poolID == poll.poolID }) else { return }
+        let current = polls[index]
+        var responses = current.responses
+        let me = responses.first { $0.userID == user }
+        let mine = current.myOptions(user)
+        if current.allowMultiple, mine.contains(option) {
+            responses.removeAll { $0.userID == user && $0.optionID == option }
+        } else {
+            if !current.allowMultiple { responses.removeAll { $0.userID == user && $0.optionID != nil } }
+            responses.append(PollData.Response(
+                optionID: option, userID: user, firstname: me?.firstname, lastname: me?.lastname,
+                avatarURL: me?.avatarURL, avatarColor: me?.avatarColor, textResponse: nil
+            ))
+        }
+        polls[index] = PollData(poolID: current.poolID, question: current.question, allowMultiple: current.allowMultiple,
+                                type: current.type, options: current.options, responses: responses)
+    }
+
+    func reloadPolls() async {
+        if let fresh = try? await Participation.polls(party: partyID) { polls = fresh }
+    }
     private(set) var requests: [JoinRequestRow] = []
     /// Teilnehmer-Grenze erreicht (für alle außer dem Host, der nicht antwortet). Wer selbst
     /// zugesagt hat, hat immer Platz (party_has_room).
@@ -176,6 +200,17 @@ final class PartyDetailModel {
         model.waitlistPosition = variant == "waitlisted" ? 2 : nil
         model.chat = ChatSummary(canChat: true, lastFirstname: "Max", lastBody: "Ab wann kann man kommen?",
                                  lastAt: Date(), unreadCount: 3, muted: false)
+        let pizza = UUID(), burger = UUID(), cake = UUID()
+        let other = UUID()
+        model.polls = [PollData(
+            poolID: UUID(), question: "Was soll es zu essen geben?", allowMultiple: false, type: "options",
+            options: [.init(optionID: pizza, label: "Pizza"), .init(optionID: burger, label: "Burger"),
+                      .init(optionID: cake, label: "Kuchen")],
+            responses: [.init(optionID: pizza, userID: other, firstname: "Lena", lastname: nil, avatarURL: nil,
+                              avatarColor: nil, textResponse: nil),
+                        .init(optionID: cake, userID: UUID(), firstname: "Max", lastname: nil, avatarURL: nil,
+                              avatarColor: nil, textResponse: nil)]
+        )]
         model.isSample = true
         model.previewRole = switch variant {
         case "host": .host
@@ -221,25 +256,47 @@ final class PartyDetailModel {
             loadFailed = !isGone
             return
         }
-        // Die Nebeninfos dürfen fehlen, ohne dass die Party nicht angezeigt wird.
-        agent = try? await supabase.rpc("get_agent_event_details", params: ["p_event_id": partyID]).single().execute().value
+        // Die Nebeninfos dürfen fehlen, ohne dass die Party nicht angezeigt wird. Sie laden
+        // gleichzeitig statt nacheinander (Tempo, 2026-12-11); jede erscheint, sobald sie da ist.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.loadAgentAndRole(userID: userID, isAdmin: isAdmin) }
+            group.addTask { await self.loadCounts() }
+            group.addTask { await self.loadPolls() }
+            group.addTask { await self.loadChat() }
+        }
+    }
+
+    private func loadCounts() async {
         counts = try? await supabase.rpc("get_rsvp_counts_by_status", params: ["p_event_id": partyID]).single().execute().value
-        // Umfragen und Fragen: bei einer privaten Party bekommt ein Fremder keine Zeilen.
+    }
+
+    /// Umfragen und Fragen: bei einer privaten Party bekommt ein Fremder keine Zeilen.
+    private func loadPolls() async {
         polls = (try? await Participation.polls(party: partyID)) ?? []
+    }
+
+    /// Die Rolle braucht `agent` (Agent-Partys haben keinen Einladungslink), daher danach.
+    private func loadAgentAndRole(userID: UUID?, isAdmin: Bool) async {
+        agent = try? await supabase.rpc("get_agent_event_details", params: ["p_event_id": partyID]).single().execute().value
         switch role(for: userID, isAdmin: isAdmin) {
         case .host:
             guard !isAgentEvent else { break }
-            inviteCode = try? await supabase.rpc("get_party_invite_code", params: ["p_event_id": partyID]).execute().value
-            requests = (try? await Participation.requests(party: partyID)) ?? []
+            async let code: String? = try? supabase.rpc("get_party_invite_code", params: ["p_event_id": partyID]).execute().value
+            async let open = try? Participation.requests(party: partyID)
+            (inviteCode, requests) = await (code, open ?? [])
         case .stranger, .guest:
-            if detail?.maxGuests != nil, let userID {
-                isFull = !(await Participation.hasRoom(party: partyID, user: userID))
-            } else {
-                isFull = false
-            }
-            waitlistPosition = myStatus == .waitlisted ? await Participation.waitlistPosition(party: partyID) : nil
+            let party = partyID
+            let hasLimit = detail?.maxGuests != nil
+            let isWaitlisted = myStatus == .waitlisted
+            async let room: Bool? = {
+                guard hasLimit, let userID else { return nil }
+                return await Participation.hasRoom(party: party, user: userID)
+            }()
+            async let position: Int? = isWaitlisted ? Participation.waitlistPosition(party: party) : nil
+            let (hasRoom, place) = await (room, position)
+            isFull = hasRoom.map { !$0 } ?? false
+            waitlistPosition = place
         }
-        await loadChat()
     }
 
     /// Vorschau und ungelesene Nachrichten der Chat-Karte; auch nach dem Schließen des Chats.

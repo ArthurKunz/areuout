@@ -172,7 +172,7 @@ struct BlockedSheet: View {
         ProfileSheetFrame(title: "Blockierte Personen") {
             Group {
                 if isLoading {
-                    ProgressView().padding(.top, 40)
+                    PageLoader().padding(.top, 40)
                 } else if people.isEmpty {
                     ContentUnavailableView("Niemand blockiert", systemImage: "person.crop.circle.badge.checkmark")
                 } else {
@@ -402,15 +402,9 @@ struct LegalDocumentView: View {
                     .padding(.bottom, 24)
                 }
             } else if failed {
-                ContentUnavailableView {
-                    Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Der Text konnte nicht geladen werden. Prüf deine Verbindung.")
-                } actions: {
-                    Button("Nochmal versuchen") { Task { await load() } }
-                }
+                LoadFailedView(message: "Der Text konnte nicht geladen werden. Prüf deine Verbindung.") { await load() }
             } else {
-                ProgressView()
+                PageLoader()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -568,6 +562,23 @@ struct SettingsSheet: View {
                         }
                     }
                 }
+                // Ganz unten klein das Logo mit der Version (Logo-Mockup Stelle 8).
+                Section {
+                    VStack(spacing: 6) {
+                        Image("LogoCombined")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 24)
+                            .foregroundStyle(Color(.tertiaryLabel))
+                            .accessibilityLabel("areuout")
+                        Text("Version \(Self.version) · Made in Leipzig")
+                            .font(.caption)
+                            .foregroundStyle(Color(.tertiaryLabel))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+                    .listRowBackground(Color.clear)
+                }
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
@@ -584,6 +595,10 @@ struct SettingsSheet: View {
 
     private func row(_ title: String, icon: String, page target: Page) -> some View {
         Button { page = target } label: { rowLabel(title, icon: icon) }
+    }
+
+    private static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     private func rowLabel(_ title: String, icon: String) -> some View {

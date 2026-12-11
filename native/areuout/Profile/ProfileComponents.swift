@@ -35,6 +35,8 @@ struct ProfileStatsRow: View {
         Button { action?() } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(value.map(String.init) ?? "–").font(.title3.bold())
+                    .contentTransition(.numericText(value: Double(value ?? 0)))
+                    .motion(.smooth(duration: 0.4), value: value)
                 Text(title).font(.subheadline)
             }
             .foregroundStyle(Color(.label))
@@ -113,70 +115,6 @@ struct MessageProfileButton: View {
     }
 }
 
-/// Die vier Tabs des eigenen Profils: Teilnahmen, Gehostet, Gemerkt, Chats.
-enum ProfileTab: CaseIterable, Hashable {
-    case going, hosting, saved, chats
-
-    var icon: String {
-        switch self {
-        case .going: "ticket"
-        case .hosting: "crown"
-        case .saved: "star"
-        case .chats: "bubble.left.and.bubble.right"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .going: "Dabei"
-        case .hosting: "Gehostet"
-        case .saved: "Gemerkt"
-        case .chats: "Chats"
-        }
-    }
-}
-
-/// Symbole nebeneinander, unter dem gewählten ein Strich, der beim Wechseln gleitet.
-struct ProfileTabBar: View {
-    @Binding var selection: ProfileTab
-    @Namespace private var underline
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(ProfileTab.allCases, id: \.self) { tab in
-                let isSelected = selection == tab
-                Button {
-                    withAnimation(.snappy) { selection = tab }
-                } label: {
-                    VStack(spacing: 8) {
-                        Image(systemName: tab.icon)
-                            .symbolVariant(isSelected ? .fill : .none)
-                            .font(.system(size: 20, weight: .medium))
-                            .frame(height: 28)
-                        ZStack {
-                            Capsule().fill(Color.clear).frame(height: 3)
-                            if isSelected {
-                                Capsule()
-                                    .fill(Color(.label))
-                                    .frame(width: 44, height: 3)
-                                    .matchedGeometryEffect(id: "underline", in: underline)
-                            }
-                        }
-                    }
-                    .foregroundStyle(isSelected ? Color(.label) : Color(.secondaryLabel))
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 20)
-        .sensoryFeedback(.selection, trigger: selection)
-    }
-}
-
 /// Party-Karte über die ganze Breite: Bild, Titel und `Veranstalter · Morgen, 23:00 Uhr`.
 /// Oben links das Bild des Hosts, im Tab Gemerkt stattdessen der Stern zum Entfernen.
 struct WidePartyCard: View {
@@ -190,7 +128,7 @@ struct WidePartyCard: View {
             cornerRadius: 24,
             blurFrom: 0.35,
             subtitle: "\(party.organizer) · \(PartyFormat.dayAndTime(party.eventDate, allDay: party.isAllDay ?? false))",
-            showsHost: unsave == nil
+            reservesTopLeading: unsave != nil
         )
     }
 }
@@ -211,7 +149,7 @@ struct WidePartyList: View {
                 Button { selected = OpenedParty(party: party, row: row) } label: {
                     WidePartyCard(party: party, unsave: unsave.map { action in { action(party) } })
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .zoomSource(ZoomSource(row: row, party: party.id), in: zoom, cornerRadius: 24)
                 // Der Stern liegt neben der Karte, nicht in ihrem Knopf, damit er eigene Tipps bekommt.
                 .overlay(alignment: .topLeading) {
@@ -230,7 +168,7 @@ struct WidePartyList: View {
             }
         }
         .padding(.horizontal, 20)
-        .sheet(item: $selected) { opened in
+        .fullScreenCover(item: $selected) { opened in
             PartyDetailView(partyID: opened.party.id) { feed.changed() }
                 .zoomDestination(opened.id, in: zoom)
         }

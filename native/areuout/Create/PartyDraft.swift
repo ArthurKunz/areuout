@@ -366,3 +366,17 @@ private nonisolated struct PartyParams: Encodable {
         try c.encode(minAge, forKey: .minAge)
     }
 }
+
+extension PartyDraft {
+    /// Nur zum Ansehen im Simulator (-uiPreviewCreate filled).
+    static var previewSample: PartyDraft {
+        var draft = PartyDraft()
+        draft.title = "Hausparty"
+        draft.currentPictureURL = "/backgrounds/bg-3.jpg"
+        draft.start = Date().addingTimeInterval(86_400 * 5)
+        draft.category = "house"
+        draft.motto = "Halloween"
+        draft.price = 5.5
+        return draft
+    }
+}

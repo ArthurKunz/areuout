@@ -14,6 +14,7 @@ struct DetailCardItem {
 
 struct DetailCard: View {
     let item: DetailCardItem
+    @Environment(\.detailCardFill) private var cardFill
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -58,7 +59,7 @@ struct DetailCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(cardFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
@@ -89,6 +90,11 @@ enum PartyFormat {
         return "\(start) - \(clock.string(from: end)) Uhr"
     }
 
+    /// `Fr., 18. Dezember · 20:00 - 03:00 Uhr` (Kopf der Detailseite).
+    static func headline(_ detail: PartyDetail) -> String {
+        "\(longDate.string(from: detail.eventDate)) · \(time(detail))"
+    }
+
     /// `Mo., 23. November um 18:00 Uhr` (Karten im Parties-Tab).
     static func cardDate(_ date: Date, allDay: Bool) -> String {
         let day = longDate.string(from: date)
@@ -113,6 +119,38 @@ enum PartyFormat {
         }
         return allDay ? day : "\(day), \(clock.string(from: date)) Uhr"
     }
+
+    private static let weekday = formatter("EE")
+    private static let dayNumber = formatter("d")
+    private static let monthShort = formatter("MMM")
+    private static let ticketDate = formatter("EE, d. MMM")
+
+    /// `Fr., 11. Dezember · 21:00 Uhr` (große Invite-Karten im Parties-Tab).
+    static func longDay(_ date: Date, allDay: Bool) -> String {
+        let day = longDate.string(from: date)
+        return allDay ? day : "\(day) · \(clock.string(from: date)) Uhr"
+    }
+
+    /// `Sa. · 23:00` (kleine Invite-Karten).
+    static func weekdayTime(_ date: Date, allDay: Bool) -> String {
+        let day = weekday.string(from: date)
+        return allDay ? day : "\(day) · \(clock.string(from: date))"
+    }
+
+    /// `Fr., 11. Dez. · 21:00` (Tickets unter Zugesagt).
+    static func ticketDay(_ date: Date, allDay: Bool) -> String {
+        let day = ticketDate.string(from: date)
+        return allDay ? day : "\(day) · \(clock.string(from: date))"
+    }
+
+    /// `DEZ`, `10`, `Do.` für das Kalenderblatt unter Upcoming.
+    static func calendarSheet(_ date: Date) -> (month: String, day: String, weekday: String) {
+        let month = monthShort.string(from: date).replacingOccurrences(of: ".", with: "").uppercased()
+        return (month, dayNumber.string(from: date), weekday.string(from: date))
+    }
+
+    /// `21:00`.
+    static func clockTime(_ date: Date) -> String { clock.string(from: date) }
 
     /// `Dezember`.
     static func month(_ date: Date) -> String { monthName.string(from: date) }

@@ -276,6 +276,12 @@ final class PartyChatModel {
         try await supabase.rpc(rpc("set_chat_muted"), params: scoped(["p_muted": .bool(muted)])).execute()
     }
 
+    /// Nur aus meinem Posteingang: keine Nachricht wird gelöscht. Öffnen holt ihn zurück.
+    func hide() async throws {
+        guard !isSample else { return }
+        try await supabase.rpc(kind == .party ? "hide_chat" : "hide_dm", params: scoped()).execute()
+    }
+
     func markRead() async {
         guard !isSample else { return }
         _ = try? await supabase.rpc(rpc("mark_chat_read"), params: scoped()).execute()
