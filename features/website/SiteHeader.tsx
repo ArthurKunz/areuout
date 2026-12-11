@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { APP_STORE_URL } from '@/features/landing/AppLinkScreen'
-import { AppStoreBadge, LogoPlaceholder } from './parts'
+import { LogoCombined } from './Logo'
+import { AppStoreBadge } from './parts'
 
 const LINKS = [
   { href: '/#so', label: 'So funktioniert’s' },
@@ -77,10 +78,10 @@ export default function SiteHeader() {
         <header className='mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-6 px-5 md:h-20 md:px-8'>
           <Link
             href='/'
-            className='flex min-h-11 items-center gap-2.5 text-[20px] font-semibold tracking-[-0.02em]'
+            aria-label='areuout, Startseite'
+            className='flex min-h-11 items-center'
           >
-            <LogoPlaceholder size={32} radius={9} />
-            areuout
+            <LogoCombined className='h-[26px] w-auto' />
           </Link>
 
           <nav aria-label='Hauptnavigation' className='hidden gap-x-8 md:flex'>
@@ -144,10 +145,10 @@ export default function SiteHeader() {
           <Link
             href='/'
             onClick={close}
-            className='flex min-h-11 items-center gap-2.5 text-[20px] font-semibold tracking-[-0.02em]'
+            aria-label='areuout, Startseite'
+            className='flex min-h-11 items-center'
           >
-            <LogoPlaceholder size={32} radius={9} />
-            areuout
+            <LogoCombined className='h-[26px] w-auto' />
           </Link>
           <button
             type='button'

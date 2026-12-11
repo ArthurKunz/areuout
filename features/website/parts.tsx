@@ -2,19 +2,20 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { APP_STORE_URL } from '@/features/landing/AppLinkScreen'
+import { LogoSymbol } from './Logo'
 
 // Kleine Bausteine, die alle Seiten der Website teilen.
 
-/** Platzhalter, bis das echte Logo feststeht (Arthur 2026-12-08). */
-export function LogoPlaceholder({ size, radius, label = false }: { size: number; radius: number; label?: boolean }) {
+/** Das Logo als App-Icon: weißes Symbol auf Schwarz, wie das Icon der App. */
+export function LogoTile({ size, radius }: { size: number; radius: number }) {
   return (
     <span
       role='img'
       aria-label='areuout'
-      className='inline-flex flex-none items-center justify-center border-[1.5px] border-dashed border-[#A1A1A6] bg-[#E3E3E7] font-medium text-[#636366]'
-      style={{ width: size, height: size, borderRadius: radius, fontSize: Math.max(12, Math.round(size / 6)) }}
+      className='inline-flex flex-none items-center justify-center bg-[#1D1D1F] text-white'
+      style={{ width: size, height: size, borderRadius: radius }}
     >
-      {label ? 'Logo' : null}
+      <LogoSymbol className='h-[56%] w-auto' />
     </span>
   )
 }
