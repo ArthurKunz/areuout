@@ -197,7 +197,7 @@ struct ExploreVenueSheet: View {
                     Button { open(party) } label: {
                         CalendarRow(party: party, isSaved: saved.contains(party.id)) { toggleSave(party) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .padding(.horizontal, 16)

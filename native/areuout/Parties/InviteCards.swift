@@ -147,7 +147,7 @@ struct NextPartyCard: View {
 
     var body: some View {
         Button(action: open) { card }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .zoomSource(ZoomSource(row: "Next", party: party.id), in: zoom, cornerRadius: 32)
             .padding(.horizontal, 16)
             .task(id: party.id) { FriendsGoing.shared.want(party.id) }
@@ -653,7 +653,7 @@ struct FriendsGoingSection: View {
                 LazyHStack(spacing: 12) {
                     ForEach(parties) { party in
                         Button { open(party) } label: { FriendsInviteCard(party: party) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .zoomSource(ZoomSource(row: "Friends", party: party.id), in: zoom, cornerRadius: 28)
                     }
                 }
@@ -684,7 +684,7 @@ struct UpcomingSection: View {
                     Button { open(party) } label: {
                         CalendarRow(party: party, isSaved: saved.contains(party.id)) { toggleSave(party) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .zoomSource(ZoomSource(row: "Upcoming", party: party.id), in: zoom, cornerRadius: 26)
                 }
             }
@@ -716,7 +716,7 @@ struct ZugesagtSection: View {
                 VStack(spacing: 10) {
                     ForEach(parties) { party in
                         Button { open(party) } label: { TicketRow(party: party) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .zoomSource(ZoomSource(row: "Going", party: party.id), in: zoom, cornerRadius: 22)
                     }
                 }
@@ -835,7 +835,7 @@ struct CategoriesSection: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(categories) { category in
                     Button { open(category) } label: { tile(category) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                 }
             }
             .padding(.horizontal, 16)
@@ -894,7 +894,7 @@ struct CategoryPartiesSheet: View {
                         } label: {
                             CalendarRow(party: party, isSaved: saved.contains(party.id)) { toggleSave(party) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
                 .padding(16)
@@ -1049,7 +1049,7 @@ struct HostingSection: View {
                     LazyHStack(spacing: 12) {
                         ForEach(parties) { party in
                             Button { open(party) } label: { HostRingCard(party: party, stats: stats[party.id]) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable)
                                 .zoomSource(ZoomSource(row: "Meine Parties", party: party.id), in: zoom, cornerRadius: 28)
                         }
                         Button(action: create) {
@@ -1070,7 +1070,7 @@ struct HostingSection: View {
                             }
                             .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .zoomSource(ZoomSource.createCard, in: zoom)
                         .accessibilityLabel("Party erstellen")
                     }

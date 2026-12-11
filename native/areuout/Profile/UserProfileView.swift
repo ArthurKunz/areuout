@@ -67,21 +67,18 @@ struct UserProfileView: View {
         Group {
             if let profile {
                 content(profile)
+                    .transition(.reveal)
             } else if isLoading {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                PageLoader().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if loadFailed {
-                ContentUnavailableView {
-                    Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Dieses Profil konnte nicht geladen werden.")
-                } actions: {
-                    Button("Nochmal versuchen") { Task { await load() } }
-                }
+                LoadFailedView(message: "Dieses Profil konnte nicht geladen werden.") { await load() }
             } else {
                 ContentUnavailableView("Dieses Profil gibt es nicht", systemImage: "person.crop.circle.badge.questionmark",
                                        description: Text("Der Account wurde gelöscht oder ist nicht sichtbar."))
             }
         }
+        .motion(.smooth(duration: 0.45), value: profile == nil)
+        .motion(value: loadFailed)
         .background(Color.appBackground)
         .navigationTitle(profile?.name ?? "")
         .navigationBarTitleDisplayMode(.large)
@@ -420,7 +417,7 @@ struct ProfilePartiesView: View {
     var body: some View {
         ScrollView {
             if isLoading && parties.isEmpty {
-                ProgressView().padding(.top, 80)
+                PageLoader().padding(.top, 80)
             } else if parties.isEmpty {
                 ContentUnavailableView(
                     list == .attended ? "Noch bei keiner Party" : "Noch keine Party gehostet",
@@ -430,8 +427,10 @@ struct ProfilePartiesView: View {
             } else {
                 WidePartyList(parties: parties, row: "\(list.rawValue)-\(userID)")
                     .padding(.vertical, 8)
+                    .transition(.reveal)
             }
         }
+        .motion(.smooth(duration: 0.45), value: isLoading)
         .background(Color.appBackground)
         .navigationTitle(list == .attended ? "Attended" : "Hosted")
         .navigationBarTitleDisplayMode(.inline)

@@ -21,6 +21,17 @@ final class AuthModel {
     /// aber erst sein Passwort setzen. Solange bleibt die Phase stehen.
     var isSettingPassword = false
 
+    /// Direkt nach dem Onboarding: Vorname für die Begrüßung beim ersten Eintritt in die App.
+    /// Die Begrüßung setzt es danach wieder auf nil.
+    var welcomeName: String?
+
+    /// Onboarding fertig: Begrüßung vormerken, dann in die App.
+    func finishOnboarding(firstname: String?) async {
+        welcomeName = firstname ?? ""
+        await refresh()
+        if phase != .signedIn { welcomeName = nil }
+    }
+
     func start() async {
         for await (_, session) in supabase.auth.authStateChanges {
             await update(for: session)

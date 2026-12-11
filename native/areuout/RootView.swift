@@ -5,6 +5,8 @@ struct RootView: View {
     @State private var auth = AuthModel()
     @State private var introShown = true
     @State private var introRevealed = false
+    /// Begrüßung nach dem Onboarding: wahr, sobald sie sich auflöst und die App freigibt.
+    @State private var entryRevealed = false
 
     #if DEBUG
     init() {
@@ -18,7 +20,14 @@ struct RootView: View {
     var body: some View {
         #if DEBUG
         // Nur im Simulator zum Ansehen der Oberfläche ohne Login: Startargument -uiPreviewTabs.
-        if ProcessInfo.processInfo.arguments.contains("-uiPreviewIntro") {
+        if ProcessInfo.processInfo.arguments.contains("-uiPreviewFirstEntry") {
+            FirstEntryPreview()
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewFailed") {
+            // Einheitliche Seite `Nicht geladen`; der Knopf wartet 2 Sekunden.
+            LoadFailedView(message: "Diese Party konnte nicht geladen werden.") {
+                try? await Task.sleep(for: .seconds(2))
+            }
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewIntro") {
             // Startanimation, die auf dem Symbol stehen bleibt (wartet bis zu 4 Sekunden).
             LaunchIntro(isReady: { false }, onReveal: {}, onFinish: {})
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewTabs") {
@@ -103,17 +112,14 @@ struct RootView: View {
                 case .signedIn:
                     MainTabView()
                 case .failed(let message):
-                    VStack(spacing: 16) {
-                        Text(message)
-                            .multilineTextAlignment(.center)
-                        Button("Nochmal versuchen") { Task { await auth.refresh() } }
-                    }
-                    .padding(24)
+                    LoadFailedView(message: message) { await auth.refresh() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBackground)
             .environment(\.launchRevealed, introRevealed)
+            .environment(\.firstEntryRevealed, auth.welcomeName == nil || entryRevealed)
+
             if introShown {
                 LaunchIntro(isReady: { [auth] in auth.phase != .loading }) {
                     introRevealed = true
@@ -122,6 +128,16 @@ struct RootView: View {
                 }
                 .zIndex(1)
             }
+
+            if auth.phase == .signedIn, let name = auth.welcomeName {
+                FirstEntryIntro(name: name) {
+                    entryRevealed = true
+                } onFinish: {
+                    auth.welcomeName = nil
+                    entryRevealed = false
+                }
+                .zIndex(2)
+            }
         }
         .environment(auth)
         .task { await auth.start() }
@@ -129,6 +145,32 @@ struct RootView: View {
 }
 
 #if DEBUG
+/// -uiPreviewFirstEntry: Begrüßung nach dem Onboarding über Explore, mit dem Aufbau darunter.
+private struct FirstEntryPreview: View {
+    @State private var greeting = true
+    @State private var revealed = false
+
+    var body: some View {
+        ZStack {
+            ExploreView(sample: PartySummary.exploreSamples())
+                .environment(ProfileStore())
+                .environment(PartyFeed())
+                .scaleEffect(revealed ? 1 : 1.06)
+                .opacity(revealed ? 1 : 0)
+                .overlay(alignment: .bottom) {
+                    BottomBar(selection: .constant(.explore), onCreated: { _ in })
+                        .offset(y: revealed ? 0 : 140)
+                        .opacity(revealed ? 1 : 0)
+                        .animation(.spring(duration: 0.7, bounce: 0.2).delay(0.25), value: revealed)
+                }
+                .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 1.0), value: revealed)
+            if greeting {
+                FirstEntryIntro(name: "Lena") { revealed = true } onFinish: { greeting = false }
+            }
+        }
+    }
+}
+
 /// -uiPreviewDetailSheet: die Party-Liste mit dem Detail als Sheet darüber. Das Sheet lässt
 /// sich schließen wie echt; ein Tipp auf "Detail öffnen" zeigt es wieder.
 private struct DetailSheetPreview: View {

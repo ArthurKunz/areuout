@@ -35,6 +35,8 @@ struct ProfileStatsRow: View {
         Button { action?() } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(value.map(String.init) ?? "–").font(.title3.bold())
+                    .contentTransition(.numericText(value: Double(value ?? 0)))
+                    .motion(.smooth(duration: 0.4), value: value)
                 Text(title).font(.subheadline)
             }
             .foregroundStyle(Color(.label))
@@ -147,7 +149,7 @@ struct WidePartyList: View {
                 Button { selected = OpenedParty(party: party, row: row) } label: {
                     WidePartyCard(party: party, unsave: unsave.map { action in { action(party) } })
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .zoomSource(ZoomSource(row: row, party: party.id), in: zoom, cornerRadius: 24)
                 // Der Stern liegt neben der Karte, nicht in ihrem Knopf, damit er eigene Tipps bekommt.
                 .overlay(alignment: .topLeading) {

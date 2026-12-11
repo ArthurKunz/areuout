@@ -118,3 +118,82 @@ struct LogoLoader: View {
         .accessibilityLabel("Lädt")
     }
 }
+
+/// Erster Eintritt in die App direkt nach dem Onboarding (Arthur, 2026-12-11): auf dem
+/// Hintergrund kommen nacheinander das Logo, `Willkommen, <Vorname>.` und eine kurze Zeile.
+/// Dann steigt alles nach oben weg, und die App baut sich darunter auf (Karte, Tab-Leiste).
+struct FirstEntryIntro: View {
+    let name: String
+    /// Beginn des Ausblendens: Die App darunter baut sich jetzt auf.
+    let onReveal: () -> Void
+    let onFinish: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var step = 0
+    @State private var leaving = false
+
+    var body: some View {
+        ZStack {
+            Color.appBackground
+                .opacity(leaving ? 0 : 1)
+
+            VStack(spacing: 22) {
+                Image("LogoSymbol")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 72, height: 74)
+                    .modifier(Rise(shown: step >= 1, leaving: leaving, reduceMotion: reduceMotion))
+                VStack(spacing: 8) {
+                    Text(name.isEmpty ? "Willkommen." : "Willkommen, \(name).")
+                        .font(.system(size: 32, weight: .bold))
+                        .modifier(Rise(shown: step >= 2, leaving: leaving, reduceMotion: reduceMotion))
+                    Text("Schön, dass du dabei bist.")
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .modifier(Rise(shown: step >= 3, leaving: leaving, reduceMotion: reduceMotion))
+                }
+                .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 32)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(!leaving)
+        .accessibilityElement(children: .combine)
+        .task { try? await run() }
+    }
+
+    private func run() async throws {
+        // Erst das Onboarding-Fenster nach unten weggleiten lassen.
+        try await Task.sleep(for: .seconds(0.35))
+        let curve = Animation.timingCurve(0.16, 1, 0.3, 1, duration: reduceMotion ? 0.3 : 0.8)
+        for next in 1...3 {
+            withAnimation(curve) { step = next }
+            try await Task.sleep(for: .seconds(0.28))
+        }
+        try await Task.sleep(for: .seconds(0.8))
+        onReveal()
+        withAnimation(.timingCurve(0.7, 0, 0.84, 0, duration: reduceMotion ? 0.3 : 0.55)) { leaving = true }
+        try await Task.sleep(for: .seconds(0.55))
+        onFinish()
+    }
+
+    /// Kommt aus der Unschärfe von unten, geht beim Verlassen nach oben weg.
+    private struct Rise: ViewModifier {
+        let shown: Bool
+        let leaving: Bool
+        let reduceMotion: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .opacity(shown && !leaving ? 1 : 0)
+                .blur(radius: reduceMotion || (shown && !leaving) ? 0 : 10)
+                .offset(y: reduceMotion ? 0 : (leaving ? -24 : (shown ? 0 : 16)))
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Falsch, solange die Begrüßung nach dem Onboarding die App noch verdeckt.
+    @Entry var firstEntryRevealed = true
+}

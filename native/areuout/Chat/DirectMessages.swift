@@ -158,7 +158,7 @@ struct DirectChatScreen: View {
                     Button("Schließen") { dismiss() }
                 }
             } else {
-                ProgressView()
+                PageLoader()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

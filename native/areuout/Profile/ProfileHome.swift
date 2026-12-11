@@ -59,6 +59,9 @@ struct ProfileHead: View {
         Button { action?() } label: {
             VStack(spacing: 0) {
                 Text(value.map(String.init) ?? "–").font(.title3.bold()).monospacedDigit()
+                    // Zahlen rollen beim Ändern, statt zu springen.
+                    .contentTransition(.numericText(value: Double(value ?? 0)))
+                    .motion(.smooth(duration: 0.4), value: value)
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
             .fixedSize()
@@ -99,6 +102,8 @@ struct ProfileTile: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .contentTransition(.numericText())
+                        .motion(.smooth(duration: 0.4), value: subtitle)
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -110,6 +115,7 @@ struct ProfileTile: View {
                         .padding(.horizontal, 6)
                         .frame(minWidth: 22, minHeight: 22)
                         .background(Color.red, in: Capsule())
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
                 } else {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -121,8 +127,9 @@ struct ProfileTile: View {
             .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .cardBorder(cornerRadius: 20)
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .motion(.spring(duration: 0.35, bounce: 0.3), value: badge > 0)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
     }
 
@@ -160,7 +167,7 @@ struct MemoriesSection: View {
                 Button { open(party) } label: {
                     MemoryCard(party: party, subtitle: subtitle(party), height: tall ? 250 : 150)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)

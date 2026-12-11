@@ -281,15 +281,9 @@ struct PartyChatView: View {
     @ViewBuilder
     private var emptyState: some View {
         if model.isLoading {
-            ProgressView()
+            PageLoader()
         } else if model.loadFailed {
-            ContentUnavailableView {
-                Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-            } description: {
-                Text("Der Chat konnte nicht geladen werden.")
-            } actions: {
-                Button("Nochmal versuchen") { Task { await model.loadNewest() } }
-            }
+            LoadFailedView(message: "Der Chat konnte nicht geladen werden.") { await model.loadNewest() }
         } else if model.messages.isEmpty {
             ContentUnavailableView(
                 "Noch keine Nachrichten",

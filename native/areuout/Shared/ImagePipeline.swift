@@ -133,14 +133,21 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
         Group {
             if let image {
                 content(Image(uiImage: image))
+                    .transition(.opacity)
             } else {
                 placeholder()
             }
         }
         .task(id: url) {
             guard let url else { return }
+            // Schon im Speicher: sofort zeigen. Aus dem Netz: weich einblenden statt aufploppen.
+            let wasCached = ImagePipeline.shared.cached(url, size) != nil
             if let image = await ImagePipeline.shared.image(url, size) {
-                loaded = Loaded(url: url, image: image)
+                if wasCached {
+                    loaded = Loaded(url: url, image: image)
+                } else {
+                    withAnimation(.easeOut(duration: 0.3)) { loaded = Loaded(url: url, image: image) }
+                }
             }
         }
     }

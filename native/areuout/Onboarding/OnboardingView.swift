@@ -208,7 +208,7 @@ struct OnboardingView: View {
                 } catch let error as PostgrestError where error.code == "23505" {
                     // Die Zeile gibt es schon (zweiter Tipp): so lassen, nie überschreiben.
                 }
-                await auth.refresh()
+                await auth.finishOnboarding(firstname: parts.first)
             } catch {
                 errorMessage = "Dein Profil konnte nicht gespeichert werden."
             }

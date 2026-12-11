@@ -45,15 +45,9 @@ struct PartiesView: View {
                     PartyFilterBar(filter: $filter, day: $day)
                 }
                 if isLoading && upcoming.isEmpty && going.isEmpty && hosting.isEmpty {
-                    LogoLoader().frame(maxWidth: .infinity).padding(.top, 80)
+                    PageLoader().frame(maxWidth: .infinity).padding(.top, 80)
                 } else if loadFailed {
-                    ContentUnavailableView {
-                        Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text("Die Partys konnten nicht geladen werden.")
-                    } actions: {
-                        Button("Nochmal versuchen") { Task { await load() } }
-                    }
+                    LoadFailedView(message: "Die Partys konnten nicht geladen werden.") { await load() }
                 } else if isFiltering && shownUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
                     ContentUnavailableView(
                         "Nichts gefunden",
@@ -63,6 +57,7 @@ struct PartiesView: View {
                     .padding(.top, 40)
                 } else {
                     VStack(alignment: .leading, spacing: 36) { sections }
+                        .transition(.reveal)
                 }
             }
             .padding(.bottom, 24)

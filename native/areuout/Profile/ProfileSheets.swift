@@ -172,7 +172,7 @@ struct BlockedSheet: View {
         ProfileSheetFrame(title: "Blockierte Personen") {
             Group {
                 if isLoading {
-                    ProgressView().padding(.top, 40)
+                    PageLoader().padding(.top, 40)
                 } else if people.isEmpty {
                     ContentUnavailableView("Niemand blockiert", systemImage: "person.crop.circle.badge.checkmark")
                 } else {
@@ -402,15 +402,9 @@ struct LegalDocumentView: View {
                     .padding(.bottom, 24)
                 }
             } else if failed {
-                ContentUnavailableView {
-                    Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Der Text konnte nicht geladen werden. Prüf deine Verbindung.")
-                } actions: {
-                    Button("Nochmal versuchen") { Task { await load() } }
-                }
+                LoadFailedView(message: "Der Text konnte nicht geladen werden. Prüf deine Verbindung.") { await load() }
             } else {
-                ProgressView()
+                PageLoader()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

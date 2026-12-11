@@ -69,6 +69,7 @@ struct PartyDetailView: View {
         Group {
             if let detail = model.detail {
                 content(detail)
+                    .transition(.reveal)
             } else if model.isGone {
                 ContentUnavailableView(
                     "Diese Party gibt es nicht mehr",
@@ -76,17 +77,14 @@ struct PartyDetailView: View {
                     description: Text("Sie wurde abgesagt oder gelöscht.")
                 )
             } else if model.loadFailed {
-                ContentUnavailableView {
-                    Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Diese Party konnte nicht geladen werden.")
-                } actions: {
-                    Button("Nochmal versuchen") { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
-                }
+                LoadFailedView(message: "Diese Party konnte nicht geladen werden.") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
             } else {
-                ProgressView()
+                PageLoader()
             }
         }
+        // Laden → Inhalt oder Fehler: weich überblenden statt springen.
+        .motion(.smooth(duration: 0.45), value: model.detail == nil)
+        .motion(value: model.loadFailed)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Volle Seite statt Sheet (Arthur 2026-12-08): auch beim Laden und bei Fehlern ein Weg zurück.
         .overlay(alignment: .topLeading) {

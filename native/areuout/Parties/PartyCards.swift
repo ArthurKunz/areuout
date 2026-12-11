@@ -212,7 +212,7 @@ struct HighlightsSection: View {
                 LazyHStack(spacing: 12) {
                     ForEach(parties) { party in
                         Button { open(party) } label: { HighlightInviteCard(party: party) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .zoomSource(ZoomSource(row: "Highlights", party: party.id), in: zoom, cornerRadius: 32)
                         .containerRelativeFrame(.horizontal)
                     }

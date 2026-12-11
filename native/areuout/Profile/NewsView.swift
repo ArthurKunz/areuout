@@ -65,15 +65,9 @@ struct NewsView: View {
             .background(Color.appBackground)
             .overlay {
                 if isLoading && friendRequests.isEmpty && joinRequests.isEmpty {
-                    ProgressView()
+                    PageLoader()
                 } else if loadFailed {
-                    ContentUnavailableView {
-                        Label("Nicht geladen", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text("Deine News konnten nicht geladen werden.")
-                    } actions: {
-                        Button("Nochmal versuchen") { Task { await load() } }
-                    }
+                    LoadFailedView(message: "Deine News konnten nicht geladen werden.") { await load() }
                 } else if friendRequests.isEmpty && joinRequests.isEmpty {
                     ContentUnavailableView(
                         "Keine News",
