@@ -53,6 +53,8 @@ struct UsernameField: View {
             .autocorrectionDisabled()
             .allowsHitTesting(false)
             .frame(width: 1, height: 1)
+            // Ohne clipped ragt der Text über den 1-pt-Rahmen hinaus und ist schwach sichtbar.
+            .clipped()
             .opacity(0.01)
             .accessibilityHidden(true)
     }

@@ -54,15 +54,16 @@ struct NameSheet: View {
 
     var body: some View {
         ProfileSheetFrame(title: "Name", confirm: save, canConfirm: FullName.problem(in: text) == nil, isBusy: isBusy) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 8) {
                 TextField("Vor- und Nachname", text: $text)
+                    .multilineTextAlignment(.center)
                     .textContentType(.name)
                     .submitLabel(.done)
                     .onSubmit(save)
                     .focused($isFocused)
                     .capsuleField()
                 if let problem = FullName.problem(in: text), !text.isEmpty {
-                    Text(problem).font(.footnote).foregroundStyle(.secondary).padding(.leading, 20)
+                    Text(problem).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
             }
             .padding(24)
@@ -459,14 +460,15 @@ struct EditProfileSheet: View {
                 .disabled(isUploading)
                 .accessibilityLabel("Profilbild ändern")
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(spacing: 8) {
                     TextField("Vor- und Nachname", text: $text)
+                        .multilineTextAlignment(.center)
                         .textContentType(.name)
                         .submitLabel(.done)
                         .onSubmit(save)
                         .capsuleField()
                     if let problem = FullName.problem(in: text), !text.isEmpty {
-                        Text(problem).font(.footnote).foregroundStyle(.secondary).padding(.leading, 20)
+                        Text(problem).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                 }
             }
