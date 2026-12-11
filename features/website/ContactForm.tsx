@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { CONTACT_TOPICS, type ContactTopic } from './contact'
 
-const field = 'w-full rounded-2xl border border-transparent bg-white px-[18px] py-[15px] text-[16px] text-[#1D1D1F] outline-none placeholder:text-[#8E8E93] focus:border-[#1E5CFF] focus:ring-4 focus:ring-[#1E5CFF]/15'
+const field = 'w-full rounded-2xl border border-transparent bg-white px-[18px] py-[15px] text-[16px] text-[#1D1D1F] outline-none placeholder:text-[#8E8E93] focus:border-[#1D1D1F] focus:ring-4 focus:ring-[#1D1D1F]/10'
 const label = 'text-[13px] font-medium text-[#3A3A3C]'
 
 type State = 'idle' | 'sending' | 'sent' | 'error'
@@ -29,7 +29,7 @@ export default function ContactForm({ initialTopic }: { initialTopic: ContactTop
   if (state === 'sent') {
     return (
       <div role='status' className='flex flex-col items-start gap-3 rounded-[28px] bg-[#EDEDF0] p-8'>
-        <div className='flex size-12 items-center justify-center rounded-full bg-[#1E5CFF] text-white'>
+        <div className='flex size-12 items-center justify-center rounded-full bg-[#1D1D1F] text-white'>
           <svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>
         </div>
         <p className='m-0 text-[22px] font-semibold tracking-[-0.02em]'>Danke, deine Nachricht ist angekommen</p>

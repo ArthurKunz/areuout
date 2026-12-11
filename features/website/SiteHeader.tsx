@@ -90,7 +90,7 @@ export default function SiteHeader() {
                 key={link.href}
                 href={link.href}
                 aria-current={path === link.href ? 'page' : undefined}
-                className={`inline-flex min-h-11 items-center text-[14px] hover:text-[#1E5CFF] ${path === link.href ? 'font-semibold text-[#1D1D1F]' : 'text-[#3A3A3C]'}`}
+                className={`inline-flex min-h-11 items-center text-[14px] transition-colors hover:text-[#8E8E93] ${path === link.href ? 'font-semibold text-[#1D1D1F]' : 'text-[#3A3A3C]'}`}
               >
                 {link.label}
               </Link>
@@ -185,7 +185,7 @@ export default function SiteHeader() {
               onClick={close}
               aria-current={path === link.href ? 'page' : undefined}
               style={{ transitionDelay: open ? `${60 + index * 40}ms` : '0ms' }}
-              className={`flex min-h-16 items-center border-b border-[#E3E3E6] text-[30px] font-semibold tracking-[-0.03em] transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${open ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'} ${path === link.href ? 'text-[#1E5CFF]' : 'text-[#1D1D1F]'}`}
+              className={`flex min-h-16 items-center border-b border-[#E3E3E6] text-[30px] font-semibold tracking-[-0.03em] transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${open ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'} ${path === link.href ? 'text-[#1D1D1F]' : 'text-[#7C7C80]'}`}
             >
               {link.label}
             </Link>
