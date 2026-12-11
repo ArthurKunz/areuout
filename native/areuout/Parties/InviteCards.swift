@@ -56,9 +56,11 @@ private struct InviteImage: ViewModifier {
     @State private var hero = PartyHero()
 
     func body(content: Content) -> some View {
-        content
-            .environment(\.inviteImage, hero.image)
-            .environment(\.inviteColor, hero.color ?? Self.fallback)
+        // Schon geladen: sofort zeigen, statt erst nach der Aufgabe einzublenden.
+        let hit = hero.image == nil ? PartyHero.cached(url) : nil
+        return content
+            .environment(\.inviteImage, hero.image ?? hit?.image)
+            .environment(\.inviteColor, hero.color ?? hit?.color ?? Self.fallback)
             .task(id: url) { await hero.load(url) }
     }
 
@@ -742,7 +744,7 @@ struct PartySearchSheet: View {
                     dismiss()
                 } label: {
                     HStack(spacing: 12) {
-                        AsyncImage(url: party.imageURL) { image in
+                        RemoteImage(url: party.imageURL, size: .thumb) { image in
                             image.resizable().scaledToFill()
                         } placeholder: {
                             Color.appPlaceholder

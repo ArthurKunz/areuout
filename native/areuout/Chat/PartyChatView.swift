@@ -139,7 +139,7 @@ struct PartyChatView: View {
     private var partyBackground: some View {
         Color.black
             .overlay {
-                AsyncImage(url: imageURL) { image in
+                RemoteImage(url: imageURL, size: .card) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     Color(white: 0.12)
@@ -224,7 +224,7 @@ struct PartyChatView: View {
         } else {
             Color(white: 0.2)
                 .overlay {
-                    AsyncImage(url: imageURL) { image in
+                    RemoteImage(url: imageURL, size: .thumb) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
                         Image(systemName: "party.popper.fill").foregroundStyle(.secondary)

@@ -19,8 +19,9 @@ struct ExploreView: View {
 
     @State private var position: MapCameraPosition = .region(city)
     @State private var span = city.span
-    @State private var parties: [PartySummary] = []
-    @State private var saved: Set<UUID> = []
+    // Startet mit dem letzten Stand (FeedCache), dann lädt die Karte dahinter neu.
+    @State private var parties: [PartySummary] = FeedCache.shared.snapshot.explore ?? []
+    @State private var saved: Set<UUID> = Set((FeedCache.shared.snapshot.saved ?? []).map(\.id))
     @State private var selected: PartySummary?
     /// Aufgefächerter Stapel; zeigt unten den Ort.
     @State private var openVenue: ExploreVenue?
@@ -199,13 +200,21 @@ struct ExploreView: View {
         #endif
         isLoading = true
         defer { isLoading = false }
+        // Beides gleichzeitig statt nacheinander.
+        async let explore: [PartySummary] = supabase.rpc("get_explore_parties").execute().value
+        async let savedList = try? SavedParties.list()
         do {
-            parties = try await supabase.rpc("get_explore_parties").execute().value
+            let loaded = try await explore
+            parties = loaded
             loadFailed = false
+            FeedCache.shared.update { $0.explore = loaded }
         } catch {
             loadFailed = true
         }
-        if let list = try? await SavedParties.list() { saved = Set(list.map(\.id)) }
+        if let list = await savedList {
+            saved = Set(list.map(\.id))
+            FeedCache.shared.update { $0.saved = list }
+        }
     }
 
     private func toggleSave(_ party: PartySummary) async {

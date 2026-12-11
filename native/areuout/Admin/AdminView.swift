@@ -75,7 +75,7 @@ struct AdminView: View {
                 ForEach(drafts) { draft in
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            AsyncImage(url: URL(string: draft.backgroundURL)) { $0.resizable().scaledToFill() } placeholder: { Color.appPlaceholder }
+                            RemoteImage(url: URL(string: draft.backgroundURL)) { $0.resizable().scaledToFill() } placeholder: { Color.appPlaceholder }
                                 .frame(height: 170)
                                 .frame(maxWidth: .infinity)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

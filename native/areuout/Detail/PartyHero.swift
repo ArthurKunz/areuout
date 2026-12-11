@@ -11,13 +11,35 @@ final class PartyHero {
     private(set) var color: Color?
     private var loadedURL: URL?
 
+    /// Farben schon geladener Bilder: dieselbe Party zeigt ihre Farbe sofort wieder (Tempo).
+    private final class Tint {
+        let color: Color?
+        init(_ color: Color?) { self.color = color }
+    }
+    private static let tints = NSCache<NSURL, Tint>()
+
+    /// Bild und Farbe, falls beides schon im Speicher ist: dann ohne Warten und ohne Einblenden.
+    static func cached(_ url: URL?) -> (image: UIImage, color: Color?)? {
+        guard let url, let image = ImagePipeline.shared.cached(url, .full),
+              let tint = tints.object(forKey: url as NSURL) else { return nil }
+        return (image, tint.color)
+    }
+
     func load(_ url: URL?) async {
         guard let url, url != loadedURL else { return }
+        if let hit = Self.cached(url) {
+            image = hit.image
+            color = hit.color
+            loadedURL = url
+            return
+        }
         // Erst nach dem Laden merken: wird die Aufgabe abgebrochen, versucht es der nächste Aufruf.
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              let loaded = UIImage(data: data) else { return }
+        guard let loaded = await ImagePipeline.shared.image(url, .full) else { return }
         loadedURL = url
-        await use(loaded)
+        let tint = await Task.detached { Self.bottomColor(of: loaded) }.value
+        Self.tints.setObject(Tint(tint), forKey: url as NSURL)
+        image = loaded
+        color = tint
     }
 
     /// Ein Bild, das schon im Speicher ist (z. B. gerade in Erstellen gewählt).
@@ -26,6 +48,9 @@ final class PartyHero {
         image = loaded
         color = tint
     }
+
+    /// Einmal anlegen: ein CIContext ist teuer und darf von mehreren Threads benutzt werden.
+    nonisolated private static let context = CIContext(options: [.workingColorSpace: NSNull()])
 
     /// Mittelwert der unteren 25 % des Bildes, dunkel genug für weiße Schrift.
     nonisolated private static func bottomColor(of image: UIImage) -> Color? {
@@ -38,7 +63,7 @@ final class PartyHero {
             kCIInputExtentKey: CIVector(cgRect: strip),
         ]), let output = filter.outputImage else { return nil }
         var pixel = [UInt8](repeating: 0, count: 4)
-        CIContext(options: [.workingColorSpace: NSNull()]).render(
+        context.render(
             output, toBitmap: &pixel, rowBytes: 4,
             bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil
         )

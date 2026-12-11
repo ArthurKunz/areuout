@@ -37,6 +37,7 @@ final class AuthModel {
         // Vorher, solange die Sitzung das Löschen des Tokens noch erlaubt.
         await PushManager.shared.forgetThisDevice()
         try? await supabase.auth.signOut()
+        FeedCache.shared.clear()
         phase = .signedOut
     }
 
@@ -46,6 +47,10 @@ final class AuthModel {
             phase = .signedOut
             return
         }
+        // Tempo (2026-12-11): Hatte dieses Konto auf dem Gerät schon ein Profil, geht die App
+        // sofort auf; die Prüfung unten läuft dahinter und korrigiert, falls nötig.
+        let isKnown = Self.knownProfiles.contains(session.user.id.uuidString)
+        if isKnown { phase = .signedIn }
         do {
             let rows: [ProfileID] = try await supabase
                 .from("profiles")
@@ -54,14 +59,25 @@ final class AuthModel {
                 .execute()
                 .value
             if rows.isEmpty {
+                Self.knownProfiles.remove(session.user.id.uuidString)
                 suggestedName = Self.name(from: session.user)
                 phase = .onboarding
             } else {
+                Self.knownProfiles.insert(session.user.id.uuidString)
                 phase = .signedIn
             }
         } catch {
-            phase = .failed("Dein Profil konnte nicht geladen werden. Prüf deine Verbindung.")
+            // Bekanntes Konto ohne Netz: die App bleibt offen, die Seiten zeigen ihren letzten Stand.
+            if !isKnown {
+                phase = .failed("Dein Profil konnte nicht geladen werden. Prüf deine Verbindung.")
+            }
         }
+    }
+
+    /// Konten, die auf diesem Gerät schon ein Profil hatten (nur IDs).
+    private static var knownProfiles: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "knownProfiles") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "knownProfiles") }
     }
 
     /// Apple legt Vor- und Nachname in given_name/family_name ab (siehe AuthService),

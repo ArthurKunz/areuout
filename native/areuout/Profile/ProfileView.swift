@@ -26,9 +26,10 @@ struct ProfileView: View {
     }
 
     @State private var stats: PublicProfile?
-    @State private var going: [PartySummary] = []
-    @State private var hosting: [PartySummary] = []
-    @State private var saved: [PartySummary] = []
+    // Startet mit dem letzten Stand (FeedCache), dann lädt das Profil dahinter neu.
+    @State private var going: [PartySummary] = (FeedCache.shared.snapshot.mine ?? []).filter { $0.myStatus != "not_going" }
+    @State private var hosting: [PartySummary] = FeedCache.shared.snapshot.hosted ?? []
+    @State private var saved: [PartySummary] = FeedCache.shared.snapshot.saved ?? []
     @State private var memories: [PartySummary] = []
     @State private var hostedIDs: Set<UUID> = []
     @State private var unread = 0
@@ -278,9 +279,15 @@ struct ProfileView: View {
         async let inbox = try? DirectMessages.inbox()
 
         if let loaded = await head { stats = loaded }
-        if let mine = await mine { going = mine.filter { $0.myStatus != "not_going" } }
-        if let hosted = await hosted { hosting = hosted }
-        if let savedList = await savedList { saved = savedList }
+        let (mineLoaded, hostedLoaded, savedLoaded) = await (mine, hosted, savedList)
+        if let mineLoaded { going = mineLoaded.filter { $0.myStatus != "not_going" } }
+        if let hostedLoaded { hosting = hostedLoaded }
+        if let savedLoaded { saved = savedLoaded }
+        FeedCache.shared.update {
+            if let mineLoaded { $0.mine = mineLoaded }
+            if let hostedLoaded { $0.hosted = hostedLoaded }
+            if let savedLoaded { $0.saved = savedLoaded }
+        }
         let attendedPast = await attendedList
         let hostedPast = await hostedList
         if attendedPast != nil || hostedPast != nil {

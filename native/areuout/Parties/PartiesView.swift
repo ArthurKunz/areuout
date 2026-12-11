@@ -16,16 +16,17 @@ struct PartiesView: View {
     /// Nur im Simulator ohne Login (-uiPreviewParties): Beispieldaten statt Server.
     var sample: [PartySummary]?
 
-    @State private var upcoming: [PartySummary] = []
-    @State private var going: [PartySummary] = []
-    @State private var hosting: [PartySummary] = []
+    // Startet mit dem letzten Stand (FeedCache), dann lädt die Seite dahinter neu.
+    @State private var upcoming: [PartySummary] = FeedCache.shared.snapshot.explore ?? []
+    @State private var going: [PartySummary] = FeedCache.shared.snapshot.mine ?? []
+    @State private var hosting: [PartySummary] = FeedCache.shared.snapshot.hosted ?? []
     @State private var isLoading = true
     @State private var loadFailed = false
     @State private var selected: OpenedParty?
     @Namespace private var zoom
     @State private var filter = PartyFilter()
     @State private var day: Date?
-    @State private var saved: Set<UUID> = []
+    @State private var saved: Set<UUID> = Set((FeedCache.shared.snapshot.saved ?? []).map(\.id))
     @State private var nextChat: ChatSummary?
     @State private var showSearch = false
     /// Aus der Suche gewählt: öffnet, sobald die Suche zu ist.
@@ -335,8 +336,18 @@ struct PartiesView: View {
             async let hosted: [PartySummary] = supabase.rpc("get_hosting_parties").execute().value
             async let savedList = try? SavedParties.list()
             (upcoming, going, hosting) = try await (explore, mine, hosted)
-            if let savedList = await savedList { saved = Set(savedList.map(\.id)) }
+            let savedLoaded = await savedList
+            if let savedLoaded { saved = Set(savedLoaded.map(\.id)) }
             loadFailed = false
+            let (upcoming, going, hosting) = (upcoming, going, hosting)
+            FeedCache.shared.update {
+                $0.explore = upcoming
+                $0.mine = going
+                $0.hosted = hosting
+                if let savedLoaded { $0.saved = savedLoaded }
+            }
+            // Die Bilder schon auf die Platte holen, bevor jemand scrollt.
+            ImagePipeline.shared.prefetch((going + hosting + upcoming).map(\.imageURL))
         } catch {
             loadFailed = true
         }

@@ -9,24 +9,23 @@ struct BlurredPhoto: View {
     let url: URL?
     /// Ab welcher Höhe (0 oben, 1 unten) die Unschärfe einsetzt.
     var blurFrom: CGFloat = 0.4
+    var imageSize: ImagePipeline.Size = .card
 
     var body: some View {
         Color.appPlaceholder.overlay {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    ZStack {
-                        Color.clear.overlay { image.resizable().scaledToFill() }
-                        Color.clear
-                            .overlay { image.resizable().scaledToFill().blur(radius: 20, opaque: true) }
-                            .clipped()
-                            .mask {
-                                LinearGradient(
-                                    stops: [.init(color: .clear, location: blurFrom), .init(color: .black, location: 1)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            }
-                    }
+            RemoteImage(url: url, size: imageSize) { image in
+                ZStack {
+                    Color.clear.overlay { image.resizable().scaledToFill() }
+                    Color.clear
+                        .overlay { image.resizable().scaledToFill().blur(radius: 20, opaque: true) }
+                        .clipped()
+                        .mask {
+                            LinearGradient(
+                                stops: [.init(color: .clear, location: blurFrom), .init(color: .black, location: 1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
                 }
             }
         }
@@ -63,7 +62,7 @@ struct PhotoCard: View {
     var body: some View {
         Color.clear
             .aspectRatio(ratio, contentMode: .fit)
-            .background { BlurredPhoto(url: party.imageURL, blurFrom: blurFrom) }
+            .background { BlurredPhoto(url: party.imageURL, blurFrom: blurFrom, imageSize: size == .large ? .full : .card) }
             .overlay(alignment: .bottomLeading) {
                 HStack(alignment: .bottom, spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {

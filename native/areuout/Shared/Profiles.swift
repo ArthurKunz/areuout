@@ -88,7 +88,7 @@ struct AvatarView: View {
                 .font(.system(size: size * 0.34, weight: .semibold))
                 .foregroundStyle(.white)
             if let url, let parsed = URL(string: url) {
-                AsyncImage(url: parsed) { image in
+                RemoteImage(url: parsed, size: size > 100 ? .card : .thumb) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     Color.clear

@@ -334,7 +334,7 @@ private struct InboxRow: View {
             )
         case .party:
             Color.appPlaceholder.overlay {
-                AsyncImage(url: item.partyImage) { image in
+                RemoteImage(url: item.partyImage, size: .thumb) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     Image(systemName: "party.popper.fill").foregroundStyle(.secondary)

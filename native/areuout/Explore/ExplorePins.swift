@@ -36,7 +36,7 @@ private struct MapPhoto: View {
     var height: CGFloat = 72
 
     var body: some View {
-        AsyncImage(url: party.imageURL) { image in
+        RemoteImage(url: party.imageURL, size: .thumb) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             Color.appPlaceholder
