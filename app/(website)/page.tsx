@@ -72,7 +72,7 @@ export default function HomePage() {
         <div className='flex flex-wrap gap-4'>
           <div className={`${tile} flex min-h-[560px] flex-[1_1_380px] flex-col md:min-h-[640px]`}>
             <div className='flex min-h-[340px] flex-1 items-end justify-center overflow-hidden pt-10 md:min-h-[380px]'>
-              <PhoneShot src='/website/app-parties.jpg' alt='Die Parties-Seite der App' className='h-full max-h-[420px] w-[min(300px,72%)]' />
+              <PhoneShot src='/website/app-parties-2026-12.jpg' alt='Die Parties-Seite der App' className='h-full max-h-[420px] w-[min(300px,72%)]' />
             </div>
             <div className='flex flex-col gap-6 p-8'>
               <h3 className='m-0 text-[28px] leading-[1.18] font-medium tracking-[-0.025em]'>
@@ -87,10 +87,10 @@ export default function HomePage() {
               <div className={`${tile} flex h-[312px] flex-[1_1_300px] flex-col`}>
                 {/* Ausschnitt aus der Partyseite: Titel und die drei Antworten. */}
                 <div className='relative h-[150px] overflow-hidden bg-black'>
-                  <Image src='/website/app-detail.jpg' alt='Partyseite mit den Antworten zugesagt, vielleicht und abgesagt' width={300} height={652} sizes='300px' className='absolute top-[-214px] left-1/2 w-[300px] max-w-none -translate-x-1/2' />
+                  <Image src='/website/app-detail-2026-12.jpg' alt='Partyseite mit den Antworten Dabei, Nicht dabei und Vielleicht' width={300} height={652} sizes='300px' className='absolute top-[-196px] left-1/2 w-[300px] max-w-none -translate-x-1/2' />
                 </div>
                 <h3 className='m-0 px-7 py-[22px] text-[24px] leading-[1.2] font-medium tracking-[-0.02em]'>
-                  <TwoTone lead='Zusagen.' rest='Zugesagt, vielleicht oder abgesagt. Der Host sieht es sofort.' />
+                  <TwoTone lead='Zusagen.' rest='Dabei, nicht dabei oder vielleicht. Der Host sieht es sofort.' />
                 </h3>
               </div>
               <div className={`${tile} flex h-[312px] flex-[1_1_240px] flex-col justify-between p-7`}>
@@ -110,7 +110,7 @@ export default function HomePage() {
                 </h3>
               </div>
               <div className='flex max-h-[312px] flex-[0_1_300px] items-end justify-center overflow-hidden pt-7'>
-                <PhoneShot src='/website/app-chat.jpg' alt='Party-Chat in der App' className='h-[284px] w-[250px]' />
+                <PhoneShot src='/website/app-chat-2026-12.jpg' alt='Party-Chat in der App' className='h-[284px] w-[250px]' />
               </div>
             </div>
           </div>
