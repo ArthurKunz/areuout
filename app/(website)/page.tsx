@@ -8,14 +8,14 @@ import { AppStoreBadge, ArrowButton, LogoTile, Pill, PhoneShot, SectionHead, Two
 
 const FEATURES = [
   { title: 'Explore', text: 'Alle Partys in Leipzig an einem Ort. Filter einfach nach dem, was dir wichtig ist.', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z' },
-  { title: 'Private Partys', text: 'Rein per Einladungslink oder auf Anfrage. Die Adresse siehst du erst, wenn der Host dich reinlässt.', icon: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3' },
   { title: 'Alles auf einen Blick', text: 'Datum, Ort, Beschreibung, Dresscode, Motto und Preis. Alle Infos zur Party in einer App.', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' },
+  { title: 'Freunde', text: 'Sieh, zu welchen Partys deine Freunde gehen, und schreib ihnen direkt.', icon: 'M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z' },
+  { title: 'Merken', text: 'Speicher Partys, die dich interessieren, und entscheide später.', icon: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z' },
+  { title: 'Private Partys', text: 'Rein per Einladungslink oder auf Anfrage. Die Adresse siehst du erst, wenn der Host dich reinlässt.', icon: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3' },
+  { title: 'Einladungslink', text: 'Verschick deine Einladung überall hin: per Messenger, Mail oder Social Media. Wer tippt, landet direkt bei deiner Party.', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' },
   { title: 'Gästeliste', text: 'Zusagen, vielleicht, abgesagt und Warteliste, immer aktuell.', icon: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7' },
   { title: 'Umfragen', text: 'Musik, Essen oder Uhrzeit: Lass deine Gäste direkt in der Party abstimmen.', icon: 'M5 20V11M12 20V4M19 20v-7' },
   { title: 'Party-Chat', text: 'Ein Chat pro Party, nur für die Gäste. Kein neuer Gruppenchat nötig.', icon: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z' },
-  { title: 'Freunde', text: 'Sieh, zu welchen Partys deine Freunde gehen, und schreib ihnen direkt.', icon: 'M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z' },
-  { title: 'Merken', text: 'Speicher Partys, die dich interessieren, und entscheide später.', icon: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z' },
-  { title: 'Einladungslink', text: 'Verschick deine Einladung überall hin: per Messenger, Mail oder Social Media. Wer tippt, landet direkt bei deiner Party.', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' },
 ]
 
 const HOST_FEATURES = ['Beschreibung', 'Partytyp', 'Dresscode & Motto', 'Umfragen', 'Party-Chat', 'Gästelimit & Warteliste', 'Anfragen annehmen']
@@ -30,15 +30,15 @@ export default function HomePage() {
 
       {/* So funktioniert’s */}
       <section id='so' className={`${wrap} scroll-mt-24 pt-20 md:pt-24`}>
-        <SectionHead pill='So funktioniert’s' title='Ein Link statt Gruppenchat' text='Datum, Ort, Gästeliste und Chat: alles zu deiner Party an einem Ort.' />
+        <SectionHead pill='So funktioniert’s' title='Finde deinen Abend' text='Alle Partys in Leipzig auf einer Karte. Ansehen, zusagen, hingehen.' />
         <div className='flex flex-wrap gap-4'>
           <div className={`${tile} flex min-h-[560px] flex-[1_1_380px] flex-col md:min-h-[640px]`}>
             <div className='flex min-h-[340px] flex-1 items-end justify-center overflow-hidden pt-10 md:min-h-[380px]'>
-              <PhoneShot src='/website/app-parties-2026-12.jpg' alt='Die Parties-Seite der App' className='h-full max-h-[420px] w-[min(300px,72%)]' />
+              <PhoneShot src='/website/app-explore-2026-12.jpg' alt='Die Explore-Karte der App mit Partys in Leipzig' className='h-full max-h-[420px] w-[min(300px,72%)]' />
             </div>
             <div className='flex flex-col gap-6 p-8'>
               <h3 className='m-0 text-[28px] leading-[1.18] font-medium tracking-[-0.025em]'>
-                <TwoTone lead='Entdecken.' rest='Sieh auf einen Blick, welche Partys in Leipzig anstehen, gefiltert nach Tag, Preis und Art.' />
+                <TwoTone lead='Entdecken.' rest='Sieh auf der Karte, was in Leipzig los ist, gefiltert nach Tag, Preis und Art.' />
               </h3>
               <ArrowButton href='#funktionen'>Alle Funktionen</ArrowButton>
             </div>
@@ -81,7 +81,7 @@ export default function HomePage() {
 
       {/* Funktionen */}
       <section id='funktionen' className={`${wrap} scroll-mt-24 pt-24 md:pt-36`}>
-        <SectionHead pill='Funktionen' title='Alles für deinen Abend' text='Alle Infos zu deiner Party in einer App. Für Gäste, die etwas suchen, und für Hosts, die etwas planen.' />
+        <SectionHead pill='Funktionen' title='Alles für deinen Abend' text='Alles, um die richtige Party zu finden. Und alles, um deine eigene zu planen.' />
         <SwipeRow label='Funktionen' grid='md:grid md:grid-cols-2 lg:grid-cols-3'>
           {FEATURES.map((feature) => (
             <div key={feature.title} className={`${tile} flex min-h-[240px] w-full flex-col justify-between gap-7 p-7`}>

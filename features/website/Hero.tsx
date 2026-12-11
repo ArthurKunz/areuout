@@ -33,7 +33,7 @@ export default function Hero() {
         Die Party-App für Leipzig
       </span>
       <h1 className={s.title}>Was geht heute Abend? <span className={s.soft}>Hier steht’s.</span></h1>
-      <p className={s.sub}>Finde Partys in Leipzig, plane deine eigene und sieh, wer kommt. Alles in einer App.</p>
+      <p className={s.sub}>Finde Partys in Leipzig und sieh, wer hingeht. Und wenn du selbst feierst, planst du alles in derselben App.</p>
       <div className={s.ctas}>
         <a href={APP_STORE_URL} className={`${s.btn} ${s.dark}`}>App laden</a>
         <a href='#so' className={`${s.btn} ${s.line}`}>So funktioniert’s</a>
