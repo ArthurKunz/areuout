@@ -1,19 +1,10 @@
 import Image from 'next/image'
 import SwipeRow from '@/features/website/SwipeRow'
-import { LogoWordmark } from '@/features/website/Logo'
+import Hero from '@/features/website/Hero'
 import { AppStoreBadge, ArrowButton, LogoTile, Pill, PhoneShot, SectionHead, TwoTone } from '@/features/website/parts'
 
 // Startseite der Website (Arthur 2026-12-08). Vorlage: „Startseite“ auf dem Canvas
 // „areuout Website Mockups“.
-
-const HERO = [
-  { src: '/website/party-2.jpg', alt: 'Tanzfläche mit Lasern', cell: 'col-span-2' },
-  { src: '/website/party-4.jpg', alt: 'Hände in blauem Bühnenlicht', cell: '' },
-  { src: '/website/party-7.jpg', alt: 'Freunde mit Wunderkerzen', cell: '' },
-  { src: '/website/party-6.jpg', alt: 'Zwei Silhouetten im violetten Licht', cell: 'hidden md:block', bottom: true },
-  { src: '/website/party-1.jpg', alt: 'Menge vor der Bühne', cell: 'col-span-2', bottom: true },
-  { src: '/website/party-3.jpg', alt: 'Frau tanzt im roten Licht', cell: 'hidden md:block', bottom: true },
-]
 
 const FEATURES = [
   { title: 'Explore', text: 'Alle Partys in Leipzig an einem Ort. Filter einfach nach dem, was dir wichtig ist.', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z' },
@@ -35,36 +26,7 @@ const tile = 'relative overflow-hidden rounded-[28px] bg-[#EDEDF0]'
 export default function HomePage() {
   return (
     <>
-      {/* Hero: Fotokarten direkt auf der Seite. Der Schriftzug färbt sich über den Fotos hell
-          und über den Lücken dunkel (mix-blend-mode: difference). */}
-      <section className={`${wrap} pt-2`}>
-        <div className='relative'>
-          <div className='grid auto-rows-[160px] grid-cols-2 gap-2 md:auto-rows-[240px] md:grid-cols-4 md:gap-3'>
-            {HERO.map((photo) => (
-              <div key={photo.src} className={`relative overflow-hidden rounded-[22px] md:rounded-[28px] ${photo.cell}`}>
-                <Image src={photo.src} alt={photo.alt} fill priority sizes='(min-width: 768px) 50vw, 100vw' className='object-cover' />
-                {photo.bottom ? <div aria-hidden='true' className='absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/55 to-transparent' /> : null}
-              </div>
-            ))}
-          </div>
-          <div className='pointer-events-none absolute inset-x-6 bottom-5 flex justify-center text-white mix-blend-difference md:inset-x-10 md:bottom-[30px]'>
-            <h1 className='m-0 flex justify-center'>
-              <span className='sr-only'>areuout</span>
-              <LogoWordmark className='h-[clamp(40px,7.4vw,112px)] w-auto' />
-            </h1>
-          </div>
-        </div>
-      </section>
-
-      {/* Einleitung */}
-      <section id='laden' className='mx-auto flex max-w-[760px] scroll-mt-24 flex-col items-center gap-7 px-5 pt-16 pb-6 md:pt-24 md:pb-10 text-center md:px-8'>
-        <span className='text-[13px] text-[#636366]'>( areuout )</span>
-        <p className='m-0 text-[clamp(26px,2.6vw,36px)] leading-tight font-medium tracking-[-0.025em]'>
-          Die Party-App für Leipzig. Finde heraus, was heute Abend los ist, plane deine eigene Party und sieh, wer kommt.
-        </p>
-        <AppStoreBadge />
-        <span className='text-[13px] text-[#636366]'>Kostenlos. Ohne Werbung. Android folgt.</span>
-      </section>
+      <Hero />
 
       {/* So funktioniert’s */}
       <section id='so' className={`${wrap} scroll-mt-24 pt-20 md:pt-24`}>

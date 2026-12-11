@@ -1,0 +1,107 @@
+/* Hero der Startseite (Arthur 2026-12-11, Mockup „Hero“): Überschrift, zwei Knöpfe und das
+   Telefon mit dem Parties-Screen auf einem blauen Bogen. Am Desktop schweben fünf Bausteine
+   aus der App darum, nachgebaut wie im dunklen Design der App. Auf dem Handy nur das Telefon. */
+
+.hero { position: relative; overflow: hidden; padding: 56px 20px 0; text-align: center; }
+
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 6px; border-radius: 999px;
+  background: #fff; font-size: 13px; color: #636366; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.eyebrowDot { display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 999px; background: #1D1D1F; color: #fff; }
+
+.title { margin: 22px auto 0; max-width: 900px; font-size: clamp(44px, 6.4vw, 92px); line-height: 0.98; font-weight: 600; letter-spacing: -0.05em; }
+.soft { color: #A1A1A6; }
+.sub { margin: 22px auto 0; max-width: 560px; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.45; color: #636366; }
+.ctas { margin-top: 32px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.btn { display: inline-flex; height: 52px; align-items: center; justify-content: center; padding: 0 26px; border-radius: 999px; font-size: 16px; font-weight: 500; }
+.dark { background: #1D1D1F; color: #fff; }
+.dark:hover { background: #000; }
+.line { border: 1.5px solid #1D1D1F; color: #1D1D1F; }
+.line:hover { background: #fff; }
+.note { margin-top: 14px; font-size: 13px; color: #636366; }
+
+.stage { position: relative; max-width: 1180px; height: 560px; margin: 56px auto 0; }
+.arc { position: absolute; left: 50%; bottom: -420px; width: 1100px; height: 840px; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(30, 92, 255, 0.2), rgba(30, 92, 255, 0.08) 55%, rgba(30, 92, 255, 0) 72%); }
+.arc::before { content: ''; position: absolute; inset: -60px; border-radius: 50%; border: 1px solid rgba(29, 29, 31, 0.08); }
+.arc::after { content: ''; position: absolute; inset: -150px; border-radius: 50%; border: 1px solid rgba(29, 29, 31, 0.05); }
+.phone { position: absolute; left: 50%; bottom: 0; z-index: 1; width: 330px; height: 540px; overflow: hidden; transform: translateX(-50%);
+  border: 10px solid #1D1D1F; border-bottom: 0; border-radius: 52px 52px 0 0; background: #000; box-shadow: 0 30px 80px rgba(29, 29, 31, 0.22); }
+.phone img { display: block; width: 100%; height: auto; }
+
+.card { position: absolute; z-index: 2; border-radius: 24px; text-align: left; box-shadow: 0 18px 40px rgba(29, 29, 31, 0.12); animation: float 6s ease-in-out infinite; }
+@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+.avatar { display: block; width: 32px; height: 32px; flex: none; border-radius: 50%; object-fit: cover; }
+
+/* Upcoming-Karte (Parties) */
+.up { left: 20px; top: 30px; display: flex; width: 350px; height: 108px; align-items: center; overflow: hidden; border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: #1b1626; color: #fff; animation-delay: -1s; }
+.upBg { position: absolute; inset: 0 0 0 30%; background: url(/website/party-9.jpg) center / cover; }
+.upBg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #1b1626 0%, rgba(27, 22, 38, 0.55) 40%, rgba(27, 22, 38, 0.15) 100%); }
+.upDate { position: relative; width: 82px; text-align: center; }
+.upMonth { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.65); }
+.upDay { font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.upWeekday { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.75); }
+.upDivider { position: relative; width: 1px; height: 62px; background: rgba(255, 255, 255, 0.22); }
+.upText { position: relative; flex: 1; padding-left: 16px; }
+.upTitle { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.upMeta { margin-top: 2px; font-size: 14px; color: rgba(255, 255, 255, 0.72); }
+.upStar { position: relative; display: flex; width: 36px; height: 36px; margin-right: 14px; align-items: center; justify-content: center; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(10px); }
+
+/* Zusage-Leiste (Partyseite) */
+.rsvp { left: 110px; top: 168px; display: flex; padding: 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12); background: #26262A; animation-delay: -3s; }
+.rsvpItem { display: flex; width: 104px; height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
+.rsvpOn { background: #fff; color: #000; }
+.rsvpIcon { display: flex; width: 17px; height: 17px; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #26262A; font-size: 11px; font-weight: 800; }
+.rsvpOn .rsvpIcon { background: #34C759; color: #fff; }
+
+/* Teilnehmer-Liste */
+.guests { left: 40px; top: 270px; width: 310px; padding: 2px 0; border-radius: 24px; background: #1C1C1E; color: #fff; animation-delay: -2s; }
+.guestRow { position: relative; display: flex; height: 56px; align-items: center; gap: 12px; padding: 0 16px; }
+.guestRow + .guestRow::before { content: ''; position: absolute; top: 0; left: 60px; right: 0; height: 1px; background: rgba(255, 255, 255, 0.1); }
+.guestName { flex: 1; font-size: 16px; }
+.guestState { font-size: 16px; color: rgba(255, 255, 255, 0.55); }
+.chevron { margin-left: 6px; font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, 0.3); }
+
+/* Explore: aufgefächerter Stapel aus Foto-Karten */
+.fan { right: 110px; top: -20px; width: 320px; height: 230px; box-shadow: none; animation-delay: -4s; }
+.photoCard { position: absolute; bottom: 22px; width: 112px; height: 138px; overflow: hidden; border-radius: 16px; border: 3px solid #fff;
+  background: #333 center / cover; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3); transform-origin: bottom center; }
+.photoCaption { position: absolute; inset: auto 0 0 0; padding: 20px 8px 7px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78)); color: #fff; }
+.photoCaption b { display: block; font-size: 12px; font-weight: 800; line-height: 1.15; }
+.photoCaption span { font-size: 10px; font-weight: 600; opacity: 0.8; }
+.pin { position: absolute; left: 50%; bottom: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; border: 2.5px solid #fff; background: #AF52DE; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+
+/* Party-Chat */
+.chat { right: 10px; top: 240px; width: 340px; overflow: hidden; padding: 16px 14px 18px; border-radius: 28px; animation-delay: -2.5s;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.55)), url(/website/party-1.jpg) center / cover; }
+.sender { margin: 0 0 2px 46px; font-size: 11px; color: rgba(255, 255, 255, 0.65); }
+.msg { display: flex; align-items: flex-end; gap: 8px; margin-top: 6px; }
+.msgSpacer { width: 28px; flex: none; }
+.msg .avatar { width: 28px; height: 28px; }
+.bubble { position: relative; max-width: 76%; padding: 8px 13px; border-radius: 19px; font-size: 15px; line-height: 1.3; }
+.in { border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(70, 70, 74, 0.78); color: #fff; backdrop-filter: blur(12px); }
+.out { margin-left: auto; background: #fff; color: #000; }
+.withReaction { margin-top: 16px; }
+.time { margin: 12px 0 18px; text-align: center; font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+.reaction { position: absolute; right: -6px; top: -14px; display: flex; height: 24px; align-items: center; gap: 3px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(60, 60, 64, 0.95); font-size: 12px; color: rgba(255, 255, 255, 0.8); }
+.reactionLeft { right: auto; left: -6px; }
+
+@media (max-width: 1100px) {
+  .up { left: 0; width: 320px; }
+  .rsvp { left: 30px; }
+  .guests { left: 0; width: 290px; }
+  .fan { right: 70px; }
+  .chat { right: 0; width: 310px; }
+}
+
+/* Handy: nur das Telefon, damit der Parties-Screen gut erkennbar bleibt. */
+@media (max-width: 900px) {
+  .stage { height: 500px; margin-top: 44px; }
+  .phone { width: 280px; height: 490px; border-width: 8px; border-radius: 44px 44px 0 0; }
+  .card { display: none; }
+  .arc { width: 700px; height: 640px; bottom: -340px; }
+}
