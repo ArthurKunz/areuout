@@ -755,6 +755,24 @@ export type Database = {
           title: string
         }[]
       }
+      get_party_preview: {
+        Args: { p_event_id: string }
+        Returns: {
+          background_url: string | null
+          description: string | null
+          ends_at: string | null
+          event_date: string | null
+          is_public: boolean
+          title: string | null
+        }[]
+      }
+      get_profile_preview: {
+        Args: { p_user_id: string }
+        Returns: {
+          avatar_url: string | null
+          firstname: string | null
+        }[]
+      }
       get_party_detail: {
         Args: { p_event_id: string }
         Returns: {
