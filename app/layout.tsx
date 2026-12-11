@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { siteUrl } from '@/lib/site';
+import { DEFAULT_OG_IMAGE } from '@/lib/linkPreview';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -17,6 +18,11 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'de_DE',
     siteName: 'areuout',
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: [DEFAULT_OG_IMAGE.url],
   },
 };
 
