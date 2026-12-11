@@ -115,8 +115,8 @@ export default function AboutPage() {
           </div>
           <div className='flex w-full flex-[0_1_460px] justify-center gap-3 sm:w-auto sm:justify-start'>
             <div className='hidden self-end sm:block'><LogoTile size={120} radius={27} /></div>
-            <Image src='/website/app-parties.jpg' alt='Screenshot der Parties-Seite' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#1D1D1F]' />
-            <Image src='/website/app-detail.jpg' alt='Screenshot einer Party' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#1D1D1F]' />
+            <Image src='/website/app-parties-2026-12.jpg' alt='Screenshot der Parties-Seite' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#1D1D1F]' />
+            <Image src='/website/app-detail-2026-12.jpg' alt='Screenshot einer Party' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#1D1D1F]' />
           </div>
         </div>
       </section>
