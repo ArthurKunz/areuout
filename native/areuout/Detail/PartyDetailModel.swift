@@ -181,13 +181,13 @@ final class PartyDetailModel {
         let status = variant == "waitlisted" ? "\"waitlisted\"" : variant == nil ? "\"going\"" : "null"
         let json = """
         {"id":"00000000-0000-4000-8000-000000000001","host_id":"00000000-0000-4000-8000-000000000002",
-         "host_firstname":"Arthur","host_lastname":"Kunz","host_avatar_url":null,"host_avatar_color":"#1E5CFF",
-         "title":"Hausparty","description":"Ich feier meinen 18. Geburtstag. Wir feiern im Hinterhof.",
+         "host_firstname":"Jonas","host_lastname":"Weber","host_avatar_url":"https://www.areuout.de/website/avatars/jonas.jpg","host_avatar_color":"#1E5CFF",
+         "title":"Hausparty","description":"Wir feiern im Hinterhof, mit DJ und Lichterketten. Bringt gute Laune mit.",
          "motto":"Halloween","dresscode":"gruselig","event_date":"2026-12-26T19:00:00+00:00",
          "ends_at":null,"background_url":"/backgrounds/bg-1.jpg","max_guests":\(isPublic ? 12 : 50),"price":5.5,"is_public":\(isPublic),
          "lat":51.33,"lng":12.38,"is_exact":true,"location":"Bretschneiderstraße 14","my_status":\(status),
          "website_url":"https://example.com","organizer_name":null,"category":"house","category_other":null,
-         "is_all_day":false,"website_title":"Tickets","min_age":18}
+         "is_all_day":false,"website_title":"Tickets","min_age":16}
         """
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

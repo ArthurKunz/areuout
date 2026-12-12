@@ -291,6 +291,8 @@ final class PartyChatModel {
     /// Nur zum Ansehen im Simulator ohne Login (-uiPreviewChat).
     static let sampleMe = UUID(uuidString: "00000000-0000-4000-8000-000000000009")!
 
+    static let sampleAvatars = ["Lena": "https://www.areuout.de/website/avatars/lena.jpg", "Max": "https://www.areuout.de/website/avatars/max.jpg", "Jonas": "https://www.areuout.de/website/avatars/jonas.jpg"]
+
     static func sample() -> PartyChatModel {
         let model = PartyChatModel(partyID: UUID())
         model.isSample = true
@@ -298,17 +300,17 @@ final class PartyChatModel {
         let lena = UUID(), max = UUID()
         let now = Date()
         func message(_ sender: UUID, _ first: String, _ last: String, _ color: String, _ body: String, minutesAgo: Double, reactions: [String: Int] = [:], mine: String? = nil) -> ChatMessage {
-            ChatMessage(id: UUID(), senderID: sender, firstname: first, lastname: last, avatarURL: nil, avatarColor: color,
+            ChatMessage(id: UUID(), senderID: sender, firstname: first, lastname: last, avatarURL: Self.sampleAvatars[first], avatarColor: color,
                         body: body, reactionCounts: reactions, myReaction: mine, createdAt: now.addingTimeInterval(-minutesAgo * 60))
         }
         model.messages = [
             message(lena, "Lena", "S.", "#F27BA6", "Hey, freu mich schon richtig auf Samstag 🎉", minutesAgo: 1500),
             message(lena, "Lena", "S.", "#F27BA6", "Soll ich was mitbringen?", minutesAgo: 1499),
-            message(sampleMe, "Arthur", "Kunz", "#1E5CFF", "Gerne Chips oder was zu trinken", minutesAgo: 1490, reactions: ["👍": 2]),
+            message(sampleMe, "Jonas", "Weber", "#1E5CFF", "Gerne Chips oder was zu trinken", minutesAgo: 1490, reactions: ["👍": 2]),
             message(max, "Max", "B.", "#65C466", "Ich bring meine Boxen mit", minutesAgo: 42, reactions: ["❤️": 3, "‼️": 1], mine: "❤️"),
             message(max, "Max", "B.", "#65C466", "Ab wann kann man kommen?", minutesAgo: 41),
-            message(sampleMe, "Arthur", "Kunz", "#1E5CFF", "Ab 20 Uhr, vorher bauen wir noch auf. Klingelt einfach unten bei Kunz.", minutesAgo: 5),
-            message(sampleMe, "Arthur", "Kunz", "#1E5CFF", "Bis dann!", minutesAgo: 4),
+            message(sampleMe, "Jonas", "Weber", "#1E5CFF", "Ab 20 Uhr, vorher bauen wir noch auf. Klingelt einfach unten bei Weber.", minutesAgo: 5),
+            message(sampleMe, "Jonas", "Weber", "#1E5CFF", "Bis dann!", minutesAgo: 4),
         ]
         return model
     }

@@ -37,6 +37,16 @@ final class ProfileStore {
 
     var initials: String { FullName.initials(first: profile?.firstname, last: profile?.lastname) }
 
+    #if DEBUG
+    /// Nur für Vorschauen ohne Login: ein Beispielprofil mit Stockfoto.
+    static func sample() -> ProfileStore {
+        let store = ProfileStore()
+        store.profile = Profile(firstname: "Lena", lastname: "Schmidt",
+                                avatarURL: "https://www.areuout.de/website/avatars/lena.jpg", avatarColor: "#F27BA6")
+        return store
+    }
+    #endif
+
     func load() async {
         guard let user = try? await supabase.auth.session.user else { return }
         userID = user.id

@@ -98,10 +98,10 @@ final class FriendsGoing {
     #if DEBUG
     private static let samples: [PersonSummary] = {
         let json = """
-        [{"user_id":"00000000-0000-4000-8000-000000000011","firstname":"Lena","lastname":"Schmidt","avatar_url":null,"avatar_color":"#F27BA6"},
-         {"user_id":"00000000-0000-4000-8000-000000000012","firstname":"Max","lastname":"Becker","avatar_url":null,"avatar_color":"#65C466"},
-         {"user_id":"00000000-0000-4000-8000-000000000013","firstname":"Jonas","lastname":"Weber","avatar_url":null,"avatar_color":"#6E93FF"},
-         {"user_id":"00000000-0000-4000-8000-000000000014","firstname":"Mia","lastname":"Wolf","avatar_url":null,"avatar_color":"#F29A2E"},
+        [{"user_id":"00000000-0000-4000-8000-000000000011","firstname":"Lena","lastname":"Schmidt","avatar_url":"https://www.areuout.de/website/avatars/lena.jpg","avatar_color":"#F27BA6"},
+         {"user_id":"00000000-0000-4000-8000-000000000012","firstname":"Max","lastname":"Becker","avatar_url":"https://www.areuout.de/website/avatars/max.jpg","avatar_color":"#65C466"},
+         {"user_id":"00000000-0000-4000-8000-000000000013","firstname":"Jonas","lastname":"Weber","avatar_url":"https://www.areuout.de/website/avatars/jonas.jpg","avatar_color":"#6E93FF"},
+         {"user_id":"00000000-0000-4000-8000-000000000014","firstname":"Sophie","lastname":"Wolf","avatar_url":"https://www.areuout.de/website/avatars/sophie.jpg","avatar_color":"#F29A2E"},
          {"user_id":"00000000-0000-4000-8000-000000000015","firstname":"Tim","lastname":"Krause","avatar_url":null,"avatar_color":"#A57CF2"},
          {"user_id":"00000000-0000-4000-8000-000000000016","firstname":"Sara","lastname":"Neumann","avatar_url":null,"avatar_color":"#4CC3D9"},
          {"user_id":"00000000-0000-4000-8000-000000000017","firstname":"Paul","lastname":"Fischer","avatar_url":null,"avatar_color":"#E5625C"}]
