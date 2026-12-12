@@ -65,7 +65,13 @@ struct PartyDetailView: View {
         return role == .stranger && !detail.isPublic && detail.isExact && !model.isRequested
     }
 
+    // In Teile zerlegt: als eine Kette schafft der Compiler im Release-Build die Typprüfung
+    // nicht rechtzeitig (Archiv 2.1, 2026-12-12).
     var body: some View {
+        moreDialogs(dialogs(page))
+    }
+
+    private var page: some View {
         Group {
             if let detail = model.detail {
                 content(detail)
@@ -114,7 +120,7 @@ struct PartyDetailView: View {
         // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
         // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
         .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
-        .task { isSaved = model.isSample ? false : await SavedParties.isSaved(model.partyID) }
+        .task { isSaved = await loadIsSaved() }
         .profileSheet(user: $shownProfile)
         .task(id: model.partyID) { await FriendsGoing.shared.refresh(model.partyID) }
         .sheet(isPresented: $showFriends) {
@@ -125,6 +131,10 @@ struct PartyDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
         }
+    }
+
+    private func dialogs(_ base: some View) -> some View {
+        base
         // Alerts statt confirmationDialog: iOS 26 zeigt im Dialog keinen Abbrechen-Knopf,
         // im Alert steht er grau neben oder unter dem roten (Arthur, 2026-11-22).
         .alert("Möchtest du die Party wirklich löschen?", isPresented: $askDelete) {
@@ -172,6 +182,10 @@ struct PartyDetailView: View {
             .zoomDestination("menu", in: zoom)
         }
 
+    }
+
+    private func moreDialogs(_ base: some View) -> some View {
+        base
         .alert("\(hostName) blockieren?", isPresented: $askBlockHost) {
             Button("Abbrechen", role: .cancel) {}
             Button("Blockieren", role: .destructive) { Task { await blockHost() } }
@@ -642,6 +656,14 @@ struct PartyDetailView: View {
         if model.isSample { return .sample() }
         #endif
         return PartyChatModel(partyID: model.partyID)
+    }
+
+    // isSample gibt es nur im Debug-Build, darum hier und nicht direkt im .task.
+    private func loadIsSaved() async -> Bool {
+        #if DEBUG
+        if model.isSample { return false }
+        #endif
+        return await SavedParties.isSaved(model.partyID)
     }
 
     private var chatUserID: UUID? {
