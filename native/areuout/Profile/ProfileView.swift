@@ -7,7 +7,7 @@ import SwiftUI
 /// Erinnerungen an vergangene Partys.
 struct ProfileView: View {
     enum Sheet: String, Identifiable {
-        case news, settings, edit, admin, going, hosting, saved, chats, memories
+        case news, settings, edit, admin, going, hosting, saved, chats, memories, friends, attended, hosted
         var id: String { rawValue }
     }
 
@@ -40,48 +40,42 @@ struct ProfileView: View {
     @State private var newsCount = 0
     @State private var hasLoaded = false
     @State private var sheet: Sheet?
-    @State private var pushed: ProfileRoute?
     @Namespace private var zoom
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 0) {
-                    header
-                    ProfileHead(
-                        avatarURL: profile.profile?.avatarURL,
-                        avatarColor: avatarColor,
-                        initials: profile.initials,
-                        name: profile.fullName,
-                        friends: stats?.friendsCount,
-                        attended: stats?.attendedCount,
-                        hosted: stats?.hostedCount,
-                        openFriends: route { .friends($0) },
-                        openAttended: route { .parties($0, .attended) },
-                        openHosted: route { .parties($0, .hosted) },
-                        edit: { sheet = .edit },
-                        user: profile.userID
-                    )
-                    tiles.padding(.top, 22)
-                    if !memories.isEmpty {
-                        MemoriesSection(parties: memories, hostedIDs: hostedIDs, open: { openDirect($0, row: "profile-memories") },
-                                        showAll: { sheet = .memories })
-                            .padding(.top, 28)
-                    }
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                ProfileHead(
+                    avatarURL: profile.profile?.avatarURL,
+                    avatarColor: avatarColor,
+                    initials: profile.initials,
+                    name: profile.fullName,
+                    friends: stats?.friendsCount,
+                    attended: stats?.attendedCount,
+                    hosted: stats?.hostedCount,
+                    openFriends: profile.userID == nil ? nil : { sheet = .friends },
+                    openAttended: profile.userID == nil ? nil : { sheet = .attended },
+                    openHosted: profile.userID == nil ? nil : { sheet = .hosted },
+                    edit: { sheet = .edit },
+                    user: profile.userID
+                )
+                tiles.padding(.top, 22)
+                if !memories.isEmpty {
+                    MemoriesSection(parties: memories, hostedIDs: hostedIDs, open: { openDirect($0, row: "profile-memories") },
+                                    showAll: { sheet = .memories })
+                        .padding(.top, 28)
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                .background(alignment: .top) { glow }
-                .motion(value: memories.map(\.id))
             }
-            .background(Color.appBackground)
-            .refreshable { await load() }
-            .navigationTitle(profile.fullName)
-            // Keine feste Leiste (Arthur 2026-12-08): Glocke, Name und Zahnrad scrollen mit weg.
-            .toolbar(.hidden, for: .navigationBar)
-            .profileRoutes()
-            .profileRoute($pushed)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+            .background(alignment: .top) { glow }
+            .motion(value: memories.map(\.id))
         }
+        .background(Color.appBackground)
+        .refreshable { await load() }
+        // Kein NavigationStack und keine feste Leiste (Arthur 2026-12-08, nochmal 2026-12-13):
+        // Glocke, Name und Zahnrad scrollen mit weg; Friends, Attended, Hosted sind Sheets.
         .environment(\.zoomNamespace, zoom)
         .task(id: feed.version) { await load() }
         .onChange(of: MapFocus.shared.request) { _, request in
@@ -102,6 +96,7 @@ struct ProfileView: View {
                 case .saved: list("Gemerkt", saved)
                 case .memories: list("Erinnerungen", memories)
                 case .chats: ChatsSheet(sample: sampleInbox)
+                case .friends, .attended, .hosted: counterSheet(sheet)
                 }
             }
             .withoutTabBarClearance()
@@ -209,9 +204,21 @@ struct ProfileView: View {
 
     // MARK: Daten
 
-    private func route(_ make: @escaping (UUID) -> ProfileRoute) -> (() -> Void)? {
-        guard let id = profile.userID else { return nil }
-        return { pushed = make(id) }
+    /// Friends, Attended und Hosted als Sheet mit eigener Navigation; die Tab-Leiste liegt darunter.
+    @ViewBuilder
+    private func counterSheet(_ sheet: Sheet) -> some View {
+        if let id = profile.userID {
+            ProfileStack {
+                Group {
+                    switch sheet {
+                    case .friends: FriendsListView(userID: id)
+                    case .attended: ProfilePartiesView(userID: id, list: .attended)
+                    default: ProfilePartiesView(userID: id, list: .hosted)
+                    }
+                }
+                .sheetCloseButton()
+            }
+        }
     }
 
     /// Oberste Zeile im Scrollbereich: News links, Einstellungen rechts; der Name steht groß darunter.

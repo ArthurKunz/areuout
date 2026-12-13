@@ -14,13 +14,13 @@ struct NewsView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationStack {
+        ProfileStack {
             List {
                 if !friendRequests.isEmpty {
                     Section("Freundschaftsanfragen") {
                         ForEach(friendRequests) { person in
                             HStack(spacing: 8) {
-                                NavigationLink { UserProfileView(userID: person.userID) } label: {
+                                NavigationLink(value: ProfileRoute.user(person.userID)) {
                                     PersonListRow(person: person)
                                 }
                                 // Kein Pfeil neben Kreuz und Haken (Arthur 2026-12-08), wie bei den Beitrittsanfragen.
@@ -81,7 +81,6 @@ struct NewsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }
-            .profileRoutes()
             .refreshable { await load() }
         }
         .motion(value: friendRequests.map(\.userID))

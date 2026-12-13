@@ -218,9 +218,8 @@ struct UserProfileSheet: View {
     let userID: UUID
 
     var body: some View {
-        NavigationStack {
+        ProfileStack {
             UserProfileView(userID: userID)
-                .profileRoutes()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }

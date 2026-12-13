@@ -96,7 +96,7 @@ final class FriendsGoing {
     }
 
     #if DEBUG
-    private static let samples: [PersonSummary] = {
+    static let samples: [PersonSummary] = {
         let json = """
         [{"user_id":"00000000-0000-4000-8000-000000000011","firstname":"Lena","lastname":"Schmidt","avatar_url":"https://www.areuout.de/website/avatars/lena.jpg","avatar_color":"#F27BA6"},
          {"user_id":"00000000-0000-4000-8000-000000000012","firstname":"Max","lastname":"Becker","avatar_url":"https://www.areuout.de/website/avatars/max.jpg","avatar_color":"#65C466"},

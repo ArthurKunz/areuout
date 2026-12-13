@@ -1,26 +1,52 @@
 import Supabase
 import SwiftUI
 
-/// Wohin man aus einem Profil weitergeht. Jeder NavigationStack, der Profile zeigt, meldet
-/// diese Ziele mit `.profileRoutes()` an.
-///
-/// Personen in Listen öffnen ihr Profil mit `NavigationLink { UserProfileView } label:`, nie
-/// mit `NavigationLink(value:)`: Die Zähler pushen über `profileRoute(_:)` (eine Bindung), und
-/// ein Pfad-Link darunter legte die Liste ein zweites Mal über das Profil (Arthur, 2026-12-08).
+/// Wohin man aus einem Profil weitergeht. Alles, was Profile zeigt, liegt in einem
+/// `ProfileStack`; Personen öffnen sich mit `NavigationLink(value: ProfileRoute.user(id))`,
+/// die Zähler pushen über `pushProfile`. Nur ein Weg in einem Stapel: Gemischt mit
+/// `navigationDestination(item:)` hing die App beim Öffnen eines Freundes (Arthur 2026-12-13).
 enum ProfileRoute: Hashable {
     case user(UUID)
     case friends(UUID)
     case parties(UUID, ProfilePartyList)
 }
 
-extension View {
-    func profileRoutes() -> some View {
-        navigationDestination(for: ProfileRoute.self) { ProfileRouteDestination(route: $0) }
-    }
+/// Ein NavigationStack mit Pfad für Profile, Freundeslisten und Partylisten.
+struct ProfileStack<Root: View>: View {
+    @ViewBuilder var root: Root
+    @State private var path: [ProfileRoute] = []
 
-    /// Für Knöpfe, die keine NavigationLinks sind (die Zähler).
-    func profileRoute(_ route: Binding<ProfileRoute?>) -> some View {
-        navigationDestination(item: route) { ProfileRouteDestination(route: $0) }
+    var body: some View {
+        NavigationStack(path: $path) {
+            root.navigationDestination(for: ProfileRoute.self) { ProfileRouteDestination(route: $0) }
+        }
+        .environment(\.pushProfile, ProfilePush { path.append($0) })
+    }
+}
+
+/// Für Knöpfe, die keine NavigationLinks sind (die Zähler).
+struct ProfilePush {
+    let push: (ProfileRoute) -> Void
+    func callAsFunction(_ route: ProfileRoute) { push(route) }
+}
+
+extension EnvironmentValues {
+    @Entry var pushProfile: ProfilePush? = nil
+}
+
+extension View {
+    /// Schließen-Knopf oben links in einem Sheet.
+    func sheetCloseButton() -> some View {
+        modifier(SheetCloseButton())
+    }
+}
+
+private struct SheetCloseButton: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+        }
     }
 }
 
@@ -51,7 +77,7 @@ struct UserProfileView: View {
     @State private var isBusy = false
     @State private var askRemove = false
     @State private var errorMessage: String?
-    @State private var pushed: ProfileRoute?
+    @Environment(\.pushProfile) private var pushProfile
     @State private var askReport = false
     @State private var askBlock = false
     @State private var notice: String?
@@ -104,7 +130,6 @@ struct UserProfileView: View {
                 }
             }
         }
-        .profileRoute($pushed)
         .directChat(thread: $chatThread)
         .task(id: feed.version) { await load() }
         .alert(profile?.friendship == .outgoing ? "Anfrage zurückziehen?" : "\(profile?.name ?? "") entfernen?", isPresented: $askRemove) {
@@ -201,7 +226,7 @@ struct UserProfileView: View {
         .motion(.snappy, value: profile.friendship)
     }
 
-    private func push(_ route: ProfileRoute) { pushed = route }
+    private func push(_ route: ProfileRoute) { pushProfile?(route) }
 
     private func openChat() async {
         // Aus genau diesem Chat gekommen: zurück, statt ihn doppelt zu öffnen.
@@ -230,6 +255,17 @@ struct UserProfileView: View {
 
     private func load() async {
         defer { isLoading = false }
+        #if DEBUG
+        if me.isSample, let person = FriendsGoing.samples.first(where: { $0.userID == userID }) {
+            let fields: [String: Any] = [
+                "id": userID.uuidString, "firstname": person.firstname ?? "", "lastname": person.lastname ?? "",
+                "avatar_url": person.avatarURL ?? NSNull(), "avatar_color": person.avatarColor ?? "#65C466",
+                "friends_count": 7, "attended_count": 4, "hosted_count": 2, "friendship": "friends",
+            ]
+            profile = try? JSONDecoder().decode(PublicProfile.self, from: JSONSerialization.data(withJSONObject: fields))
+            return
+        }
+        #endif
         do {
             async let head = Friends.profile(userID)
             async let parties = Friends.parties(of: userID, list: .upcomingHosted)
@@ -317,7 +353,7 @@ struct FriendsListView: View {
         if trimmed.count >= 2 {
             List {
                 ForEach(results) { person in
-                    NavigationLink { UserProfileView(userID: person.userID) } label: {
+                    NavigationLink(value: ProfileRoute.user(person.userID)) {
                         PersonListRow(person: person) {
                             if let label = searchLabel(person.friendship) {
                                 Text(label).font(.subheadline).foregroundStyle(.secondary)
@@ -334,7 +370,7 @@ struct FriendsListView: View {
         } else {
             List {
                 ForEach(friends) { person in
-                    NavigationLink { UserProfileView(userID: person.userID) } label: {
+                    NavigationLink(value: ProfileRoute.user(person.userID)) {
                         PersonListRow(person: person)
                     }
                     .swipeActions {
@@ -367,6 +403,9 @@ struct FriendsListView: View {
 
     private func load() async {
         defer { isLoading = false }
+        #if DEBUG
+        if me.isSample { friends = FriendsGoing.samples; return }
+        #endif
         if let loaded = try? await Friends.friends(of: userID) { friends = loaded }
     }
 

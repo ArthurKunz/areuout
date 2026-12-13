@@ -373,7 +373,7 @@ struct GuestListSheet: View {
     @Environment(ProfileStore.self) private var profile
 
     var body: some View {
-        NavigationStack {
+        ProfileStack {
             List {
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -394,7 +394,7 @@ struct GuestListSheet: View {
                     }
                     ForEach(guests) { guest in
                         // Ein Tipp öffnet das Profil (Arthur 2026-12-07).
-                        NavigationLink { UserProfileView(userID: guest.userID) } label: {
+                        NavigationLink(value: ProfileRoute.user(guest.userID)) {
                         HStack {
                             PersonRow(name: guest.name, avatarURL: guest.avatarURL, avatarColor: guest.avatarColor,
                                       first: guest.firstname, last: guest.lastname)
@@ -428,7 +428,6 @@ struct GuestListSheet: View {
             .background(Color.appBackground)
             .navigationTitle("Teilnehmer")
             .navigationBarTitleDisplayMode(.inline)
-            .profileRoutes()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }
