@@ -7,7 +7,7 @@ import SwiftUI
 /// Erinnerungen an vergangene Partys.
 struct ProfileView: View {
     enum Sheet: String, Identifiable {
-        case news, settings, edit, admin, going, hosting, saved, chats, memories, friends, attended, hosted
+        case news, settings, edit, admin, going, hosting, saved, chats, memories
         var id: String { rawValue }
     }
 
@@ -40,46 +40,56 @@ struct ProfileView: View {
     @State private var newsCount = 0
     @State private var hasLoaded = false
     @State private var sheet: Sheet?
+    /// Friends, Attended, Hosted und Profile darin: normale Seiten im Stapel des Tabs.
+    @State private var path: [ProfileRoute] = []
     @Namespace private var zoom
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header
-                ProfileHead(
-                    avatarURL: profile.profile?.avatarURL,
-                    avatarColor: avatarColor,
-                    initials: profile.initials,
-                    name: profile.fullName,
-                    friends: stats?.friendsCount,
-                    attended: stats?.attendedCount,
-                    hosted: stats?.hostedCount,
-                    openFriends: profile.userID == nil ? nil : { sheet = .friends },
-                    openAttended: profile.userID == nil ? nil : { sheet = .attended },
-                    openHosted: profile.userID == nil ? nil : { sheet = .hosted },
-                    edit: { sheet = .edit },
-                    user: profile.userID
-                )
-                tiles.padding(.top, 22)
-                if !memories.isEmpty {
-                    MemoriesSection(parties: memories, hostedIDs: hostedIDs, open: { openDirect($0, row: "profile-memories") },
-                                    showAll: { sheet = .memories })
-                        .padding(.top, 28)
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
+                    ProfileHead(
+                        avatarURL: profile.profile?.avatarURL,
+                        avatarColor: avatarColor,
+                        initials: profile.initials,
+                        name: profile.fullName,
+                        friends: stats?.friendsCount,
+                        attended: stats?.attendedCount,
+                        hosted: stats?.hostedCount,
+                        openFriends: route { .friends($0) },
+                        openAttended: route { .parties($0, .attended) },
+                        openHosted: route { .parties($0, .hosted) },
+                        edit: { sheet = .edit },
+                        user: profile.userID
+                    )
+                    tiles.padding(.top, 22)
+                    if !memories.isEmpty {
+                        MemoriesSection(parties: memories, hostedIDs: hostedIDs, open: { openDirect($0, row: "profile-memories") },
+                                        showAll: { sheet = .memories })
+                            .padding(.top, 28)
+                    }
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .background(alignment: .top) { glow }
+                .motion(value: memories.map(\.id))
             }
-            .padding(.top, 8)
-            .padding(.bottom, 24)
-            .background(alignment: .top) { glow }
-            .motion(value: memories.map(\.id))
+            .background(Color.appBackground)
+            .refreshable { await load() }
+            // Keine feste Leiste (Arthur 2026-12-08, nochmal 2026-12-13): Glocke, Name und Zahnrad
+            // scrollen mit weg. Kein Titel, damit beim Zurückgehen oben nichts stehen bleibt.
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .navigationDestination(for: ProfileRoute.self) { ProfileRouteDestination(route: $0) }
         }
-        .background(Color.appBackground)
-        .refreshable { await load() }
-        // Kein NavigationStack und keine feste Leiste (Arthur 2026-12-08, nochmal 2026-12-13):
-        // Glocke, Name und Zahnrad scrollen mit weg; Friends, Attended, Hosted sind Sheets.
+        .environment(\.pushProfile, ProfilePush { path.append($0) })
+        // Auf den Seiten darunter keine Tab-Leiste (Arthur 2026-12-13).
+        .onChange(of: path.isEmpty, initial: true) { _, isEmpty in BottomBarState.shared.hidden = !isEmpty }
         .environment(\.zoomNamespace, zoom)
         .task(id: feed.version) { await load() }
         .onChange(of: MapFocus.shared.request) { _, request in
             guard request != nil else { return }
+            path = []
             pendingOpen = nil
             opened = nil
             sheet = nil
@@ -96,7 +106,6 @@ struct ProfileView: View {
                 case .saved: list("Gemerkt", saved)
                 case .memories: list("Erinnerungen", memories)
                 case .chats: ChatsSheet(sample: sampleInbox)
-                case .friends, .attended, .hosted: counterSheet(sheet)
                 }
             }
             .withoutTabBarClearance()
@@ -204,21 +213,9 @@ struct ProfileView: View {
 
     // MARK: Daten
 
-    /// Friends, Attended und Hosted als Sheet mit eigener Navigation; die Tab-Leiste liegt darunter.
-    @ViewBuilder
-    private func counterSheet(_ sheet: Sheet) -> some View {
-        if let id = profile.userID {
-            ProfileStack {
-                Group {
-                    switch sheet {
-                    case .friends: FriendsListView(userID: id)
-                    case .attended: ProfilePartiesView(userID: id, list: .attended)
-                    default: ProfilePartiesView(userID: id, list: .hosted)
-                    }
-                }
-                .sheetCloseButton()
-            }
-        }
+    private func route(_ make: @escaping (UUID) -> ProfileRoute) -> (() -> Void)? {
+        guard let id = profile.userID else { return nil }
+        return { path.append(make(id)) }
     }
 
     /// Oberste Zeile im Scrollbereich: News links, Einstellungen rechts; der Name steht groß darunter.

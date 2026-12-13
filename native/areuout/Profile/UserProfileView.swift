@@ -34,22 +34,6 @@ extension EnvironmentValues {
     @Entry var pushProfile: ProfilePush? = nil
 }
 
-extension View {
-    /// Schließen-Knopf oben links in einem Sheet.
-    func sheetCloseButton() -> some View {
-        modifier(SheetCloseButton())
-    }
-}
-
-private struct SheetCloseButton: ViewModifier {
-    @Environment(\.dismiss) private var dismiss
-    func body(content: Content) -> some View {
-        content.toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-        }
-    }
-}
-
 struct ProfileRouteDestination: View {
     let route: ProfileRoute
 
@@ -90,19 +74,28 @@ struct UserProfileView: View {
     private var mayOpenLists: Bool { isMe || profile?.friendship == .friends }
 
     var body: some View {
-        Group {
-            if let profile {
-                content(profile)
-                    .transition(.reveal)
-            } else if isLoading {
-                PageLoader().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if loadFailed {
-                LoadFailedView(message: "Dieses Profil konnte nicht geladen werden.") { await load() }
-            } else {
-                ContentUnavailableView("Dieses Profil gibt es nicht", systemImage: "person.crop.circle.badge.questionmark",
-                                       description: Text("Der Account wurde gelöscht oder ist nicht sichtbar."))
+        // Eine einzige ScrollView von Anfang an: Wechselte die Seite erst nach dem Laden vom
+        // Ladekreis zur ScrollView, schaukelten sich großer Titel und Safe Area gegenseitig auf
+        // und die App hing (Arthur 2026-12-13).
+        ScrollView {
+            Group {
+                if let profile {
+                    content(profile)
+                        .transition(.reveal)
+                } else if isLoading {
+                    PageLoader().padding(.top, 80)
+                } else if loadFailed {
+                    LoadFailedView(message: "Dieses Profil konnte nicht geladen werden.") { await load() }
+                        .padding(.top, 60)
+                } else {
+                    ContentUnavailableView("Dieses Profil gibt es nicht", systemImage: "person.crop.circle.badge.questionmark",
+                                           description: Text("Der Account wurde gelöscht oder ist nicht sichtbar."))
+                        .padding(.top, 60)
+                }
             }
+            .frame(maxWidth: .infinity)
         }
+        .refreshable { await load() }
         .motion(.smooth(duration: 0.45), value: profile == nil)
         .motion(value: loadFailed)
         .background(Color.appBackground)
@@ -187,7 +180,6 @@ struct UserProfileView: View {
     }
 
     private func content(_ profile: PublicProfile) -> some View {
-        ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ProfileStatsRow(
                     avatarURL: profile.avatarURL,
@@ -221,9 +213,7 @@ struct UserProfileView: View {
             }
             .padding(.top, 8)
             .padding(.bottom, 24)
-        }
-        .refreshable { await load() }
-        .motion(.snappy, value: profile.friendship)
+            .motion(.snappy, value: profile.friendship)
     }
 
     private func push(_ route: ProfileRoute) { pushProfile?(route) }
@@ -257,12 +247,15 @@ struct UserProfileView: View {
         defer { isLoading = false }
         #if DEBUG
         if me.isSample, let person = FriendsGoing.samples.first(where: { $0.userID == userID }) {
+            // Wie eine echte Ladezeit: nur so zeigte sich der Hänger (2026-12-13).
+            try? await Task.sleep(for: .milliseconds(150))
             let fields: [String: Any] = [
                 "id": userID.uuidString, "firstname": person.firstname ?? "", "lastname": person.lastname ?? "",
                 "avatar_url": person.avatarURL ?? NSNull(), "avatar_color": person.avatarColor ?? "#65C466",
                 "friends_count": 7, "attended_count": 4, "hosted_count": 2, "friendship": "friends",
             ]
             profile = try? JSONDecoder().decode(PublicProfile.self, from: JSONSerialization.data(withJSONObject: fields))
+            hosted = Array(PartySummary.samples().prefix(2))
             return
         }
         #endif

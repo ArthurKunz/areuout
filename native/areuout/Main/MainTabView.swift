@@ -41,6 +41,7 @@ struct MainTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var contentShown = false
     @State private var barShown = false
+    private var bottomBar = BottomBarState.shared
 
     var body: some View {
         TabView(selection: $selection) {
@@ -68,8 +69,10 @@ struct MainTabView: View {
         // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
         .overlay(alignment: .bottom) {
             BottomBar(selection: $selection, onCreated: created)
-                .offset(y: barShown || reduceMotion ? 0 : 140)
-                .opacity(barShown ? 1 : 0)
+                .offset(y: barShown && !bottomBar.hidden || reduceMotion ? 0 : 140)
+                .opacity(barShown && !bottomBar.hidden ? 1 : 0)
+                .allowsHitTesting(!bottomBar.hidden)
+                .animation(.smooth(duration: 0.3), value: bottomBar.hidden)
         }
         .task(id: launchRevealed && entryRevealed) {
             guard launchRevealed && entryRevealed, !contentShown else { return }
@@ -149,6 +152,15 @@ extension MainTabView {
             }
         }
     }
+}
+
+/// Seiten, die in einen Tab geschoben werden (Friends, Attended, Hosted, Profile), blenden die
+/// Tab-Leiste aus (Arthur 2026-12-13).
+@MainActor
+@Observable
+final class BottomBarState {
+    static let shared = BottomBarState()
+    var hidden = false
 }
 
 extension View {

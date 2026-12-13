@@ -36,6 +36,10 @@ struct RootView: View {
             ProfileView(sample: PartySummary.samples())
                 .environment(ProfileStore.sample())
                 .environment(PartyFeed())
+                .overlay(alignment: .bottom) {
+                    BottomBar(selection: .constant(.profile), onCreated: { _ in })
+                        .opacity(BottomBarState.shared.hidden ? 0 : 1)
+                }
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewNotice") {
             ProfileView(sample: PartySummary.samples())
                 .environment(ProfileStore.sample())
