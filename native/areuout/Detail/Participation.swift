@@ -205,6 +205,12 @@ enum Participation {
         try await supabase.rpc("request_to_join", params: ["p_event_id": party]).execute()
     }
 
+    /// Die eigene offene Anfrage zurückziehen (join_requests_delete_own, Arthur 2026-12-14).
+    static func withdrawRequest(party: UUID, user: UUID) async throws {
+        try await supabase.from("join_requests").delete(returning: .minimal)
+            .eq("event_id", value: party).eq("user_id", value: user).execute()
+    }
+
     static func hasRoom(party: UUID, user: UUID) async -> Bool {
         let room: Bool? = try? await supabase
             .rpc("party_has_room", params: ["p_event_id": party, "p_user_id": user])

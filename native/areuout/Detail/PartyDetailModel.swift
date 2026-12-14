@@ -175,10 +175,12 @@ final class PartyDetailModel {
     private(set) var isSample = false
 
     /// Nur zum Ansehen im Simulator ohne Login (Startargument -uiPreviewDetail, danach
-    /// wahlweise `full`, `waitlisted` oder `host` für die Warteliste).
+    /// wahlweise `full`, `waitlisted` oder `host` für die Warteliste, `requested` für eine
+    /// offene Anfrage an eine private Party).
     static func sample(variant: String? = nil) -> PartyDetailModel {
-        let isPublic = variant != nil
-        let status = variant == "waitlisted" ? "\"waitlisted\"" : variant == nil ? "\"going\"" : "null"
+        let isPublic = variant != nil && variant != "requested"
+        let status = variant == "waitlisted" ? "\"waitlisted\"" : variant == "requested" ? "\"requested\""
+            : variant == nil ? "\"going\"" : "null"
         let json = """
         {"id":"00000000-0000-4000-8000-000000000001","host_id":"00000000-0000-4000-8000-000000000002",
          "host_firstname":"Jonas","host_lastname":"Weber","host_avatar_url":"https://www.areuout.de/website/avatars/jonas.jpg","host_avatar_color":"#1E5CFF",
@@ -214,7 +216,7 @@ final class PartyDetailModel {
         model.isSample = true
         model.previewRole = switch variant {
         case "host": .host
-        case "full": .stranger
+        case "full", "requested": .stranger
         case "waitlisted": .guest
         default: nil
         }

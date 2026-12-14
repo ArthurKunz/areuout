@@ -93,6 +93,8 @@ struct JoinBar: View {
     let join: () -> Void
     let waitlist: () -> Void
     let request: () -> Void
+    /// Nochmal tippen zieht die Anfrage zurück, wie `Angefragt` bei Freunden (Arthur 2026-12-14).
+    var withdraw: () -> Void = {}
     /// Der runde Stern daneben: Party merken (Arthur 2026-12-07). Nil: kein Stern.
     var isSaved: Bool?
     var toggleSave: () -> Void = {}
@@ -121,7 +123,7 @@ struct JoinBar: View {
     private var mainButton: some View {
         Group {
             if isRequested {
-                bar("Warten auf Bestätigung", enabled: false) {}
+                bar("Angefragt", enabled: true, action: withdraw)
             } else if isFull && isPublic {
                 bar("Auf Warteliste setzen", enabled: true, action: waitlist)
             } else if isFull {
@@ -136,11 +138,13 @@ struct JoinBar: View {
 
     private func bar(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            ZStack {
-                Text(title).foregroundStyle(Color.appOnPrimaryButton).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(Color.appOnPrimaryButton) }
-            }
-            .frame(maxWidth: .infinity)
+            // Kreisel über dem Text statt daneben: der Knopf bleibt beim Laden gleich groß
+            // (Arthur 2026-12-14).
+            Text(title)
+                .foregroundStyle(Color.appOnPrimaryButton)
+                .opacity(isBusy ? 0 : 1)
+                .frame(maxWidth: .infinity)
+                .overlay { if isBusy { ProgressView().tint(Color.appOnPrimaryButton) } }
         }
         .buttonStyle(.glassProminent)
         .tint(Color.appPrimaryButton)

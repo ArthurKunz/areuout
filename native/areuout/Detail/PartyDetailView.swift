@@ -24,6 +24,7 @@ struct PartyDetailView: View {
     @State private var askCalendar = false
     @State private var calendarDenied = false
     @State private var askBlockHost = false
+    @State private var askWithdraw = false
     @State private var isBusy = false
     @State private var isAnswering = false
     @State private var showGuests = false
@@ -193,6 +194,12 @@ struct PartyDetailView: View {
             Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
         }
         // App 2.1: nach dem Zusagen einmal pro Party anbieten, sie in den Kalender zu tragen.
+        .alert("Anfrage zurückziehen?", isPresented: $askWithdraw) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Zurückziehen", role: .destructive) { Task { await withdrawRequest() } }
+        } message: {
+            Text("Der Host sieht deine Anfrage dann nicht mehr.")
+        }
         .alert("Zum Kalender hinzufügen?", isPresented: $askCalendar) {
             Button("Nein", role: .cancel) {}
             Button("Hinzufügen") { Task { await addToCalendar() } }
@@ -264,6 +271,7 @@ struct PartyDetailView: View {
                     join: { Task { await answer(.going) } },
                     waitlist: { Task { await answer(.waitlisted) } },
                     request: { Task { await requestToJoin() } },
+                    withdraw: { askWithdraw = true },
                     isSaved: isSaved,
                     toggleSave: { Task { await toggleSave() } }
                 )
@@ -782,6 +790,19 @@ struct PartyDetailView: View {
             await reload()
         } catch {
             errorMessage = "Deine Anfrage konnte nicht gesendet werden."
+        }
+    }
+
+    private func withdrawRequest() async {
+        guard let userID = profile.userID else { return }
+        isAnswering = true
+        defer { isAnswering = false }
+        do {
+            try await Participation.withdrawRequest(party: model.partyID, user: userID)
+            await reload()
+            onChange()
+        } catch {
+            errorMessage = "Deine Anfrage konnte nicht zurückgezogen werden."
         }
     }
 

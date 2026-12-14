@@ -733,7 +733,12 @@ struct PartySearchSheet: View {
     let parties: [PartySummary]
     let open: (PartySummary) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(ProfileStore.self) private var me
     @State private var query = ""
+    /// Personen zum Suchbegriff, wie in der Freundesliste (Arthur 2026-12-14).
+    @State private var people: [PersonSummary] = []
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     private var results: [PartySummary] {
         let text = query.trimmingCharacters(in: .whitespaces)
@@ -746,8 +751,71 @@ struct PartySearchSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List(results) { party in
+        ProfileStack {
+            List {
+                // Personen oben, Partys darunter, beide mit Überschrift; Trennlinien nur zwischen
+                // zwei Ergebnissen (Arthur 2026-12-14).
+                if !people.isEmpty {
+                    Section("Personen") {
+                        ForEach(people) { person in
+                            NavigationLink(value: ProfileRoute.user(person.userID)) {
+                                PersonListRow(person: person)
+                            }
+                            .betweenSeparators(isFirst: person.id == people.first?.id, isLast: person.id == people.last?.id)
+                        }
+                    }
+                }
+                if !results.isEmpty {
+                    Section {
+                        ForEach(results) { party in
+                            partyRow(party).betweenSeparators(isFirst: party.id == results.first?.id, isLast: party.id == results.last?.id)
+                        }
+                    } header: {
+                        if !people.isEmpty { Text("Partys") }
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .overlay {
+                if results.isEmpty && people.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Partys, Clubs, Personen")
+            .task(id: trimmed) { await searchPeople() }
+            .navigationTitle("Suchen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Schließen")
+                }
+            }
+        }
+    }
+
+    private func searchPeople() async {
+        guard !trimmed.isEmpty else { people = []; return }
+        #if DEBUG
+        if me.isSample {
+            // Wie die Datenbank: ein Buchstabe nur am Anfang von Vor- oder Nachname.
+            people = FriendsGoing.samples.filter { person in
+                trimmed.count == 1
+                    ? person.name.split(separator: " ").contains { $0.lowercased().hasPrefix(trimmed.lowercased()) }
+                    : person.name.localizedCaseInsensitiveContains(trimmed)
+            }
+            return
+        }
+        #endif
+        // Erst suchen, wenn kurz nichts getippt wurde.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        if let found = try? await Friends.search(trimmed), !Task.isCancelled {
+            people = found.filter { $0.userID != me.userID }
+        }
+    }
+
+    private func partyRow(_ party: PartySummary) -> some View {
                 Button {
                     open(party)
                     dismiss()
@@ -770,23 +838,13 @@ struct PartySearchSheet: View {
                     }
                 }
                 .buttonStyle(.plain)
-            }
-            .listStyle(.plain)
-            .overlay {
-                if results.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                }
-            }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Partys, Clubs, Veranstalter")
-            .navigationTitle("Suchen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("Schließen")
-                }
-            }
-        }
+    }
+}
+
+private extension View {
+    /// Trennlinie nur zwischen zwei Zeilen: nie über der ersten, nie unter der letzten.
+    func betweenSeparators(isFirst: Bool, isLast: Bool) -> some View {
+        listRowSeparator(.hidden, edges: isFirst && isLast ? .all : isFirst ? .top : isLast ? .bottom : [])
     }
 }
 
@@ -801,7 +859,7 @@ struct PartyCategory: Identifiable {
     let color: Color
     let parties: [PartySummary]
 
-    /// Feste Reihenfolge; Kategorien ohne Partys fallen weg.
+    /// Feste Reihenfolge; alle sechs bleiben immer da, auch ohne Partys (Arthur 2026-12-14).
     static func all(from parties: [PartySummary]) -> [PartyCategory] {
         let kinds: [(id: String, name: String, icon: String, color: Color)] = [
             ("club", "Club", "music.note", Color(red: 0.37, green: 0.24, blue: 0.95)),
@@ -812,12 +870,11 @@ struct PartyCategory: Identifiable {
             ("other", "Sonstiges", "sparkles", Color(red: 0.6, green: 0.45, blue: 0.95)),
         ]
         let named = Set(kinds.map(\.id))
-        return kinds.compactMap { kind in
+        return kinds.map { kind in
             let matching = parties.filter { party in
                 let category = party.category ?? "other"
                 return kind.id == "other" ? !named.contains(category) || category == "other" : category == kind.id
             }
-            guard !matching.isEmpty else { return nil }
             return PartyCategory(id: kind.id, name: kind.name, icon: kind.icon, color: kind.color,
                                  parties: matching.sorted { $0.eventDate < $1.eventDate })
         }
@@ -834,6 +891,7 @@ struct CategoriesSection: View {
             SectionHeader(title: "Kategorien")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(categories) { category in
+                    // Auch leere Kacheln öffnen ihr Sheet, dort mit leerem Zustand (Arthur 2026-12-14).
                     Button { open(category) } label: { tile(category) }
                         .buttonStyle(.pressable)
                 }
@@ -885,20 +943,32 @@ struct CategoryPartiesSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(category.parties) { party in
-                        Button {
-                            open(party)
-                            dismiss()
-                        } label: {
-                            CalendarRow(party: party, isSaved: saved.contains(party.id)) { toggleSave(party) }
+            Group {
+                if category.parties.isEmpty {
+                    // Leere Kategorie: Sheet trotzdem, mit leerem Zustand (Arthur 2026-12-14).
+                    ContentUnavailableView {
+                        LogoEmptyLabel("Noch keine Partys")
+                    } description: {
+                        Text("Hier ist gerade nichts geplant. Schau bald wieder rein.")
+                    }
+                } else {
+                    ScrollView {
+                        VStack(spacing: 10) {
+                            ForEach(category.parties) { party in
+                                Button {
+                                    open(party)
+                                    dismiss()
+                                } label: {
+                                    CalendarRow(party: party, isSaved: saved.contains(party.id)) { toggleSave(party) }
+                                }
+                                .buttonStyle(.pressable)
+                            }
                         }
-                        .buttonStyle(.pressable)
+                        .padding(16)
                     }
                 }
-                .padding(16)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBackground)
             .navigationTitle(category.name)
             .navigationBarTitleDisplayMode(.large)

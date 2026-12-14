@@ -41,6 +41,8 @@ struct MainTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var contentShown = false
     @State private var barShown = false
+    /// Kurz ausgeblendet, während ein Knopf im Inhalt den Tab wechselt (`Entdecken`).
+    @State private var isSwitching = false
     private var bottomBar = BottomBarState.shared
 
     var body: some View {
@@ -50,8 +52,8 @@ struct MainTabView: View {
             }
             Tab(value: TabID.parties) {
                 PartiesView(
-                    openProfile: { selection = .profile },
-                    openExplore: { selection = .explore },
+                    openProfile: { switchTab(to: .profile) },
+                    openExplore: { switchTab(to: .explore) },
                     onCreated: created
                 )
                     .tabBarClearance()
@@ -65,6 +67,8 @@ struct MainTabView: View {
         }
         .scaleEffect(contentShown || reduceMotion ? 1 : 1.06)
         .opacity(contentShown ? 1 : 0)
+        .scaleEffect(isSwitching && !reduceMotion ? 0.97 : 1)
+        .opacity(isSwitching ? 0 : 1)
         // Die Leiste liegt über den Tabs. Der Platz darunter kommt pro Tab über
         // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
         .overlay(alignment: .bottom) {
@@ -116,6 +120,18 @@ struct MainTabView: View {
 
 extension MainTabView {
     /// Nach dem Erstellen gleich die neue Party zeigen (Teilen-Knopf bereit).
+    /// Weicher Wechsel aus dem Inhalt heraus (Arthur 2026-12-14): kurz ausblenden, Tab
+    /// wechseln, sanft wieder einblenden, statt hart umzuspringen.
+    private func switchTab(to tab: TabID) {
+        guard selection != tab, !isSwitching else { return }
+        withAnimation(.easeIn(duration: 0.15)) { isSwitching = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            selection = tab
+            withAnimation(.smooth(duration: 0.4)) { isSwitching = false }
+        }
+    }
+
     fileprivate func created(_ id: UUID) {
         feed.changed()
         createdPartyID = id
