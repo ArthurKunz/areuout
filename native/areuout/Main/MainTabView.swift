@@ -41,8 +41,6 @@ struct MainTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var contentShown = false
     @State private var barShown = false
-    /// Kurz ausgeblendet, während ein Knopf im Inhalt den Tab wechselt (`Entdecken`).
-    @State private var isSwitching = false
     private var bottomBar = BottomBarState.shared
 
     var body: some View {
@@ -67,8 +65,6 @@ struct MainTabView: View {
         }
         .scaleEffect(contentShown || reduceMotion ? 1 : 1.06)
         .opacity(contentShown ? 1 : 0)
-        .scaleEffect(isSwitching && !reduceMotion ? 0.97 : 1)
-        .opacity(isSwitching ? 0 : 1)
         // Die Leiste liegt über den Tabs. Der Platz darunter kommt pro Tab über
         // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
         .overlay(alignment: .bottom) {
@@ -120,15 +116,26 @@ struct MainTabView: View {
 
 extension MainTabView {
     /// Nach dem Erstellen gleich die neue Party zeigen (Teilen-Knopf bereit).
-    /// Weicher Wechsel aus dem Inhalt heraus (Arthur 2026-12-14): kurz ausblenden, Tab
-    /// wechseln, sanft wieder einblenden, statt hart umzuspringen.
+    /// Weicher Wechsel aus dem Inhalt heraus (`Entdecken`, Arthur 2026-12-14): ein Bild der
+    /// alten Seite liegt kurz über der neuen und blendet aus. Die neue Seite ist darunter
+    /// schon fertig, es gibt also nie einen schwarzen Rand oder ein leeres Bild dazwischen.
     private func switchTab(to tab: TabID) {
-        guard selection != tab, !isSwitching else { return }
-        withAnimation(.easeIn(duration: 0.15)) { isSwitching = true }
-        Task {
-            try? await Task.sleep(for: .milliseconds(150))
+        guard selection != tab else { return }
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let window, let snapshot = window.snapshotView(afterScreenUpdates: false) else {
             selection = tab
-            withAnimation(.smooth(duration: 0.4)) { isSwitching = false }
+            return
+        }
+        snapshot.isUserInteractionEnabled = false
+        window.addSubview(snapshot)
+        selection = tab
+        UIView.animate(withDuration: 0.4, delay: 0.05, options: [.curveEaseOut]) {
+            snapshot.alpha = 0
+            // Die alte Seite wächst leicht beim Ausblenden, außer bei "Bewegung reduzieren".
+            if !reduceMotion { snapshot.transform = CGAffineTransform(scaleX: 1.04, y: 1.04) }
+        } completion: { _ in
+            snapshot.removeFromSuperview()
         }
     }
 
