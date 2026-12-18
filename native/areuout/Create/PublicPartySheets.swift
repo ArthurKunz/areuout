@@ -6,11 +6,7 @@ import SwiftUI
 // 2026-12-18 bei privaten und öffentlichen Partys.
 
 private func hint(_ text: String) -> some View {
-    Text(text).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 20)
-}
-
-/// Hinweis unter „Hinzufügen“ im Ablauf: mittig wie der Knopf darüber (Arthur 2026-12-18).
-private func centeredHint(_ text: String) -> some View {
+    // Hinweise und Meldungen in den Sheets stehen mittig (Arthur 2026-12-18).
     Text(text).font(.footnote).foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -45,20 +41,49 @@ struct TicketLinkSheet: View {
 }
 
 /// Early Bird, normaler Preis, Abendkasse und ein kurzer Hinweis. Jedes Feld darf leer bleiben.
+/// Oben nur der Preis. Early Bird und Abendkasse kommen erst mit ＋ dazu, damit klar ist, dass
+/// ein Preis reicht (Arthur 2026-12-18).
 struct PricesSheet: View {
     let draft: PartyDraft
     @State private var early = ""
     @State private var regular = ""
     @State private var door = ""
     @State private var note = ""
+    @State private var hasEarly = false
+    @State private var hasDoor = false
+    @FocusState private var focused: Field?
+
+    private enum Field { case regular, early, door }
 
     var body: some View {
         let valid = [early, regular, door].allSatisfy { $0.isEmpty || Self.price($0) != nil }
         EditorFrame(title: "Eintritt", canConfirm: valid, confirm: apply) {
             FieldGroup {
-                field("Early Bird", text: $early)
-                field("Normaler Preis", text: $regular)
-                field("Abendkasse", text: $door)
+                field("Preis", text: $regular, focus: .regular)
+                if hasEarly {
+                    field("Early Bird", text: $early, focus: .early) {
+                        hasEarly = false
+                        early = ""
+                    }
+                }
+                if hasDoor {
+                    field("Abendkasse", text: $door, focus: .door) {
+                        hasDoor = false
+                        door = ""
+                    }
+                }
+                if !hasEarly {
+                    AddEntryButton(title: "Early Bird", alignment: .leading) {
+                        withAnimation(.snappy) { hasEarly = true }
+                        focused = .early
+                    }
+                }
+                if !hasDoor {
+                    AddEntryButton(title: "Abendkasse", alignment: .leading) {
+                        withAnimation(.snappy) { hasDoor = true }
+                        focused = .door
+                    }
+                }
             }
             TextField("Hinweis, z. B. bis 23:00 frei", text: $note)
                 .capsuleField()
@@ -72,15 +97,25 @@ struct PricesSheet: View {
             regular = Self.text(draft.price)
             door = Self.text(draft.priceDoor)
             note = draft.priceNote ?? ""
+            hasEarly = draft.priceEarly != nil
+            hasDoor = draft.priceDoor != nil
+            focused = .regular
         }
     }
 
-    private func field(_ title: String, text: Binding<String>) -> some View {
+    private func field(_ title: String, text: Binding<String>, focus: Field, remove: (() -> Void)? = nil) -> some View {
         HStack {
             Text(title)
             TextField("–", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .focused($focused, equals: focus)
                 .accessibilityLabel(title)
             Text("€").foregroundStyle(.secondary)
+            if let remove {
+                RemoveEntryButton(action: remove).padding(.trailing, -12)
+            } else if hasEarly || hasDoor {
+                // Platz wie das × der anderen Zeilen, damit die € untereinander stehen.
+                Color.clear.frame(width: 44, height: 1).padding(.trailing, -12).accessibilityHidden(true)
+            }
         }
     }
 
@@ -191,9 +226,9 @@ struct ScheduleSheet: View {
             }
             if entries.count < PartyDraft.Limits.scheduleEntries { AddEntryButton(action: add) }
             if !filled {
-                centeredHint("Jeder Punkt braucht einen Text.")
+                hint("Jeder Punkt braucht einen Text.")
             } else if !ordered {
-                centeredHint("Die Uhrzeiten müssen der Reihe nach gehen. Nach Mitternacht geht es mit dem nächsten Morgen weiter.")
+                hint("Die Uhrzeiten müssen der Reihe nach gehen. Nach Mitternacht geht es mit dem nächsten Morgen weiter.")
             }
         }
         .onAppear {
@@ -223,12 +258,13 @@ struct ScheduleSheet: View {
 }
 
 private struct AddEntryButton: View {
+    var title = "Hinzufügen"
     var alignment: Alignment = .center
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label("Hinzufügen", systemImage: "plus")
+            Label(title, systemImage: "plus")
                 .foregroundStyle(Color(.label))
                 .frame(maxWidth: .infinity, minHeight: 50, alignment: alignment)
                 .contentShape(Rectangle())
@@ -343,8 +379,9 @@ struct WhatsAppSheet: View {
                 Text(verbatim: "Das ist kein Gruppenlink. Er muss mit https://chat.whatsapp.com/ anfangen.")
                     .font(.footnote)
                     .foregroundStyle(Color.appDestructive)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 20)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20)
             } else {
                 hint("Nur wer dabei ist, sieht den Link.")
             }

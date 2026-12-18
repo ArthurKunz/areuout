@@ -38,7 +38,11 @@ struct EditorFrame<Content: View>: View {
 }
 
 private func hint(_ text: String) -> some View {
-    Text(text).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 20)
+    // Hinweise und Meldungen in den Sheets stehen mittig (Arthur 2026-12-18).
+    Text(text).font(.footnote).foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
 }
 
 // MARK: Datum und Uhrzeit
@@ -465,6 +469,8 @@ struct PollsSheet: View {
                     Text("Jede Umfrage braucht eine Frage und mindestens zwei Optionen.")
                         .font(.footnote)
                         .foregroundStyle(Color(.secondaryLabel))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }
             }

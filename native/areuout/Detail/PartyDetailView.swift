@@ -326,21 +326,22 @@ struct PartyDetailView: View {
         }
     }
 
-    /// Merken und Teilen als runde Knöpfe unter dem Titel (öffentliche Partys).
+    /// Merken und Teilen bei öffentlichen Partys, gebaut wie „Nachricht an alle“ und „Gäste
+    /// einladen“ beim Gastgeber (Arthur 2026-12-18).
     private var publicActions: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             if let isSaved {
-                Button { Task { await toggleSave() } } label: { RoundGlassIcon(icon: isSaved ? "star.fill" : "star") }
-                    .sensoryFeedback(.selection, trigger: isSaved)
-                    .accessibilityLabel(isSaved ? "Nicht mehr merken" : "Merken")
+                Button { Task { await toggleSave() } } label: {
+                    GlassActionLabel(icon: isSaved ? "star.fill" : "star", title: isSaved ? "Gemerkt" : "Merken")
+                }
+                .sensoryFeedback(.selection, trigger: isSaved)
+                .accessibilityLabel(isSaved ? "Gemerkt, nicht mehr merken" : "Merken")
             }
             if let url = shareURL {
-                ShareLink(item: url) { RoundGlassIcon(icon: "square.and.arrow.up") }
-                    .accessibilityLabel("Teilen")
+                ShareLink(item: url) { GlassActionLabel(icon: "square.and.arrow.up", title: "Teilen") }
             }
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func topBar(_ detail: PartyDetail) -> some View {
@@ -514,7 +515,6 @@ struct PartyDetailView: View {
                     .background(Color.appDestructive, in: Capsule())
                     .padding(.top, 10)
             }
-            if isPublicGuest { publicActions.padding(.top, 16) }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -560,7 +560,7 @@ struct PartyDetailView: View {
         let canTakePart = role != .stranger && !model.isCancelled
         return VStack(spacing: 12) {
             if isPublicGuest {
-                EmptyView()
+                publicActions.padding(.bottom, 8)
             } else if role == .host, !model.isCancelled {
                 HStack(spacing: 10) {
                     if let chat = model.chat, chat.canChat {
