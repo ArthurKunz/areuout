@@ -30,7 +30,7 @@ struct AdminView: View {
                     ContentUnavailableView(
                         "Alles erledigt",
                         systemImage: "checkmark.circle",
-                        description: Text("Am \(Self.nextRunDay()) sucht der Agent wieder")
+                        description: Text("Die automatische Suche ist pausiert.")
                     )
                     .listRowBackground(Color.clear)
                 }
@@ -216,18 +216,6 @@ struct AdminView: View {
         await run("Das Event konnte nicht entfernt werden.") {
             try await supabase.rpc("remove_agent_event", params: ["p_event_id": report.eventID]).execute()
         }
-    }
-
-    /// Der Agent läuft montags und donnerstags ab 13:00 UTC (pg_cron).
-    static func nextRunDay() -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let now = Date()
-        // Wie nextRunDay der Web-App: 0 = Sonntag, 1 = Montag, 4 = Donnerstag.
-        let day = calendar.component(.weekday, from: now) - 1
-        let beforeRun = calendar.component(.hour, from: now) < 13
-        if day == 1 && beforeRun { return "Montag" }
-        return (day >= 1 && day < 4) || (day == 4 && beforeRun) ? "Donnerstag" : "Montag"
     }
 }
 

@@ -10,6 +10,8 @@ import UIKit
 final class PartyDraft: Identifiable {
     enum Limits {
         static let title = 20
+        /// Echte Veranstaltungen haben längere Namen (Arthur 2026-12-17).
+        static let publicTitle = 40
         static let motto = 20
         static let dresscode = 20
         static let description = 500
@@ -23,6 +25,13 @@ final class PartyDraft: Identifiable {
         static let websiteTitle = 40
         static let categoryOther = 20
         static let maxPartyDays = 30
+        static let priceNote = 60
+        static let listEntry = 30
+        static let listEntries = 10
+        static let scheduleTitle = 40
+        static let scheduleEntries = 15
+        /// Neben dem Titelbild, zusammen also fünf.
+        static let morePictures = 4
     }
 
     struct Location: Equatable {
@@ -36,6 +45,13 @@ final class PartyDraft: Identifiable {
         var question = ""
         var options = ["", ""]
         var allowMultiple = false
+    }
+
+    /// Ein weiteres Bild: neu gewählt (`image`) oder schon gespeichert (`url`).
+    struct Picture: Identifiable {
+        let id = UUID()
+        var image: UIImage?
+        var url: String?
     }
 
     // Pflicht
@@ -65,12 +81,65 @@ final class PartyDraft: Identifiable {
     var websiteTitle: String?
     var organizer: String?
 
+    // Nur öffentliche Partys; bei privaten lässt der Server sie weg.
+    var ticketURL: String?
+    var priceEarly: Double?
+    var priceDoor: Double?
+    var priceNote: String?
+    var floors: [String] = []
+    var genres: [String] = []
+    var schedule: [PartyScheduleItem] = []
+    var morePictures: [Picture] = []
+
+    /// Link zur WhatsApp-Gruppe, für private und öffentliche Partys.
+    var whatsAppURL: String?
+    /// Falsch, wenn der bestehende Link nicht geladen werden konnte: dann bleibt er unangetastet.
+    var whatsAppKnown = true
+    /// Party von areuout, vom Admin verwaltet: immer öffentlich.
+    var isListed = false
+
+    var titleLimit: Int { isPrivate ? Limits.title : Limits.publicTitle }
+
+    /// `12 € · 15 € · 20 €` für die Zeile im Formular.
+    var pricesText: String? {
+        let prices = [priceEarly, price, priceDoor].compactMap { $0 }.map { PartyFormat.price($0) }
+        return prices.isEmpty ? priceNote : prices.joined(separator: " · ")
+    }
+
+    /// Uhrzeiten des Ablaufs der Reihe nach, wie set_party_extras prüft: gleich ist erlaubt,
+    /// nach Mitternacht einmal von abends (ab 12:00) auf früh (vor 12:00).
+    static func scheduleIsOrdered(_ times: [String]) -> Bool {
+        var last: Int?
+        var day = 0
+        for time in times {
+            let parts = time.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2 else { return false }
+            let minutes = parts[0] * 60 + parts[1]
+            if day == 1440 && minutes >= 720 { return false }
+            if let previous = last, minutes + day < previous {
+                guard day == 0, previous >= 720, minutes < 720 else { return false }
+                day = 1440
+            }
+            last = minutes + day
+        }
+        return true
+    }
+
+    /// Nur echte Gruppenlinks: https://chat.whatsapp.com/ und danach der Code.
+    static func whatsAppLink(_ input: String) -> String? {
+        let link = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "https://chat.whatsapp.com/"
+        guard link.hasPrefix(prefix), link.count > prefix.count, link.count <= 200,
+              link.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
+        return link
+    }
+
     var hasPicture: Bool { picture != nil || currentPictureURL != nil }
 
     var titleProblem: String? {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return "Gib deiner Party einen Namen." }
-        if trimmed.count > Limits.title { return "Höchstens \(Limits.title) Zeichen." }
+        if trimmed.count > titleLimit { return "Der Name darf höchstens \(titleLimit) Zeichen haben." }
         return nil
     }
 
@@ -150,6 +219,14 @@ final class PartyDraft: Identifiable {
         draft.websiteURL = detail.websiteURL
         draft.websiteTitle = detail.websiteTitle
         draft.organizer = detail.organizerName
+        draft.ticketURL = detail.ticketURL
+        draft.priceEarly = detail.priceEarly
+        draft.priceDoor = detail.priceDoor
+        draft.priceNote = detail.priceNote
+        draft.floors = detail.floors ?? []
+        draft.genres = detail.genres ?? []
+        draft.schedule = detail.schedule ?? []
+        draft.morePictures = (detail.moreImageURLs ?? []).map { Picture(url: $0) }
         draft.polls = polls.filter { !$0.isQuestion }.map { poll in
             Poll(question: poll.question, options: poll.options.map(\.label), allowMultiple: poll.allowMultiple)
         }
@@ -182,9 +259,10 @@ enum PartySaver {
         let partyID = UUID()
         guard let picture = draft.picture else { throw AuthFailure("Wähl ein Bild für deine Party.") }
         let path = folder(userID: userID, partyID: partyID) + "/background-\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
-        let url = try await upload(picture, path: path)
         do {
-            try await supabase.rpc("create_party", params: PartyParams(draft: draft, partyID: partyID, backgroundURL: url, inviteCode: makeInviteCode(), isUpdate: false)).execute()
+            let url = try await upload(picture, path: path)
+            let (more, _) = try await uploadMorePictures(draft, folder: folder(userID: userID, partyID: partyID))
+            try await supabase.rpc("create_party", params: PartyParams(draft: draft, partyID: partyID, backgroundURL: url, moreImageURLs: more, inviteCode: makeInviteCode(), isUpdate: false)).execute()
         } catch {
             try? await AvatarStorage.removeFolder(bucket: bucket, prefix: folder(userID: userID, partyID: partyID))
             throw error
@@ -194,21 +272,49 @@ enum PartySaver {
 
     /// Party ändern, wie saveEdit der Web-App: neues Bild unter neuem Namen, dann
     /// update_party, danach das alte eigene Bild löschen.
-    static func update(_ draft: PartyDraft, partyID: UUID, userID: UUID) async throws {
+    /// `previousMore`: die weiteren Bilder vor dem Bearbeiten; was davon fehlt, wird gelöscht.
+    static func update(_ draft: PartyDraft, partyID: UUID, userID: UUID, previousMore: [String]) async throws {
         var backgroundURL = draft.currentPictureURL ?? ""
-        var uploaded: String?
-        if let picture = draft.picture {
-            let path = folder(userID: userID, partyID: partyID) + "/background-\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
-            backgroundURL = try await upload(picture, path: path)
-            uploaded = backgroundURL
-        }
+        var uploaded: [String] = []
+        var more: [String] = []
         do {
-            try await supabase.rpc("update_party", params: PartyParams(draft: draft, partyID: partyID, backgroundURL: backgroundURL, inviteCode: nil, isUpdate: true)).execute()
+            if let picture = draft.picture {
+                let path = folder(userID: userID, partyID: partyID) + "/background-\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
+                backgroundURL = try await upload(picture, path: path)
+                uploaded.append(backgroundURL)
+            }
+            let (all, new) = try await uploadMorePictures(draft, folder: folder(userID: userID, partyID: partyID))
+            more = all
+            uploaded += new
+            try await supabase.rpc("update_party", params: PartyParams(draft: draft, partyID: partyID, backgroundURL: backgroundURL, moreImageURLs: more, inviteCode: nil, isUpdate: true)).execute()
         } catch {
-            if let uploaded { await removeFile(publicURL: uploaded) }
+            for url in uploaded { await removeFile(publicURL: url) }
             throw error
         }
-        if uploaded != nil, let old = draft.currentPictureURL { await removeFile(publicURL: old) }
+        if draft.picture != nil, let old = draft.currentPictureURL { await removeFile(publicURL: old) }
+        for url in previousMore where !more.contains(url) { await removeFile(publicURL: url) }
+    }
+
+    /// Lädt neu gewählte weitere Bilder hoch. Reihenfolge bleibt; `new` sind nur die gerade
+    /// hochgeladenen. Scheitert eines, werden die schon hochgeladenen wieder gelöscht.
+    private static func uploadMorePictures(_ draft: PartyDraft, folder: String) async throws -> (all: [String], new: [String]) {
+        var all: [String] = []
+        var new: [String] = []
+        do {
+            for picture in draft.morePictures.prefix(PartyDraft.Limits.morePictures) {
+                if let image = picture.image {
+                    let url = try await upload(image, path: "\(folder)/more-\(picture.id.uuidString.lowercased()).jpg")
+                    all.append(url)
+                    new.append(url)
+                } else if let url = picture.url {
+                    all.append(url)
+                }
+            }
+        } catch {
+            for url in new { await removeFile(publicURL: url) }
+            throw error
+        }
+        return (all, new)
     }
 
     private static func folder(userID: UUID, partyID: UUID) -> String {
@@ -248,6 +354,22 @@ private nonisolated struct PartyParams: Encodable {
         let allow_multiple: Bool
     }
 
+    /// Immer alle Felder: was fehlt, leert der Server. Nur `whatsapp_url` bleibt ohne Schlüssel,
+    /// wie es ist.
+    struct ExtrasJSON: Encodable {
+        let ticket_url: String?
+        let price_early: Double?
+        let price_door: Double?
+        let price_note: String?
+        let floors: [String]
+        let genres: [String]
+        let schedule: [PartyScheduleItem]
+        let image_urls: [String]
+        /// `""` entfernt den Link, nil lässt ihn.
+        let whatsapp_url: String?
+    }
+
+    let extras: ExtrasJSON
     let id: UUID
     let title: String
     let isPublic: Bool
@@ -275,7 +397,7 @@ private nonisolated struct PartyParams: Encodable {
     let isUpdate: Bool
 
     @MainActor
-    init(draft: PartyDraft, partyID: UUID, backgroundURL: String, inviteCode: String?, isUpdate: Bool) {
+    init(draft: PartyDraft, partyID: UUID, backgroundURL: String, moreImageURLs: [String], inviteCode: String?, isUpdate: Bool) {
         let times = PartySaver.times(for: draft)
         func clean(_ text: String?) -> String? {
             let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -308,6 +430,11 @@ private nonisolated struct PartyParams: Encodable {
         isAllDay = draft.isAllDay
         websiteTitle = isUpdate ? (clean(draft.websiteTitle) ?? "") : clean(draft.websiteTitle)
         self.isUpdate = isUpdate
+        extras = ExtrasJSON(
+            ticket_url: clean(draft.ticketURL), price_early: draft.priceEarly, price_door: draft.priceDoor,
+            price_note: clean(draft.priceNote), floors: draft.floors, genres: draft.genres, schedule: draft.schedule,
+            image_urls: moreImageURLs, whatsapp_url: draft.whatsAppKnown ? (draft.whatsAppURL ?? "") : nil
+        )
     }
 
     enum CodingKeys: String, CodingKey {
@@ -335,6 +462,7 @@ private nonisolated struct PartyParams: Encodable {
         case isAllDay = "p_is_all_day"
         case websiteTitle = "p_website_title"
         case minAge = "p_min_age"
+        case extras = "p_extras"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -364,6 +492,7 @@ private nonisolated struct PartyParams: Encodable {
         try c.encode(isAllDay, forKey: .isAllDay)
         try c.encode(websiteTitle, forKey: .websiteTitle)
         try c.encode(minAge, forKey: .minAge)
+        try c.encode(extras, forKey: .extras)
     }
 }
 
@@ -377,6 +506,22 @@ extension PartyDraft {
         draft.category = "house"
         draft.motto = "Halloween"
         draft.price = 5.5
+        return draft
+    }
+
+    /// -uiPreviewCreate public: öffentliche Party mit allen Zusatzfeldern.
+    static var previewPublic: PartyDraft {
+        let draft = previewSample
+        draft.title = "Silvester in der alten Spinnerei"
+        draft.isPrivate = false
+        draft.ticketURL = "https://example.com"
+        draft.priceEarly = 12
+        draft.priceDoor = 20
+        draft.floors = ["Mainfloor", "Keller"]
+        draft.genres = ["Techno", "House"]
+        draft.schedule = [.init(time: "22:00", title: "Einlass")]
+        draft.morePictures = [.init(url: "/backgrounds/bg-4.jpg"), .init(url: "/backgrounds/bg-7.jpg")]
+        draft.whatsAppURL = "https://chat.whatsapp.com/Beispiel"
         return draft
     }
 }

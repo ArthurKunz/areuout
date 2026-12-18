@@ -358,32 +358,6 @@ struct MinAgeSheet: View {
     }
 }
 
-struct PriceSheet: View {
-    let draft: PartyDraft
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        let value = Double(text.replacingOccurrences(of: ",", with: "."))
-        let decimals = text.split(whereSeparator: { $0 == "," || $0 == "." }).dropFirst().first?.count ?? 0
-        let valid = value.map { $0 >= 0 && $0 <= 9999.99 && decimals <= 2 } ?? false
-        EditorFrame(title: "Preis", canConfirm: valid, confirm: { draft.price = value }) {
-            HStack {
-                TextField("Preis", text: $text).keyboardType(.decimalPad).focused($isFocused)
-                Text("€").foregroundStyle(.secondary)
-            }
-            .capsuleField()
-            hint(valid && value == 0 ? "0 € erscheint als „Kostenlos“." : "In Euro, z. B. 5,50. 0 heißt kostenlos.")
-        }
-        .onAppear {
-            if let price = draft.price {
-                text = price.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "de_DE")).grouping(.never))
-            }
-            isFocused = true
-        }
-    }
-}
-
 struct WebsiteSheet: View {
     let draft: PartyDraft
     @State private var link = ""
@@ -397,18 +371,18 @@ struct WebsiteSheet: View {
             let trimmed = title.trimmingCharacters(in: .whitespaces)
             draft.websiteTitle = trimmed.isEmpty ? nil : trimmed
         }) {
-            TextField("Link", text: $link)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($isFocused)
-                .capsuleField()
-            TextField("Titel", text: $title)
-                .capsuleField()
-                .onChange(of: title) { _, value in
-                    if value.count > PartyDraft.Limits.websiteTitle { title = String(value.prefix(PartyDraft.Limits.websiteTitle)) }
-                }
+            FieldGroup {
+                TextField("Link", text: $link)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($isFocused)
+                TextField("Titel", text: $title)
+                    .onChange(of: title) { _, value in
+                        if value.count > PartyDraft.Limits.websiteTitle { title = String(value.prefix(PartyDraft.Limits.websiteTitle)) }
+                    }
+            }
             if !link.isEmpty && url == nil { hint("Das sieht nicht nach einem Link aus.") }
         }
         .onAppear {

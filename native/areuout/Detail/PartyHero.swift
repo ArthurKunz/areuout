@@ -42,6 +42,15 @@ final class PartyHero {
         color = tint
     }
 
+    /// Die Farbe eines weiteren Bildes im Karussell, damit die Seite beim Wischen mitgeht.
+    static func tint(of url: URL) async -> Color? {
+        if let tint = tints.object(forKey: url as NSURL) { return tint.color }
+        guard let loaded = await ImagePipeline.shared.image(url, .full) else { return nil }
+        let tint = await Task.detached { bottomColor(of: loaded) }.value
+        tints.setObject(Tint(tint), forKey: url as NSURL)
+        return tint
+    }
+
     /// Ein Bild, das schon im Speicher ist (z. B. gerade in Erstellen gewählt).
     func use(_ loaded: UIImage) async {
         let tint = await Task.detached { Self.bottomColor(of: loaded) }.value
@@ -102,11 +111,17 @@ struct PartyHeroImage: View {
                         .init(color: .black, location: 0.72),
                     ], startPoint: .top, endPoint: .bottom))
             }
-            // Erst ganz unten kommt die Farbe dazu und läuft in die Seite weiter.
+            // Unten kommt die Farbe dazu und läuft in die Seite weiter. Sie ist schon vor dem
+            // Bildende ganz deckend und steigt sanft an, sonst bleibt bei hellen Bildern eine
+            // Kante zur Seite (Arthur 2026-12-18).
             LinearGradient(stops: [
-                .init(color: background.opacity(0), location: 0.55),
-                .init(color: background.opacity(0.55), location: 0.8),
-                .init(color: background, location: 1),
+                .init(color: background.opacity(0), location: 0.45),
+                .init(color: background.opacity(0.12), location: 0.58),
+                .init(color: background.opacity(0.35), location: 0.68),
+                .init(color: background.opacity(0.62), location: 0.77),
+                .init(color: background.opacity(0.85), location: 0.85),
+                .init(color: background.opacity(0.97), location: 0.92),
+                .init(color: background, location: 0.96),
             ], startPoint: .top, endPoint: .bottom)
         }
     }

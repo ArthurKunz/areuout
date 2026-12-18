@@ -2,6 +2,12 @@ import Foundation
 import Observation
 import Supabase
 
+/// Ein Punkt im Ablauf: `23:00`, `Einlass`.
+nonisolated struct PartyScheduleItem: Codable, Equatable {
+    let time: String
+    let title: String
+}
+
 /// Eine Party aus get_party_detail. Ohne Zugang zu einer privaten Party sind location,
 /// website_url und website_title schon auf dem Server leer (is_exact = false).
 nonisolated struct PartyDetail: Decodable {
@@ -33,9 +39,25 @@ nonisolated struct PartyDetail: Decodable {
     let isAllDay: Bool?
     let websiteTitle: String?
     let minAge: Int?
+    // Nur öffentliche Partys, alles optional (Discovery Focus, 2026-12-17).
+    let ticketURL: String?
+    let priceEarly: Double?
+    let priceDoor: Double?
+    let priceNote: String?
+    let floors: [String]?
+    let genres: [String]?
+    let schedule: [PartyScheduleItem]?
+    /// Weitere Bilder neben dem Titelbild, höchstens vier.
+    let moreImageURLs: [String]?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, motto, dresscode, price, lat, lng, location, category
+        case floors, genres, schedule
+        case ticketURL = "ticket_url"
+        case priceEarly = "price_early"
+        case priceDoor = "price_door"
+        case priceNote = "price_note"
+        case moreImageURLs = "image_urls"
         case hostID = "host_id"
         case hostFirstname = "host_firstname"
         case hostLastname = "host_lastname"
@@ -68,13 +90,23 @@ nonisolated struct PartyDetail: Decodable {
         return URL(string: backgroundURL)
     }
 
+    /// Titelbild und weitere Bilder in der Reihenfolge zum Wischen.
+    var allImageURLs: [URL] {
+        [imageURL].compactMap { $0 } + (moreImageURLs ?? []).compactMap { PartyFormView.pictureURL($0) }
+    }
+
     /// Hat der Nutzer eine Antwort (auch abgesagt)? Dann ist er Gast.
     var hasAnswer: Bool {
         ["going", "maybe", "not_going", "waitlisted"].contains(myStatus ?? "")
     }
 }
 
-/// Nur für Partys des Agents (get_agent_event_details antwortet sonst leer).
+private nonisolated struct WhatsAppRow: Decodable {
+    let url: String
+}
+
+/// Nur für Partys, die areuout listet: von Hand eingetragen oder vom Agent
+/// (get_agent_event_details antwortet sonst leer).
 nonisolated struct AgentInfo: Decodable {
     let organizerName: String?
     let cancelledAt: Date?
@@ -163,6 +195,10 @@ final class PartyDetailModel {
     private(set) var waitlistPosition: Int?
     /// Chat-Karte: nur da, wenn der Server `can_chat` sagt (Host und Gäste, keine Agent-Events).
     private(set) var chat: ChatSummary?
+    /// Link zur WhatsApp-Gruppe. Der Server gibt ihn nur Gastgebern und Leuten, die dabei sind.
+    private(set) var whatsAppURL: URL?
+    /// Falsch, wenn der Link nicht geladen werden konnte: dann darf Bearbeiten ihn nicht löschen.
+    private(set) var whatsAppKnown = false
 
     init(partyID: UUID) {
         self.partyID = partyID
@@ -178,9 +214,11 @@ final class PartyDetailModel {
     /// wahlweise `full`, `waitlisted` oder `host` für die Warteliste, `requested` für eine
     /// offene Anfrage an eine private Party).
     static func sample(variant: String? = nil) -> PartyDetailModel {
-        let isPublic = variant != nil && variant != "requested"
+        if variant?.hasPrefix("public") == true { return publicSample(variant: variant!) }
+        let extras = variant == "privateExtras"
+        let isPublic = variant != nil && variant != "requested" && !extras
         let status = variant == "waitlisted" ? "\"waitlisted\"" : variant == "requested" ? "\"requested\""
-            : variant == nil ? "\"going\"" : "null"
+            : variant == nil || extras ? "\"going\"" : "null"
         let json = """
         {"id":"00000000-0000-4000-8000-000000000001","host_id":"00000000-0000-4000-8000-000000000002",
          "host_firstname":"Jonas","host_lastname":"Weber","host_avatar_url":"https://www.areuout.de/website/avatars/jonas.jpg","host_avatar_color":"#1E5CFF",
@@ -189,7 +227,7 @@ final class PartyDetailModel {
          "ends_at":null,"background_url":"/backgrounds/bg-1.jpg","max_guests":\(isPublic ? 12 : 50),"price":5.5,"is_public":\(isPublic),
          "lat":51.33,"lng":12.38,"is_exact":true,"location":"Bretschneiderstraße 14","my_status":\(status),
          "website_url":"https://example.com","organizer_name":null,"category":"house","category_other":null,
-         "is_all_day":false,"website_title":"Tickets","min_age":16}
+         "is_all_day":false,"website_title":"Tickets","min_age":16\(extras ? ",\"ticket_url\":\"https://example.com\",\"image_urls\":[\"/backgrounds/bg-4.jpg\",\"/backgrounds/bg-7.jpg\"]" : "")}
         """
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -220,6 +258,39 @@ final class PartyDetailModel {
         case "waitlisted": .guest
         default: nil
         }
+        return model
+    }
+    #endif
+
+    #if DEBUG
+    /// `public` mit allem, `publicGoing` zugesagt, `publicPlain` ohne Tickets und mit nur einem
+    /// Bild, `publicAdmin` als Admin.
+    private static func publicSample(variant: String) -> PartyDetailModel {
+        let plain = variant.hasPrefix("publicPlain")
+        let going = variant.hasSuffix("Going")
+        let extras = plain ? "" : """
+        ,"ticket_url":"https://example.com","price_early":12,"price_door":20,"price_note":"Bis 23:00 Uhr frei für alle mit Studi-Ausweis",
+         "floors":["Mainfloor","Keller","Innenhof"],"genres":["Techno","House","Hip-Hop"],
+         "schedule":[{"time":"22:00","title":"Einlass"},{"time":"00:00","title":"Feuerwerk im Hof"},{"time":"01:00","title":"Headliner"}],
+         "image_urls":["/backgrounds/bg-4.jpg","/backgrounds/bg-7.jpg"]
+        """
+        let json = """
+        {"id":"00000000-0000-4000-8000-000000000003","host_id":"00000000-0000-4000-8000-000000000004",
+         "host_firstname":"areuout","host_lastname":null,"host_avatar_url":null,"host_avatar_color":"#1E5CFF",
+         "title":"Silvester in der alten Spinnerei","description":"Drei Floors, ein Innenhof und um Mitternacht Feuerwerk.",
+         "motto":null,"dresscode":null,"event_date":"2026-12-31T21:00:00+00:00","ends_at":null,"background_url":"/backgrounds/bg-8.jpg",
+         "max_guests":null,"price":\(plain ? "null" : "15"),"is_public":true,"lat":51.33,"lng":12.32,"is_exact":true,
+         "location":"Spinnereistraße 7","my_status":\(going ? "\"going\"" : "null"),"website_url":null,"organizer_name":"Beispielclub",
+         "category":"club","category_other":null,"is_all_day":false,"website_title":null,"min_age":18\(extras)}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let model = PartyDetailModel(partyID: UUID())
+        model.detail = try? decoder.decode(PartyDetail.self, from: Data(json.utf8))
+        model.agent = AgentInfo(organizerName: nil, cancelledAt: nil, goingCount: 12)
+        model.whatsAppURL = going ? URL(string: "https://chat.whatsapp.com/Beispiel") : nil
+        model.isSample = true
+        model.previewRole = variant == "publicAdmin" ? .host : going ? .guest : .stranger
         return model
     }
     #endif
@@ -265,6 +336,7 @@ final class PartyDetailModel {
             group.addTask { await self.loadCounts() }
             group.addTask { await self.loadPolls() }
             group.addTask { await self.loadChat() }
+            group.addTask { await self.loadWhatsApp() }
         }
     }
 
@@ -314,6 +386,17 @@ final class PartyDetailModel {
         chat = try? await supabase.rpc("get_chat_summary", params: ["p_event_id": partyID]).single().execute().value
     }
 
+    private func loadWhatsApp() async {
+        do {
+            let rows: [WhatsAppRow] = try await supabase.from("party_whatsapp").select("url")
+                .eq("event_id", value: partyID).limit(1).execute().value
+            whatsAppURL = rows.first.flatMap { URL(string: $0.url) }
+            whatsAppKnown = true
+        } catch {
+            whatsAppKnown = false
+        }
+    }
+
     var isRequested: Bool { detail?.myStatus == "requested" }
     var myStatus: RSVPStatus? { detail?.myStatus.flatMap(RSVPStatus.init(rawValue:)) }
     var isCancelled: Bool { agent?.cancelledAt != nil }
@@ -334,6 +417,12 @@ final class PartyDetailModel {
     /// damit der Agent sie nicht wieder einträgt.
     func removeAgentEvent() async throws {
         try await supabase.rpc("remove_agent_event", params: ["p_event_id": partyID]).execute()
+        // Bilder liegen im Ordner dessen, der sie hochgeladen hat, nicht beim Konto areuout.
+        guard let userID = supabase.auth.currentUser?.id else { return }
+        try? await AvatarStorage.removeFolder(
+            bucket: "event-backgrounds",
+            prefix: "\(userID.uuidString.lowercased())/\(partyID.uuidString.lowercased())"
+        )
     }
 
     /// Gast: die eigene Antwort löschen. Die Party bleibt, verschwindet aber aus `Going`.

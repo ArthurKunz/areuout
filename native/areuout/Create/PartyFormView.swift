@@ -11,7 +11,8 @@ struct PartyFormView: View {
 
     enum Editor: String, Identifiable {
         case dateTime, location, category
-        case description, dresscode, motto, maxGuests, minAge, polls, price, website, organizer
+        case description, dresscode, motto, maxGuests, minAge, polls, website, organizer
+        case tickets, prices, genres, floors, schedule, whatsApp
         var id: String { rawValue }
     }
 
@@ -28,11 +29,14 @@ struct PartyFormView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var isSaving = false
     @State private var errorMessage: String?
+    /// Die weiteren Bilder beim Öffnen; entfernte löscht PartySaver nach dem Sichern.
+    private let previousMore: [String]
 
     init(mode: Mode, draft: PartyDraft = PartyDraft(), onSaved: @escaping (UUID) -> Void) {
         self.mode = mode
         self.onSaved = onSaved
         _draft = State(initialValue: draft)
+        previousMore = draft.morePictures.compactMap(\.url)
     }
 
     private var isEdit: Bool {
@@ -66,15 +70,31 @@ struct PartyFormView: View {
                         sectionLabel("Wann und wo")
                         requiredCard
                         if !draft.isComplete {
-                            Text("Datum, Location und Kategorie brauchst du, um die Party zu erstellen.")
+                            Text("Felder mit * brauchst du, um die Party zu erstellen.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 4)
                         }
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Mehr zur Party")
-                        optionalCard
+                        sectionLabel("Über die Party")
+                        aboutCard
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Weitere Bilder (höchstens \(PartyDraft.Limits.morePictures))")
+                        MorePicturesCard(draft: draft)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Gäste")
+                        guestsCard
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Eintritt")
+                        entryCard
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Weitere Angaben")
+                        detailsCard
                     }
                 }
                 .padding(.horizontal, 16)
@@ -185,10 +205,15 @@ struct PartyFormView: View {
                 .submitLabel(.done)
                 .onChange(of: draft.title) { _, value in
                     var text = value.replacingOccurrences(of: "\n", with: "")
-                    if text.count > PartyDraft.Limits.title { text = String(text.prefix(PartyDraft.Limits.title)) }
+                    if text.count > draft.titleLimit { text = String(text.prefix(draft.titleLimit)) }
                     if text != value { draft.title = text }
                 }
-            PrivacyBar(isPrivate: $draft.isPrivate)
+            // Von öffentlich auf privat: der Name kann zu lang sein, das muss man sehen.
+            if draft.title.count > draft.titleLimit, let problem = draft.titleProblem {
+                Text(problem).font(.footnote).foregroundStyle(Color.appDestructive)
+            }
+            // Partys von areuout sind immer öffentlich.
+            if !draft.isListed { PrivacyBar(isPrivate: $draft.isPrivate) }
             Text(draft.isPrivate
                  ? "Nur wer den Link hat oder angenommen wird, sieht die Adresse."
                  : "Jeder in Leipzig kann die Party finden und zusagen.")
@@ -214,37 +239,79 @@ struct PartyFormView: View {
 
     private var requiredCard: some View {
         GlassCard(padding: 0) {
-            FormRow(icon: "calendar", title: "Datum und Uhrzeit", value: dateText, placeholder: "Wann geht es los?") { editor = .dateTime }
+            FormRow(icon: "calendar", title: "Datum und Uhrzeit", value: dateText, placeholder: "Wann geht es los?", isRequired: true) { editor = .dateTime }
                 .zoomSource(Editor.dateTime, in: zoom, cornerRadius: 26)
             FormDivider()
-            FormRow(icon: "mappin.and.ellipse", title: "Location", value: draft.location?.label, placeholder: "Wo wird gefeiert?") { editor = .location }
+            FormRow(icon: "mappin.and.ellipse", title: "Location", value: draft.location?.label, placeholder: "Wo wird gefeiert?", isRequired: true) { editor = .location }
                 .zoomSource(Editor.location, in: zoom, cornerRadius: 26)
             FormDivider()
             FormRow(icon: "tag", title: "Kategorie",
                     value: PartyFormat.category(draft.category, other: draft.categoryOther),
-                    placeholder: "Was für eine Party?") { editor = .category }
+                    placeholder: "Was für eine Party?", isRequired: true) { editor = .category }
                 .zoomSource(Editor.category, in: zoom, cornerRadius: 26)
         }
     }
 
-    /// Optionale Module als Liste: leer mit ＋, gefüllt mit Wert und × zum Entfernen.
-    private var optionalCard: some View {
-        let polls = draft.cleanedPolls
-        let rows: [(icon: String, title: String, value: String?, editor: Editor, clear: () -> Void)] = [
+    // Alle Zusatzfelder gibt es bei privaten und öffentlichen Partys (Arthur 2026-12-18).
+    // Sortiert nach Kategorien, oben das, was fast jede Party braucht, unten das Spezielle.
+    // Leer mit ＋, gefüllt mit Wert und × zum Entfernen.
+
+    private typealias Row = (icon: String, title: String, value: String?, editor: Editor, clear: () -> Void)
+
+    private static func joined(_ list: [String]) -> String? { list.isEmpty ? nil : list.joined(separator: ", ") }
+
+    /// Worum es geht: Beschreibung, Motto, Dresscode, Musik, Ablauf.
+    private var aboutCard: some View {
+        rowsCard([
             ("text.alignleft", "Beschreibung", draft.description, .description, { draft.description = nil }),
             ("lightbulb", "Motto", draft.motto, .motto, { draft.motto = nil }),
             ("tshirt", "Dresscode", draft.dresscode, .dresscode, { draft.dresscode = nil }),
+            ("music.note", "Musik", Self.joined(draft.genres), .genres, { draft.genres = [] }),
+            ("clock", "Ablauf", Self.joined(draft.schedule.map { "\($0.time) \($0.title)" }), .schedule, { draft.schedule = [] }),
+        ])
+    }
+
+    /// Wer kommt und wie man sich abstimmt.
+    private var guestsCard: some View {
+        let polls = draft.cleanedPolls
+        return rowsCard([
             ("person.2", "Max. Teilnehmer", draft.maxGuests.map { "\($0) Plätze" }, .maxGuests, { draft.maxGuests = nil }),
             ("person.text.rectangle", "Mindestalter", draft.minAge.map(PartyFormat.minAge), .minAge, { draft.minAge = nil }),
             ("chart.bar", "Umfragen", polls.isEmpty ? nil : polls.map(\.question).joined(separator: " · "), .polls, { draft.polls = [] }),
-            ("ticket", "Eintritt", draft.price.map { PartyFormat.price($0) }, .price, { draft.price = nil }),
+            ("phone.bubble", "WhatsApp-Gruppe", draft.whatsAppURL, .whatsApp, {
+                draft.whatsAppURL = nil
+                draft.whatsAppKnown = true
+            }),
+        ])
+    }
+
+    /// Was es kostet und wo es Tickets gibt.
+    private var entryCard: some View {
+        rowsCard([
+            ("eurosign", "Eintritt", draft.pricesText, .prices, {
+                draft.priceEarly = nil
+                draft.price = nil
+                draft.priceDoor = nil
+                draft.priceNote = nil
+            }),
+            ("ticket", "Ticket-Link", draft.ticketURL, .tickets, { draft.ticketURL = nil }),
+        ])
+    }
+
+    /// Eher für größere Partys und Veranstaltungen.
+    private var detailsCard: some View {
+        rowsCard([
+            ("square.stack.3d.up", "Floors", Self.joined(draft.floors), .floors, { draft.floors = [] }),
+            ("building.2", "Veranstalter", draft.organizer, .organizer, { draft.organizer = nil }),
             ("globe", "Website", draft.websiteTitle ?? draft.websiteURL, .website, {
                 draft.websiteURL = nil
                 draft.websiteTitle = nil
             }),
-            ("building.2", "Veranstalter", draft.organizer, .organizer, { draft.organizer = nil }),
-        ]
-        return GlassCard(padding: 0) {
+        ])
+    }
+
+    private func rowsCard(_ rows: [Row]) -> some View {
+        GlassCard(padding: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.title) { index, row in
                 FormRow(icon: row.icon, title: row.title, value: row.value, clear: row.value == nil ? nil : row.clear) {
                     editor = row.editor
@@ -288,8 +355,13 @@ struct PartyFormView: View {
                             value: draft.organizer) { draft.organizer = $0 }
         case .maxGuests: MaxGuestsSheet(draft: draft)
         case .minAge: MinAgeSheet(draft: draft)
-        case .price: PriceSheet(draft: draft)
         case .website: WebsiteSheet(draft: draft)
+        case .tickets: TicketLinkSheet(draft: draft)
+        case .prices: PricesSheet(draft: draft)
+        case .genres: TextListSheet(title: "Musik", placeholder: "z. B. Techno", values: draft.genres) { draft.genres = $0 }
+        case .floors: TextListSheet(title: "Floors", placeholder: "z. B. Keller", values: draft.floors) { draft.floors = $0 }
+        case .schedule: ScheduleSheet(draft: draft)
+        case .whatsApp: WhatsAppSheet(draft: draft)
         case .polls: PollsSheet(draft: draft)
         }
     }
@@ -309,7 +381,7 @@ struct PartyFormView: View {
                     dismiss()
                     onSaved(id)
                 case .edit(let partyID):
-                    try await PartySaver.update(draft, partyID: partyID, userID: userID)
+                    try await PartySaver.update(draft, partyID: partyID, userID: userID, previousMore: previousMore)
                     dismiss()
                     onSaved(partyID)
                 }
@@ -439,6 +511,8 @@ struct FormRow: View {
     let title: String
     let value: String?
     var placeholder: String?
+    /// Pflichtfeld: Stern hinter dem Titel (Arthur 2026-12-18).
+    var isRequired = false
     var clear: (() -> Void)?
     let open: () -> Void
 
@@ -452,7 +526,8 @@ struct FormRow: View {
                         .frame(width: 38, height: 38)
                         .background(Color(.label).opacity(0.14), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
+                        Text(isRequired ? "\(title) *" : title)
+                            .accessibilityLabel(isRequired ? "\(title), Pflichtfeld" : title)
                             .font(value == nil ? .body : .subheadline.weight(.semibold))
                             .foregroundStyle(value == nil ? Color(.label) : .secondary)
                         if let value {

@@ -83,15 +83,12 @@ struct RSVPPicker: View {
     }
 }
 
-/// Der Knopf unten für alle ohne Antwort (Join Request, App Redesign 3.5). Volle öffentliche
-/// Party: Warteliste. Volle private Party: Anfragen bleibt gesperrt (Warteliste Plan D2).
+/// Der Knopf unten für alle ohne Antwort bei privaten Partys (Join Request, App Redesign 3.5).
+/// Volle Party: Anfragen bleibt gesperrt (Warteliste Plan D2). Öffentliche: PublicPartyBar.
 struct JoinBar: View {
-    let isPublic: Bool
     let isRequested: Bool
     let isFull: Bool
     let isBusy: Bool
-    let join: () -> Void
-    let waitlist: () -> Void
     let request: () -> Void
     /// Nochmal tippen zieht die Anfrage zurück, wie `Angefragt` bei Freunden (Arthur 2026-12-14).
     var withdraw: () -> Void = {}
@@ -124,12 +121,8 @@ struct JoinBar: View {
         Group {
             if isRequested {
                 bar("Angefragt", enabled: true, action: withdraw)
-            } else if isFull && isPublic {
-                bar("Auf Warteliste setzen", enabled: true, action: waitlist)
             } else if isFull {
                 bar("Diese Party ist voll", enabled: false) {}
-            } else if isPublic {
-                bar("Teilnehmen", enabled: true, action: join)
             } else {
                 bar("Anfragen", enabled: true, action: request)
             }

@@ -542,3 +542,30 @@ Photon antwortet den Edge Functions seit dem Lauf vom 23.11.2026 mit HTTP 403, d
 | `20261127155114_fix_photon_get_content_type.sql` | `content::text`, weil `extensions.http` `varchar` liefert | `apply_migration`, am 27.11.2026 | echt |
 
 Rollback: `drop function private.photon_get(text); drop extension http;` (party-agent fällt dann auf den direkten Weg zurück).
+
+## Öffentliche Partys von Hand (17.12.2026)
+
+| Datei | Was sie ändert | Wie angewendet | Version |
+|---|---|---|---|
+| `20261217161201_pause_party_agent.sql` | Schaltet die sechs Cron-Jobs des KI-Imports ab. Code und Edge Function bleiben | `apply_migration`, am 17.12.2026 | echt |
+| `20261217210845_public_party_fields.sql` | Neue Spalten auf `events` (Ticket-Link, Preise, Floors, Genres, Ablauf, Zusatzbilder, `created_by`), Tabelle `party_whatsapp` mit RLS, `create_party`/`update_party` bekommen `p_extras`, `get_party_detail` liefert die neuen Felder. Öffentliche Partys eines Admins laufen über das Konto areuout, die 15 Silvesterpartys sind umgezogen | `apply_migration`, am 17.12.2026, mit einem zusätzlichen Selbsttest am Ende, der sich selbst zurückrollt | echt |
+
+- `p_extras` ist optional: ältere Apps und Android schicken es nicht, dann bleiben die Zusatzfelder, wie sie sind. Wird es geschickt, ersetzt es alle Felder; nur `whatsapp_url` bleibt ohne Schlüssel unverändert.
+- Den WhatsApp-Link liest nur: Gastgeber, Admin bei Partys von areuout, Gäste mit `going`.
+- Am 17.12.2026 wurden vorher die 52 importierten Events von Hand gelöscht (Sicherung liegt lokal bei Arthur).
+
+Rollback: gleichnamige Dateien in `supabase/rollbacks/`.
+
+## Zusatzfelder auch für private Partys (18.12.2026)
+
+| Datei | Was sie ändert | Wie angewendet | Version |
+|---|---|---|---|
+| `20261218115754_party_extras_for_private.sql` | Eintritt (alle Preise und Hinweis), Musik und Ablauf gibt es jetzt auch bei privaten Partys. Nur öffentlich bleiben Ticket-Link, Floors, weitere Bilder und Website, `set_party_extras` leert sie bei privaten Partys. Der Ablauf muss zeitlich der Reihe nach gehen | `apply_migration`, am 18.12.2026 | echt |
+| `20261218115821_schedule_order_after_midnight.sql` | Nach dem Sprung über Mitternacht dürfen nur noch Zeiten vor 12:00 folgen (`22:00 → 01:00 → 23:00` wird abgelehnt) | `apply_migration`, am 18.12.2026 | echt |
+| `20261218122121_all_party_extras_for_private.sql` | Auch Ticket-Link, Floors, weitere Bilder und Website gibt es jetzt bei privaten Partys. Damit sind alle Zusatzfelder bei beiden Partytypen gleich | `apply_migration`, am 18.12.2026 | echt |
+
+- Nach den ersten beiden Dateien getestet am 18.12.2026: private Party behält Preise, Musik und Ablauf, Ticket-Link, Floors und Website sind leer. `20:00 → 19:00`, `09:00 → 08:00` und `22:00 → 01:00 → 23:00` werden abgelehnt, `22:00 → 22:00 → 01:00 → 04:00` geht.
+- Die App prüft die Reihenfolge mit derselben Regel (`PartyDraft.scheduleIsOrdered`).
+- Nach `20261218122121` getestet am 18.12.2026: private Party behält Ticket-Link, Floors, Website, Preise, Musik und Ablauf.
+
+Rollback: `supabase/rollbacks/20261218115754_party_extras_for_private.sql` (die ersten beiden Dateien) und `supabase/rollbacks/20261218122121_all_party_extras_for_private.sql`.

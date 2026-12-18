@@ -51,12 +51,12 @@ struct RootView: View {
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewOnboarding") {
             OnboardingView().environment(auth)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewExplore") {
-            ExploreView(sample: PartySummary.exploreSamples())
+            ExploreView(sample: ProcessInfo.processInfo.arguments.contains("empty") ? [] : PartySummary.exploreSamples())
                 .environment(ProfileStore.sample())
                 .environment(PartyFeed())
                 .overlay(alignment: .bottom) { BottomBar(selection: .constant(.explore), onCreated: { _ in }) }
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewParties") {
-            PartiesView(openProfile: {}, sample: PartySummary.samples())
+            PartiesView(openProfile: {}, sample: ProcessInfo.processInfo.arguments.contains("empty") ? [] : PartySummary.samples())
                 .environment(ProfileStore.sample())
                 .environment(PartyFeed())
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetailSheet") {
@@ -71,8 +71,8 @@ struct RootView: View {
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewCreate") {
             // Erstellen ohne Login; `-uiPreviewCreate filled` mit Bild und ein paar Angaben.
             let arguments = ProcessInfo.processInfo.arguments
-            let filled = arguments.indices.contains(index + 1) && arguments[index + 1] == "filled"
-            PartyFormView(mode: .create, draft: filled ? .previewSample : PartyDraft()) { _ in }
+            let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
+            PartyFormView(mode: .create, draft: variant == "filled" ? .previewSample : variant == "public" ? .previewPublic : PartyDraft()) { _ in }
                 .environment(ProfileStore.sample())
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewChat") {
             PartyChatView(
