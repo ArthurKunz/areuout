@@ -83,16 +83,15 @@ struct RSVPPicker: View {
     }
 }
 
-/// Der Knopf unten für alle ohne Antwort (Join Request, App Redesign 3.5). Volle öffentliche
-/// Party: Warteliste. Volle private Party: Anfragen bleibt gesperrt (Warteliste Plan D2).
+/// Der Knopf unten für alle ohne Antwort bei privaten Partys (Join Request, App Redesign 3.5).
+/// Volle Party: Anfragen bleibt gesperrt (Warteliste Plan D2). Öffentliche: PublicPartyBar.
 struct JoinBar: View {
-    let isPublic: Bool
     let isRequested: Bool
     let isFull: Bool
     let isBusy: Bool
-    let join: () -> Void
-    let waitlist: () -> Void
     let request: () -> Void
+    /// Nochmal tippen zieht die Anfrage zurück, wie `Angefragt` bei Freunden (Arthur 2026-12-14).
+    var withdraw: () -> Void = {}
     /// Der runde Stern daneben: Party merken (Arthur 2026-12-07). Nil: kein Stern.
     var isSaved: Bool?
     var toggleSave: () -> Void = {}
@@ -121,13 +120,9 @@ struct JoinBar: View {
     private var mainButton: some View {
         Group {
             if isRequested {
-                bar("Warten auf Bestätigung", enabled: false) {}
-            } else if isFull && isPublic {
-                bar("Auf Warteliste setzen", enabled: true, action: waitlist)
+                bar("Angefragt", enabled: true, action: withdraw)
             } else if isFull {
                 bar("Diese Party ist voll", enabled: false) {}
-            } else if isPublic {
-                bar("Teilnehmen", enabled: true, action: join)
             } else {
                 bar("Anfragen", enabled: true, action: request)
             }
@@ -136,11 +131,13 @@ struct JoinBar: View {
 
     private func bar(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            ZStack {
-                Text(title).foregroundStyle(Color.appOnPrimaryButton).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(Color.appOnPrimaryButton) }
-            }
-            .frame(maxWidth: .infinity)
+            // Kreisel über dem Text statt daneben: der Knopf bleibt beim Laden gleich groß
+            // (Arthur 2026-12-14).
+            Text(title)
+                .foregroundStyle(Color.appOnPrimaryButton)
+                .opacity(isBusy ? 0 : 1)
+                .frame(maxWidth: .infinity)
+                .overlay { if isBusy { ProgressView().tint(Color.appOnPrimaryButton) } }
         }
         .buttonStyle(.glassProminent)
         .tint(Color.appPrimaryButton)
@@ -373,7 +370,7 @@ struct GuestListSheet: View {
     @Environment(ProfileStore.self) private var profile
 
     var body: some View {
-        NavigationStack {
+        ProfileStack {
             List {
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -394,7 +391,7 @@ struct GuestListSheet: View {
                     }
                     ForEach(guests) { guest in
                         // Ein Tipp öffnet das Profil (Arthur 2026-12-07).
-                        NavigationLink { UserProfileView(userID: guest.userID) } label: {
+                        NavigationLink(value: ProfileRoute.user(guest.userID)) {
                         HStack {
                             PersonRow(name: guest.name, avatarURL: guest.avatarURL, avatarColor: guest.avatarColor,
                                       first: guest.firstname, last: guest.lastname)
@@ -428,7 +425,6 @@ struct GuestListSheet: View {
             .background(Color.appBackground)
             .navigationTitle("Teilnehmer")
             .navigationBarTitleDisplayMode(.inline)
-            .profileRoutes()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }

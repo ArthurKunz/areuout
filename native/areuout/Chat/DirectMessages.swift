@@ -64,13 +64,13 @@ extension InboxItem {
     static func samples() -> [InboxItem] {
         let now = Date()
         return [
-            InboxItem(kind: .dm, id: UUID(), title: "Lena Schmidt", userID: UUID(), avatarURL: nil, avatarColor: "#F27BA6",
+            InboxItem(kind: .dm, id: UUID(), title: "Lena Schmidt", userID: UUID(), avatarURL: "https://www.areuout.de/website/avatars/lena.jpg", avatarColor: "#F27BA6",
                       imageURL: nil, lastFirstname: "Lena", lastIsMine: false, lastBody: "Kommst du heute Abend auch?",
                       lastAt: now.addingTimeInterval(-600), unreadCount: 2, muted: false, canSend: true),
             InboxItem(kind: .party, id: UUID(), title: "Alfreds Hausparty", userID: nil, avatarURL: nil, avatarColor: nil,
                       imageURL: "/backgrounds/bg-1.jpg", lastFirstname: "Max", lastIsMine: false, lastBody: "Ich bring meine Boxen mit",
                       lastAt: now.addingTimeInterval(-3600 * 3), unreadCount: 0, muted: true, canSend: true),
-            InboxItem(kind: .dm, id: UUID(), title: "Max Becker", userID: UUID(), avatarURL: nil, avatarColor: "#65C466",
+            InboxItem(kind: .dm, id: UUID(), title: "Max Becker", userID: UUID(), avatarURL: "https://www.areuout.de/website/avatars/max.jpg", avatarColor: "#65C466",
                       imageURL: nil, lastFirstname: "Arthur", lastIsMine: true, lastBody: "Bis morgen!",
                       lastAt: now.addingTimeInterval(-3600 * 30), unreadCount: 0, muted: false, canSend: true),
         ]

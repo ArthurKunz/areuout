@@ -24,6 +24,7 @@ struct PartyDetailView: View {
     @State private var askCalendar = false
     @State private var calendarDenied = false
     @State private var askBlockHost = false
+    @State private var askWithdraw = false
     @State private var isBusy = false
     @State private var isAnswering = false
     @State private var showGuests = false
@@ -33,6 +34,9 @@ struct PartyDetailView: View {
     @State private var editDraft: PartyDraft?
     /// Gemerkt (Stern neben Teilnehmen). Nil, bis es geladen ist.
     @State private var isSaved: Bool?
+    /// Farbe des gerade gezeigten Bildes im Karussell; nil = Titelbild.
+    @State private var pageTint: Color?
+    @State private var askTicket = false
     @State private var shownProfile: UUID?
     @State private var hero = PartyHero()
     @Namespace private var zoom
@@ -49,7 +53,15 @@ struct PartyDetailView: View {
     private static let heroHeight: CGFloat = 460
 
     /// Hintergrund der Seite: die Farbe aus dem Bild, bis sie da ist das normale Schwarz/Grau.
-    private var pageColor: Color { hero.color ?? Color.appBackground }
+    private var pageColor: Color { pageTint ?? hero.color ?? Color.appBackground }
+
+    /// So weit liegen Titel und Angaben auf dem Bild. Öffentliche Partys und Partys mit mehreren
+    /// Bildern lassen mehr vom Bild frei, damit es mit Punkten, Titel, Datum und Ort nicht
+    /// zugedeckt wird (Arthur 2026-12-18).
+    private var titleOverlap: CGFloat {
+        guard let detail = model.detail else { return 200 }
+        return detail.isPublic || detail.allImageURLs.count > 1 ? 120 : 200
+    }
 
     private var role: PartyDetailModel.Role { model.role(for: profile.userID, isAdmin: profile.isAdmin) }
 
@@ -65,7 +77,13 @@ struct PartyDetailView: View {
         return role == .stranger && !detail.isPublic && detail.isExact && !model.isRequested
     }
 
+    // In Teile zerlegt: als eine Kette schafft der Compiler im Release-Build die Typprüfung
+    // nicht rechtzeitig (Archiv 2.1, 2026-12-12).
     var body: some View {
+        moreDialogs(dialogs(page))
+    }
+
+    private var page: some View {
         Group {
             if let detail = model.detail {
                 content(detail)
@@ -114,7 +132,7 @@ struct PartyDetailView: View {
         // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
         // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
         .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
-        .task { isSaved = model.isSample ? false : await SavedParties.isSaved(model.partyID) }
+        .task { isSaved = await loadIsSaved() }
         .profileSheet(user: $shownProfile)
         .task(id: model.partyID) { await FriendsGoing.shared.refresh(model.partyID) }
         .sheet(isPresented: $showFriends) {
@@ -125,6 +143,10 @@ struct PartyDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
         }
+    }
+
+    private func dialogs(_ base: some View) -> some View {
+        base
         // Alerts statt confirmationDialog: iOS 26 zeigt im Dialog keinen Abbrechen-Knopf,
         // im Alert steht er grau neben oder unter dem roten (Arthur, 2026-11-22).
         .alert("Möchtest du die Party wirklich löschen?", isPresented: $askDelete) {
@@ -132,7 +154,7 @@ struct PartyDetailView: View {
             Button("Abbrechen", role: .cancel) {}
         } message: {
             if role == .host && model.isAgentEvent {
-                Text("Das Event verschwindet für alle, und der Agent nimmt diese Quelle nicht wieder auf.")
+                Text("Die Party verschwindet für alle. Wer dabei ist, bekommt eine Mitteilung.")
             }
         }
         .alert("Möchtest du den Link wirklich resetten?", isPresented: $askReset) {
@@ -172,6 +194,10 @@ struct PartyDetailView: View {
             .zoomDestination("menu", in: zoom)
         }
 
+    }
+
+    private func moreDialogs(_ base: some View) -> some View {
+        base
         .alert("\(hostName) blockieren?", isPresented: $askBlockHost) {
             Button("Abbrechen", role: .cancel) {}
             Button("Blockieren", role: .destructive) { Task { await blockHost() } }
@@ -179,6 +205,18 @@ struct PartyDetailView: View {
             Text("Ihr seht gegenseitig keine Partys mehr, und eure Zusagen und Anfragen untereinander werden entfernt. Unter Profil, Einstellungen, Blockierte Personen kannst du das rückgängig machen.")
         }
         // App 2.1: nach dem Zusagen einmal pro Party anbieten, sie in den Kalender zu tragen.
+        .alert("Anfrage zurückziehen?", isPresented: $askWithdraw) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Zurückziehen", role: .destructive) { Task { await withdrawRequest() } }
+        } message: {
+            Text("Der Host sieht deine Anfrage dann nicht mehr.")
+        }
+        .alert("Hast du ein Ticket geholt?", isPresented: $askTicket) {
+            Button("Nein", role: .cancel) {}
+            Button("Ja") { Task { await answer(.going, offersCalendar: false) } }
+        } message: {
+            Text("Bei „Ja“ steht die Party bei deinen Zusagen, und deine Freunde sehen, dass du hingehst.")
+        }
         .alert("Zum Kalender hinzufügen?", isPresented: $askCalendar) {
             Button("Nein", role: .cancel) {}
             Button("Hinzufügen") { Task { await addToCalendar() } }
@@ -209,14 +247,21 @@ struct PartyDetailView: View {
     // MARK: Inhalt
 
     /// Wer noch nicht geantwortet hat, sieht unten Teilnehmen, Anfragen, Warten oder voll.
-    private var showsJoinBar: Bool { role == .stranger && !hasInviteAccess && !model.isCancelled }
+    /// Nur noch private Partys; öffentliche haben die Leiste mit Tickets und „Ich bin dabei“.
+    private var showsJoinBar: Bool { role == .stranger && !isPublicGuest && !hasInviteAccess && !model.isCancelled }
+
+    /// Öffentliche Party, zu der man hingehen kann. Auch der Admin bei Partys von areuout:
+    /// er verwaltet sie, ist aber nicht ihr Gastgeber.
+    private var isPublicGuest: Bool { model.detail?.isPublic == true && (role != .host || model.isAgentEvent) }
+
+    private var ticketURL: URL? { model.detail?.ticketURL.flatMap { URL(string: $0) } }
 
     private func content(_ detail: PartyDetail) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 // Bild oben, unten Blur und dann die Farbe des Bildes (wie Apple Invites,
                 // Arthur 2026-12-08). Federt die Seite oben nach, wächst das Bild mit.
-                PartyHeroImage(image: hero.image, background: pageColor, height: Self.heroHeight)
+                heroPictures(detail)
                     .visualEffect { content, proxy in
                         let pull = max(0, proxy.frame(in: .scrollView).minY)
                         return content.scaleEffect(1 + pull / Self.heroHeight, anchor: .bottom)
@@ -228,9 +273,9 @@ struct PartyDetailView: View {
                     cards(detail)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, -200)
+                .padding(.top, -titleOverlap)
                 // Mit Knopf unten: derselbe Abstand wie zwischen den Karten (Arthur 2026-12-05).
-                .padding(.bottom, showsJoinBar ? 12 : 32)
+                .padding(.bottom, showsJoinBar || isPublicGuest ? 12 : 32)
             }
         }
         .ignoresSafeArea(edges: .top)
@@ -241,21 +286,61 @@ struct PartyDetailView: View {
         // Die Glas-Knöpfe wachsen wie Apples eigene Leisten nur bis zu einer Grenze mit.
         .overlay(alignment: .top) { topBar(detail).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsJoinBar {
+            if isPublicGuest, !model.isCancelled {
+                PublicPartyBar(
+                    hasTickets: ticketURL != nil,
+                    status: model.myStatus,
+                    isFull: model.isFull,
+                    waitlistPosition: model.waitlistPosition,
+                    isBusy: isAnswering,
+                    openTickets: { if let url = ticketURL { TicketBrowser.open(url, onClose: askForTicket) } },
+                    toggleGoing: { Task { await toggleGoing() } }
+                )
+            } else if showsJoinBar {
                 JoinBar(
-                    isPublic: detail.isPublic,
                     isRequested: model.isRequested,
                     isFull: model.isFull,
                     isBusy: isAnswering,
-                    join: { Task { await answer(.going) } },
-                    waitlist: { Task { await answer(.waitlisted) } },
                     request: { Task { await requestToJoin() } },
+                    withdraw: { askWithdraw = true },
                     isSaved: isSaved,
                     toggleSave: { Task { await toggleSave() } }
                 )
             }
         }
         .disabled(isBusy)
+    }
+
+    @ViewBuilder
+    private func heroPictures(_ detail: PartyDetail) -> some View {
+        let urls = detail.allImageURLs
+        if urls.count > 1 {
+            PartyHeroCarousel(urls: urls, cover: hero.image, background: pageColor, height: Self.heroHeight, covered: titleOverlap) { page in
+                Task {
+                    let tint = page == 0 ? nil : await PartyHero.tint(of: urls[page])
+                    withAnimation(.easeInOut(duration: 0.35)) { pageTint = tint }
+                }
+            }
+        } else {
+            PartyHeroImage(image: hero.image, background: pageColor, height: Self.heroHeight)
+        }
+    }
+
+    /// Merken und Teilen als runde Knöpfe unter dem Titel (öffentliche Partys).
+    private var publicActions: some View {
+        HStack(spacing: 12) {
+            if let isSaved {
+                Button { Task { await toggleSave() } } label: { RoundGlassIcon(icon: isSaved ? "star.fill" : "star") }
+                    .sensoryFeedback(.selection, trigger: isSaved)
+                    .accessibilityLabel(isSaved ? "Nicht mehr merken" : "Merken")
+            }
+            if let url = shareURL {
+                ShareLink(item: url) { RoundGlassIcon(icon: "square.and.arrow.up") }
+                    .accessibilityLabel("Teilen")
+            }
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func topBar(_ detail: PartyDetail) -> some View {
@@ -271,7 +356,8 @@ struct PartyDetailView: View {
             Spacer()
 
             HStack(spacing: 0) {
-                if role != .stranger, !model.isCancelled {
+                // Bei öffentlichen Partys steht der Kalender im ⋯-Menü.
+                if role != .stranger, !isPublicGuest, !model.isCancelled {
                     Button { Task { await addToCalendar() } } label: {
                         barIcon("calendar.badge.plus", width: 23, height: 20)
                     }
@@ -281,7 +367,11 @@ struct PartyDetailView: View {
                 // Bearbeiten als Stift zwischen Kalender und Mehr (Arthur 2026-12-08).
                 if role == .host {
                     Button {
-                        editDraft = PartyDraft.from(detail, polls: model.polls)
+                        let draft = PartyDraft.from(detail, polls: model.polls)
+                        draft.isListed = model.isAgentEvent
+                        draft.whatsAppURL = model.whatsAppURL?.absoluteString
+                        draft.whatsAppKnown = model.whatsAppKnown
+                        editDraft = draft
                     } label: {
                         barIcon("pencil", width: 18, height: 18)
                     }
@@ -289,7 +379,7 @@ struct PartyDetailView: View {
                     .accessibilityLabel("Bearbeiten")
                 }
                 // Der Host lädt über `Gäste einladen` ein, alle anderen teilen hier den Gast-Link.
-                if role != .host, let url = shareURL {
+                if role != .host, !isPublicGuest, let url = shareURL {
                     ShareLink(item: url) {
                         barIcon("square.and.arrow.up", width: 17, height: 21)
                     }
@@ -329,6 +419,9 @@ struct PartyDetailView: View {
 
     @ViewBuilder
     private var menuItems: some View {
+        if isPublicGuest, !model.isCancelled {
+            Button("Zum Kalender hinzufügen", systemImage: "calendar.badge.plus") { Task { await addToCalendar() } }
+        }
         switch role {
         case .host:
             if !model.isAgentEvent {
@@ -338,7 +431,10 @@ struct PartyDetailView: View {
         case .guest:
             Button("Party melden", systemImage: "exclamationmark.bubble") { askReport = true }
             blockHostButton
-            Button("Party löschen", systemImage: "trash", role: .destructive) { askDelete = true }
+            // Bei öffentlichen Partys nimmt der Knopf unten die Zusage zurück.
+            if !isPublicGuest {
+                Button("Party löschen", systemImage: "trash", role: .destructive) { askDelete = true }
+            }
         case .stranger:
             Button("Party melden", systemImage: "exclamationmark.bubble") { askReport = true }
             blockHostButton
@@ -376,7 +472,7 @@ struct PartyDetailView: View {
     private func header(_ detail: PartyDetail) -> some View {
         let friends = FriendsGoing.shared.friends(at: model.partyID)
         return VStack(spacing: 0) {
-            Label(eyebrow(detail), systemImage: role == .host ? "crown.fill" : detail.isPublic ? "globe" : "lock.fill")
+            Label(eyebrow(detail), systemImage: role == .host && !isPublicGuest ? "crown.fill" : detail.isPublic ? "globe" : "lock.fill")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
             Text(detail.title)
@@ -400,7 +496,7 @@ struct PartyDetailView: View {
                 Button { showFriends = true } label: {
                     HStack(spacing: 8) {
                         FriendsRow(friends: friends, maxShown: 3, size: 22, ring: pageColor)
-                        Text(Self.friendsSentence(friends))
+                        Text(Self.friendsSentence(friends, goes: detail.isPublic))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -418,6 +514,7 @@ struct PartyDetailView: View {
                     .background(Color.appDestructive, in: Capsule())
                     .padding(.top, 10)
             }
+            if isPublicGuest { publicActions.padding(.top, 16) }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -426,7 +523,7 @@ struct PartyDetailView: View {
     /// `Privat · Geburtstag`, beim Host `Du bist Gastgeber · Privat`.
     private func eyebrow(_ detail: PartyDetail) -> String {
         let access = detail.isPublic ? "Öffentlich" : "Privat"
-        if role == .host { return "Du bist Gastgeber · \(access)" }
+        if role == .host, !isPublicGuest { return "Du bist Gastgeber · \(access)" }
         let kind = PartyFormat.category(detail.category, other: detail.categoryOther)
         return [detail.isPublic ? "Öffentliche Party" : "Private Party", kind].compactMap { $0 }.joined(separator: " · ")
     }
@@ -441,14 +538,17 @@ struct PartyDetailView: View {
     }
 
     /// `Lena ist dabei`, `Lena und Mia sind dabei`, `Lena, Mia und 3 weitere Freunde sind dabei`.
-    static func friendsSentence(_ friends: [PersonSummary]) -> String {
+    /// Öffentlich (`goes`) `Lena geht hin`: die eigene Angabe der Freunde, nichts Geprüftes.
+    static func friendsSentence(_ friends: [PersonSummary], goes: Bool) -> String {
+        let one = goes ? "geht hin" : "ist dabei"
+        let many = goes ? "gehen hin" : "sind dabei"
         let names = friends.map { $0.firstname ?? $0.name }
         switch names.count {
-        case 1: return "\(names[0]) ist dabei"
-        case 2: return "\(names[0]) und \(names[1]) sind dabei"
+        case 1: return "\(names[0]) \(one)"
+        case 2: return "\(names[0]) und \(names[1]) \(many)"
         default:
             let rest = names.count - 2
-            return "\(names[0]), \(names[1]) und \(rest) weitere \(rest == 1 ? "Freund" : "Freunde") sind dabei"
+            return "\(names[0]), \(names[1]) und \(rest) weitere \(rest == 1 ? "Freund" : "Freunde") \(many)"
         }
     }
 
@@ -459,7 +559,9 @@ struct PartyDetailView: View {
     private func cards(_ detail: PartyDetail) -> some View {
         let canTakePart = role != .stranger && !model.isCancelled
         return VStack(spacing: 12) {
-            if role == .host, !model.isCancelled {
+            if isPublicGuest {
+                EmptyView()
+            } else if role == .host, !model.isCancelled {
                 HStack(spacing: 10) {
                     if let chat = model.chat, chat.canChat {
                         Button { showChat = true } label: {
@@ -493,6 +595,13 @@ struct PartyDetailView: View {
 
             hostCard(detail)
 
+            if showsPricesCard(detail) {
+                PricesCard(prices: prices(detail), note: detail.priceNote)
+            }
+            if let schedule = detail.schedule, !schedule.isEmpty {
+                ScheduleCard(items: schedule)
+            }
+
             let facts = factTiles(detail)
             if !facts.isEmpty {
                 VStack(spacing: 12) {
@@ -519,12 +628,16 @@ struct PartyDetailView: View {
                         (model.counts?.waitlistCount ?? 0, "auf der Warteliste"),
                         (detail.maxGuests ?? 0, "Plätze"),
                     ],
-                    open: role == .stranger ? nil : { showGuests = true }
+                    // Namen gibt der Server bei Partys von areuout niemandem, auch nicht dem Admin.
+                    open: role == .stranger || model.isAgentEvent ? nil : { showGuests = true }
                 )
             }
 
             if let chat = model.chat, chat.canChat {
                 ChatPreviewCard(chat: chat) { showChat = true }
+            }
+            if let group = model.whatsAppURL {
+                WhatsAppCard { openURL(group) }
             }
 
             placeCard(detail)
@@ -566,11 +679,23 @@ struct PartyDetailView: View {
         }
     }
 
+    private func prices(_ detail: PartyDetail) -> [(label: String, price: Double)] {
+        [("Early Bird", detail.priceEarly), ("Normaler Preis", detail.price), ("Abendkasse", detail.priceDoor)]
+            .compactMap { label, price in price.map { (label, $0) } }
+    }
+
+    /// Ab Early Bird, Abendkasse oder Hinweis; nur der normale Preis bleibt eine Kachel.
+    private func showsPricesCard(_ detail: PartyDetail) -> Bool {
+        detail.priceEarly != nil || detail.priceDoor != nil || detail.priceNote != nil
+    }
+
     private func factTiles(_ detail: PartyDetail) -> [(icon: String, title: String, value: String)] {
         var facts: [(icon: String, title: String, value: String)] = []
         if let motto = detail.motto { facts.append(("lightbulb", "Motto", motto)) }
         if let dresscode = detail.dresscode { facts.append(("tshirt", "Dresscode", dresscode)) }
-        if let price = detail.price { facts.append(("ticket", "Eintritt", PartyFormat.price(price))) }
+        if let genres = detail.genres, !genres.isEmpty { facts.append(("music.note", "Musik", genres.joined(separator: ", "))) }
+        if let floors = detail.floors, !floors.isEmpty { facts.append(("square.stack.3d.up", "Floors", floors.joined(separator: ", "))) }
+        if let price = detail.price, !showsPricesCard(detail) { facts.append(("ticket", "Eintritt", PartyFormat.price(price))) }
         if let minAge = detail.minAge { facts.append(("person.text.rectangle", "Einlass", "ab \(minAge)")) }
         return facts
     }
@@ -604,6 +729,11 @@ struct PartyDetailView: View {
         var rows: [InfoRow] = []
         if let category = PartyFormat.category(detail.category, other: detail.categoryOther) {
             rows.append(InfoRow(icon: "tag", title: "Kategorie", value: category))
+        }
+        // Öffentliche Gäste holen Tickets über den Knopf unten, alle anderen hier.
+        if !isPublicGuest, let url = ticketURL {
+            rows.append(InfoRow(icon: "ticket", title: "Tickets", value: url.host() ?? url.absoluteString,
+                                action: { TicketBrowser.open(url, onClose: {}) }))
         }
         if let website = detail.websiteURL, let url = URL(string: website) {
             rows.append(InfoRow(icon: "globe", title: "Website", value: detail.websiteTitle ?? url.host() ?? website,
@@ -642,6 +772,14 @@ struct PartyDetailView: View {
         if model.isSample { return .sample() }
         #endif
         return PartyChatModel(partyID: model.partyID)
+    }
+
+    // isSample gibt es nur im Debug-Build, darum hier und nicht direkt im .task.
+    private func loadIsSaved() async -> Bool {
+        #if DEBUG
+        if model.isSample { return false }
+        #endif
+        return await SavedParties.isSaved(model.partyID)
     }
 
     private var chatUserID: UUID? {
@@ -704,7 +842,31 @@ struct PartyDetailView: View {
         onChange()
     }
 
-    private func answer(_ status: RSVPStatus) async {
+    /// Nach dem Schließen der Tickets einmal pro Party fragen, außer man ist schon dabei.
+    private func askForTicket() {
+        guard model.myStatus != .going, !model.isFull, !TicketQuestion.wasAsked(model.partyID) else { return }
+        TicketQuestion.markAsked(model.partyID)
+        askTicket = true
+    }
+
+    /// „Ich bin dabei“ an oder aus. Eine Selbstauskunft, unabhängig vom Ticket.
+    private func toggleGoing() async {
+        if model.myStatus == .going || model.myStatus == .waitlisted {
+            guard let userID = profile.userID else { return }
+            isAnswering = true
+            defer { isAnswering = false }
+            do {
+                try await model.removeMyAnswer(userID: userID)
+                await reload()
+            } catch {
+                errorMessage = "Das hat nicht geklappt. Versuch es nochmal."
+            }
+        } else {
+            await answer(model.isFull ? .waitlisted : .going)
+        }
+    }
+
+    private func answer(_ status: RSVPStatus, offersCalendar: Bool = true) async {
         guard let userID = profile.userID else { return }
         isAnswering = true
         defer { isAnswering = false }
@@ -713,7 +875,7 @@ struct PartyDetailView: View {
             // Wie die Web-App: nach zugesagt oder vielleicht einmal um Mitteilungen bitten.
             if status != .notGoing { PushManager.shared.ask() }
             await reload()
-            if status == .going, !PartyCalendar.wasOffered(model.partyID) {
+            if offersCalendar, status == .going, !PartyCalendar.wasOffered(model.partyID) {
                 PartyCalendar.markOffered(model.partyID)
                 askCalendar = true
             }
@@ -760,6 +922,19 @@ struct PartyDetailView: View {
             await reload()
         } catch {
             errorMessage = "Deine Anfrage konnte nicht gesendet werden."
+        }
+    }
+
+    private func withdrawRequest() async {
+        guard let userID = profile.userID else { return }
+        isAnswering = true
+        defer { isAnswering = false }
+        do {
+            try await Participation.withdrawRequest(party: model.partyID, user: userID)
+            await reload()
+            onChange()
+        } catch {
+            errorMessage = "Deine Anfrage konnte nicht zurückgezogen werden."
         }
     }
 

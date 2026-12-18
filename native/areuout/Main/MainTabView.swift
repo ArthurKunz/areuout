@@ -41,6 +41,7 @@ struct MainTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var contentShown = false
     @State private var barShown = false
+    private var bottomBar = BottomBarState.shared
 
     var body: some View {
         TabView(selection: $selection) {
@@ -49,8 +50,8 @@ struct MainTabView: View {
             }
             Tab(value: TabID.parties) {
                 PartiesView(
-                    openProfile: { selection = .profile },
-                    openExplore: { selection = .explore },
+                    openProfile: { switchTab(to: .profile) },
+                    openExplore: { switchTab(to: .explore) },
                     onCreated: created
                 )
                     .tabBarClearance()
@@ -68,8 +69,10 @@ struct MainTabView: View {
         // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
         .overlay(alignment: .bottom) {
             BottomBar(selection: $selection, onCreated: created)
-                .offset(y: barShown || reduceMotion ? 0 : 140)
-                .opacity(barShown ? 1 : 0)
+                .offset(y: barShown && !bottomBar.hidden || reduceMotion ? 0 : 140)
+                .opacity(barShown && !bottomBar.hidden ? 1 : 0)
+                .allowsHitTesting(!bottomBar.hidden)
+                .animation(.smooth(duration: 0.3), value: bottomBar.hidden)
         }
         .task(id: launchRevealed && entryRevealed) {
             guard launchRevealed && entryRevealed, !contentShown else { return }
@@ -113,6 +116,29 @@ struct MainTabView: View {
 
 extension MainTabView {
     /// Nach dem Erstellen gleich die neue Party zeigen (Teilen-Knopf bereit).
+    /// Weicher Wechsel aus dem Inhalt heraus (`Entdecken`, Arthur 2026-12-14): ein Bild der
+    /// alten Seite liegt kurz über der neuen und blendet aus. Die neue Seite ist darunter
+    /// schon fertig, es gibt also nie einen schwarzen Rand oder ein leeres Bild dazwischen.
+    private func switchTab(to tab: TabID) {
+        guard selection != tab else { return }
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let window, let snapshot = window.snapshotView(afterScreenUpdates: false) else {
+            selection = tab
+            return
+        }
+        snapshot.isUserInteractionEnabled = false
+        window.addSubview(snapshot)
+        selection = tab
+        UIView.animate(withDuration: 0.4, delay: 0.05, options: [.curveEaseOut]) {
+            snapshot.alpha = 0
+            // Die alte Seite wächst leicht beim Ausblenden, außer bei "Bewegung reduzieren".
+            if !reduceMotion { snapshot.transform = CGAffineTransform(scaleX: 1.04, y: 1.04) }
+        } completion: { _ in
+            snapshot.removeFromSuperview()
+        }
+    }
+
     fileprivate func created(_ id: UUID) {
         feed.changed()
         createdPartyID = id
@@ -149,6 +175,15 @@ extension MainTabView {
             }
         }
     }
+}
+
+/// Seiten, die in einen Tab geschoben werden (Friends, Attended, Hosted, Profile), blenden die
+/// Tab-Leiste aus (Arthur 2026-12-13).
+@MainActor
+@Observable
+final class BottomBarState {
+    static let shared = BottomBarState()
+    var hidden = false
 }
 
 extension View {

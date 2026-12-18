@@ -40,11 +40,12 @@ struct ProfileView: View {
     @State private var newsCount = 0
     @State private var hasLoaded = false
     @State private var sheet: Sheet?
-    @State private var pushed: ProfileRoute?
+    /// Friends, Attended, Hosted und Profile darin: normale Seiten im Stapel des Tabs.
+    @State private var path: [ProfileRoute] = []
     @Namespace private var zoom
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 0) {
                     header
@@ -76,16 +77,19 @@ struct ProfileView: View {
             }
             .background(Color.appBackground)
             .refreshable { await load() }
-            .navigationTitle(profile.fullName)
-            // Keine feste Leiste (Arthur 2026-12-08): Glocke, Name und Zahnrad scrollen mit weg.
-            .toolbar(.hidden, for: .navigationBar)
-            .profileRoutes()
-            .profileRoute($pushed)
+            // Keine feste Leiste (Arthur 2026-12-08, nochmal 2026-12-13): Glocke, Name und Zahnrad
+            // scrollen mit weg. Kein Titel, damit beim Zurückgehen oben nichts stehen bleibt.
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .navigationDestination(for: ProfileRoute.self) { ProfileRouteDestination(route: $0) }
         }
+        .environment(\.pushProfile, ProfilePush { path.append($0) })
+        // Auf den Seiten darunter keine Tab-Leiste (Arthur 2026-12-13).
+        .onChange(of: path.isEmpty, initial: true) { _, isEmpty in BottomBarState.shared.hidden = !isEmpty }
         .environment(\.zoomNamespace, zoom)
         .task(id: feed.version) { await load() }
         .onChange(of: MapFocus.shared.request) { _, request in
             guard request != nil else { return }
+            path = []
             pendingOpen = nil
             opened = nil
             sheet = nil
@@ -211,7 +215,7 @@ struct ProfileView: View {
 
     private func route(_ make: @escaping (UUID) -> ProfileRoute) -> (() -> Void)? {
         guard let id = profile.userID else { return nil }
-        return { pushed = make(id) }
+        return { path.append(make(id)) }
     }
 
     /// Oberste Zeile im Scrollbereich: News links, Einstellungen rechts; der Name steht groß darunter.

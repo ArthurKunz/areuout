@@ -61,11 +61,12 @@ struct ProfileActionRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 8) {
             Button(action: action) {
-                ZStack {
-                    Text(title).fontWeight(.semibold).opacity(isBusy ? 0 : 1)
-                    if isBusy { ProgressView() }
-                }
-                .frame(maxWidth: .infinity)
+                // Kreisel über dem Text: der Knopf bleibt beim Laden gleich groß (Arthur 2026-12-14).
+                Text(title)
+                    .fontWeight(.semibold)
+                    .opacity(isBusy ? 0 : 1)
+                    .frame(maxWidth: .infinity)
+                    .overlay { if isBusy { ProgressView() } }
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
@@ -218,9 +219,8 @@ struct UserProfileSheet: View {
     let userID: UUID
 
     var body: some View {
-        NavigationStack {
+        ProfileStack {
             UserProfileView(userID: userID)
-                .profileRoutes()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }

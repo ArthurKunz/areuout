@@ -208,6 +208,8 @@ struct FactTile: View {
             Image(systemName: icon)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(Color(.label).opacity(0.85))
+                // Symbole sind verschieden hoch; so stehen die Titel nebeneinander bündig.
+                .frame(height: 22)
                 .padding(.bottom, 8)
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Text(value).font(.headline).foregroundStyle(Color(.label)).fixedSize(horizontal: false, vertical: true)

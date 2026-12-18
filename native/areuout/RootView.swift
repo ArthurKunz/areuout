@@ -34,11 +34,15 @@ struct RootView: View {
             MainTabView().environment(auth)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewProfile") {
             ProfileView(sample: PartySummary.samples())
-                .environment(ProfileStore())
+                .environment(ProfileStore.sample())
                 .environment(PartyFeed())
+                .overlay(alignment: .bottom) {
+                    BottomBar(selection: .constant(.profile), onCreated: { _ in })
+                        .opacity(BottomBarState.shared.hidden ? 0 : 1)
+                }
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewNotice") {
             ProfileView(sample: PartySummary.samples())
-                .environment(ProfileStore())
+                .environment(ProfileStore.sample())
                 .environment(PartyFeed())
                 .profileNotice(force: true)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewCode") {
@@ -47,13 +51,13 @@ struct RootView: View {
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewOnboarding") {
             OnboardingView().environment(auth)
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewExplore") {
-            ExploreView(sample: PartySummary.exploreSamples())
-                .environment(ProfileStore())
+            ExploreView(sample: ProcessInfo.processInfo.arguments.contains("empty") ? [] : PartySummary.exploreSamples())
+                .environment(ProfileStore.sample())
                 .environment(PartyFeed())
                 .overlay(alignment: .bottom) { BottomBar(selection: .constant(.explore), onCreated: { _ in }) }
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewParties") {
-            PartiesView(openProfile: {}, sample: PartySummary.samples())
-                .environment(ProfileStore())
+            PartiesView(openProfile: {}, sample: ProcessInfo.processInfo.arguments.contains("empty") ? [] : PartySummary.samples())
+                .environment(ProfileStore.sample())
                 .environment(PartyFeed())
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetailSheet") {
             // Wie -uiPreviewDetail, aber als echtes Sheet über der Party-Liste (elevated Farben).
@@ -63,13 +67,13 @@ struct RootView: View {
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewDetail") {
             let arguments = ProcessInfo.processInfo.arguments
             let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
-            PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+            PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore.sample())
         } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-uiPreviewCreate") {
             // Erstellen ohne Login; `-uiPreviewCreate filled` mit Bild und ein paar Angaben.
             let arguments = ProcessInfo.processInfo.arguments
-            let filled = arguments.indices.contains(index + 1) && arguments[index + 1] == "filled"
-            PartyFormView(mode: .create, draft: filled ? .previewSample : PartyDraft()) { _ in }
-                .environment(ProfileStore())
+            let variant = arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
+            PartyFormView(mode: .create, draft: variant == "filled" ? .previewSample : variant == "public" ? .previewPublic : PartyDraft()) { _ in }
+                .environment(ProfileStore.sample())
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewChat") {
             PartyChatView(
                 model: .sample(), title: "Hausparty", subtitle: "13 Personen",
@@ -83,13 +87,13 @@ struct RootView: View {
             PartyChatView(
                 model: .sample(), title: "Lena Schmidt", subtitle: nil, imageURL: nil,
                 myUserID: PartyChatModel.sampleMe,
-                partner: ChatPartner(userID: UUID(), firstname: "Lena", lastname: "Schmidt", avatarURL: nil,
+                partner: ChatPartner(userID: UUID(), firstname: "Lena", lastname: "Schmidt", avatarURL: "https://www.areuout.de/website/avatars/lena.jpg",
                                      avatarColor: "#F27BA6", canSend: !readOnly)
             )
-            .environment(ProfileStore())
+            .environment(ProfileStore.sample())
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGuests") {
             GuestListSheet(partyID: UUID(), maxGuests: 3, isHost: true, sample: GuestRow.samples())
-                .environment(ProfileStore())
+                .environment(ProfileStore.sample())
         } else {
             content
         }
@@ -153,7 +157,7 @@ private struct FirstEntryPreview: View {
     var body: some View {
         ZStack {
             ExploreView(sample: PartySummary.exploreSamples())
-                .environment(ProfileStore())
+                .environment(ProfileStore.sample())
                 .environment(PartyFeed())
                 .scaleEffect(revealed ? 1 : 1.06)
                 .opacity(revealed ? 1 : 0)
@@ -180,7 +184,7 @@ private struct DetailSheetPreview: View {
 
     var body: some View {
         PartiesView(openProfile: {}, sample: PartySummary.samples())
-            .environment(ProfileStore())
+            .environment(ProfileStore.sample())
             .environment(PartyFeed())
             .overlay(alignment: .bottom) {
                 // Öffnet mit dem Zoom-Übergang wie eine Karte in der echten App.
@@ -190,7 +194,7 @@ private struct DetailSheetPreview: View {
                     .padding(.bottom, 100)
             }
             .sheet(isPresented: $isShown) {
-                PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore())
+                PartyDetailView(model: .sample(variant: variant)).environment(ProfileStore.sample())
                     .navigationTransition(.zoom(sourceID: "detail", in: zoom))
             }
             .task { isShown = true }

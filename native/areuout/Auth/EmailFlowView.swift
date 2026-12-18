@@ -19,7 +19,6 @@ struct EmailFlowView: View {
     @State private var password = ""
     @State private var code = ""
     @State private var newPassword = ""
-    @State private var usesAppleOrGoogle = false
     @State private var isBusy = false
     @State private var errorMessage: String?
     @State private var notice: String?
@@ -109,12 +108,6 @@ struct EmailFlowView: View {
             PrimaryButton(title: "Weiter", isLoading: isBusy, isEnabled: isEmailPlausible, action: submitEmail)
 
         case .password:
-            if usesAppleOrGoogle {
-                Text("Dein Konto nutzt Apple oder Google. Melde dich damit an oder setz über „Passwort vergessen?“ ein Passwort.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
             UsernameField(email: trimmedEmail)
             PasswordField(placeholder: "Password", text: $password, focus: $focused, focusValue: .password, onSubmit: submitPassword)
             PrimaryButton(title: "Weiter", isLoading: isBusy, isEnabled: !password.isEmpty, action: submitPassword)
@@ -166,11 +159,7 @@ struct EmailFlowView: View {
         guard isEmailPlausible, !isBusy else { return }
         run {
             switch try await AuthService.accountStatus(email: trimmedEmail) {
-            case .password:
-                usesAppleOrGoogle = false
-                go(to: .password)
-            case .noPassword:
-                usesAppleOrGoogle = true
+            case .password, .noPassword:
                 go(to: .password)
             case .new:
                 try await AuthService.startSignUp(email: trimmedEmail)

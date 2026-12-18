@@ -8,6 +8,30 @@ extension View {
             .frame(minHeight: 50)
             .background(Color.appSurface, in: Capsule())
     }
+
+    /// Eine Zeile in `FieldGroup`.
+    func groupRow() -> some View {
+        padding(.horizontal, 20).frame(minHeight: 50)
+    }
+}
+
+/// Zusammengehörige Eingaben in einem Block mit Trennlinien, wie Apple sie in Kontakte und
+/// Einstellungen stapelt (HIG Text fields: mehrere Felder untereinander). Einzelne Angaben
+/// stehen weiter für sich in `capsuleField` (Arthur 2026-12-18).
+struct FieldGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    row.groupRow()
+                    if row.id != rows.last?.id { Divider().padding(.leading, 20) }
+                }
+            }
+        }
+        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
 }
 
 struct PrimaryButton: View {
@@ -53,6 +77,8 @@ struct UsernameField: View {
             .autocorrectionDisabled()
             .allowsHitTesting(false)
             .frame(width: 1, height: 1)
+            // Ohne clipped ragt der Text über den 1-pt-Rahmen hinaus und ist schwach sichtbar.
+            .clipped()
             .opacity(0.01)
             .accessibilityHidden(true)
     }

@@ -88,14 +88,18 @@ export type Database = {
           category: string | null
           category_other: string | null
           created_at: string | null
+          created_by: string | null
           description: string | null
           dresscode: string | null
           ends_at: string | null
           event_date: string
+          floors: string[] | null
           fuzzy_lat: number | null
           fuzzy_lng: number | null
+          genres: string[] | null
           host_id: string
           id: string
+          image_urls: string[] | null
           invite_code: string
           is_all_day: boolean
           is_public: boolean
@@ -107,6 +111,11 @@ export type Database = {
           motto: string | null
           organizer_name: string | null
           price: number | null
+          price_door: number | null
+          price_early: number | null
+          price_note: string | null
+          schedule: Json | null
+          ticket_url: string | null
           title: string
           website_url: string | null
           website_title: string | null
@@ -116,14 +125,18 @@ export type Database = {
           category?: string | null
           category_other?: string | null
           created_at?: string | null
+          created_by?: string | null
           description?: string | null
           dresscode?: string | null
           ends_at?: string | null
           event_date: string
+          floors?: string[] | null
           fuzzy_lat?: number | null
           fuzzy_lng?: number | null
+          genres?: string[] | null
           host_id: string
           id?: string
+          image_urls?: string[] | null
           invite_code: string
           is_all_day?: boolean
           is_public?: boolean
@@ -135,6 +148,11 @@ export type Database = {
           motto?: string | null
           organizer_name?: string | null
           price?: number | null
+          price_door?: number | null
+          price_early?: number | null
+          price_note?: string | null
+          schedule?: Json | null
+          ticket_url?: string | null
           title: string
           website_url?: string | null
           website_title?: string | null
@@ -144,14 +162,18 @@ export type Database = {
           category?: string | null
           category_other?: string | null
           created_at?: string | null
+          created_by?: string | null
           description?: string | null
           dresscode?: string | null
           ends_at?: string | null
           event_date?: string
+          floors?: string[] | null
           fuzzy_lat?: number | null
           fuzzy_lng?: number | null
+          genres?: string[] | null
           host_id?: string
           id?: string
+          image_urls?: string[] | null
           invite_code?: string
           is_all_day?: boolean
           is_public?: boolean
@@ -163,11 +185,23 @@ export type Database = {
           motto?: string | null
           organizer_name?: string | null
           price?: number | null
+          price_door?: number | null
+          price_early?: number | null
+          price_note?: string | null
+          schedule?: Json | null
+          ticket_url?: string | null
           title?: string
           website_url?: string | null
           website_title?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "events_host_id_fkey"
             columns: ["host_id"]
@@ -209,6 +243,29 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_whatsapp: {
+        Row: {
+          event_id: string
+          url: string
+        }
+        Insert: {
+          event_id: string
+          url: string
+        }
+        Update: {
+          event_id?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_whatsapp_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
             referencedColumns: ["id"]
           },
         ]
@@ -504,6 +561,10 @@ export type Database = {
       approve_agent_candidate: { Args: { p_id: string }; Returns: string }
       approve_agent_proposal: { Args: { p_id: string }; Returns: undefined }
       block_user: { Args: { p_user_id: string }; Returns: undefined }
+      can_read_party_whatsapp: {
+        Args: { p_event_id: string }
+        Returns: boolean
+      }
       can_rsvp_to_event: { Args: { p_event_id: string }; Returns: boolean }
       create_party: {
         Args: {
@@ -514,6 +575,7 @@ export type Database = {
           p_dresscode: string
           p_ends_at: string
           p_event_date: string
+          p_extras?: Json
           p_id: string
           p_invite_code: string
           p_is_all_day?: boolean
@@ -783,12 +845,15 @@ export type Database = {
           dresscode: string
           ends_at: string
           event_date: string
+          floors: string[]
+          genres: string[]
           host_avatar_color: string
           host_avatar_url: string
           host_firstname: string
           host_id: string
           host_lastname: string
           id: string
+          image_urls: string[]
           is_all_day: boolean
           is_exact: boolean
           is_public: boolean
@@ -801,6 +866,11 @@ export type Database = {
           my_status: string
           organizer_name: string
           price: number
+          price_door: number
+          price_early: number
+          price_note: string
+          schedule: Json
+          ticket_url: string
           title: string
           website_title: string
           website_url: string
@@ -942,6 +1012,7 @@ export type Database = {
           p_dresscode: string
           p_ends_at: string
           p_event_date: string
+          p_extras?: Json
           p_id: string
           p_is_all_day?: boolean
           p_is_public: boolean

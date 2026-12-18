@@ -195,7 +195,7 @@ private nonisolated struct SavedRow: Decodable {
 #if DEBUG
 extension PublicProfile {
     static let sample: PublicProfile = {
-        let json = ##"{"id":"00000000-0000-4000-8000-000000000001","firstname":"Arthur","lastname":"Kunz","avatar_url":null,"avatar_color":"#1E5CFF","friends_count":22,"attended_count":8,"hosted_count":15,"friendship":"self"}"##
+        let json = ##"{"id":"00000000-0000-4000-8000-000000000001","firstname":"Lena","lastname":"Schmidt","avatar_url":"https://www.areuout.de/website/avatars/lena.jpg","avatar_color":"#1E5CFF","friends_count":22,"attended_count":8,"hosted_count":15,"friendship":"self"}"##
         return try! JSONDecoder().decode(PublicProfile.self, from: Data(json.utf8))
     }()
 }

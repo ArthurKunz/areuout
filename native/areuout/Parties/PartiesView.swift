@@ -191,9 +191,7 @@ struct PartiesView: View {
         }
 
         let categories = PartyCategory.all(from: shownUpcoming.filter { $0.eventDate > .now.addingTimeInterval(-6 * 3600) })
-        if !categories.isEmpty {
-            CategoriesSection(categories: categories) { openCategory = $0 }
-        }
+        CategoriesSection(categories: categories) { openCategory = $0 }
 
         ZugesagtSection(
             parties: shownGoing.sorted { $0.eventDate < $1.eventDate },
