@@ -81,7 +81,7 @@ struct PartyFormView: View {
                         aboutCard
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Weitere Bilder (höchstens \(PartyDraft.Limits.morePictures))")
+                        sectionLabel("Weitere Bilder (max. \(PartyDraft.Limits.morePictures))")
                         MorePicturesCard(draft: draft)
                     }
                     VStack(alignment: .leading, spacing: 8) {
