@@ -116,7 +116,7 @@ struct WelcomeView: View {
 
     /// Die Zustimmung unten: Links in demselben Grau wie der Text, nur unterstrichen.
     private static var consentText: AttributedString {
-        var text = (try? AttributedString(markdown: "Mit „Google“ oder „Apple“ stimmst du den [Nutzungsbedingungen](https://www.areuout.de/nutzungsbedingungen) und der [Datenschutzerklärung](https://www.areuout.de/datenschutz) zu.")) ?? AttributedString()
+        var text = (try? AttributedString(markdown: "Mit „Google“ oder „Apple“ stimmst du den [Nutzungsbedingungen](https://www.areuout.com/nutzungsbedingungen) und der [Datenschutzerklärung](https://www.areuout.com/datenschutz) zu.")) ?? AttributedString()
         for run in text.runs where run.link != nil {
             text[run.range].underlineStyle = .single
         }

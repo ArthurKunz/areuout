@@ -291,7 +291,7 @@ final class PartyChatModel {
     /// Nur zum Ansehen im Simulator ohne Login (-uiPreviewChat).
     static let sampleMe = UUID(uuidString: "00000000-0000-4000-8000-000000000009")!
 
-    static let sampleAvatars = ["Lena": "https://www.areuout.de/website/avatars/lena.jpg", "Max": "https://www.areuout.de/website/avatars/max.jpg", "Jonas": "https://www.areuout.de/website/avatars/jonas.jpg"]
+    static let sampleAvatars = ["Lena": "https://www.areuout.com/website/avatars/lena.jpg", "Max": "https://www.areuout.com/website/avatars/max.jpg", "Jonas": "https://www.areuout.com/website/avatars/jonas.jpg"]
 
     static func sample() -> PartyChatModel {
         let model = PartyChatModel(partyID: UUID())

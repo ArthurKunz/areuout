@@ -46,7 +46,7 @@ final class ProfileStore {
         store.isSample = true
         store.userID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")
         store.profile = Profile(firstname: "Lena", lastname: "Schmidt",
-                                avatarURL: "https://www.areuout.de/website/avatars/lena.jpg", avatarColor: "#F27BA6")
+                                avatarURL: "https://www.areuout.com/website/avatars/lena.jpg", avatarColor: "#F27BA6")
         return store
     }
     #endif

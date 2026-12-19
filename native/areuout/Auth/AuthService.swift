@@ -103,7 +103,7 @@ enum AuthService {
 
     /// Der Link aus der Mail öffnet sich vorerst in Safari und endet dort (wie heute, Launch Plan).
     static func sendPasswordReset(email: String) async throws {
-        try await supabase.auth.resetPasswordForEmail(email, redirectTo: URL(string: "https://www.areuout.de/callback"))
+        try await supabase.auth.resetPasswordForEmail(email, redirectTo: URL(string: "https://www.areuout.com/callback"))
     }
 
     private static func randomPassword() -> String {

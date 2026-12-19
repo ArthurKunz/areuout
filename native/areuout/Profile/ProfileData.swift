@@ -158,7 +158,7 @@ enum Friends {
         try await supabase.rpc("submit_report", params: UserReportParams(user: user, reason: reason)).execute()
     }
 
-    /// Der Link zum Teilen eines Profils (www.areuout.de/u/<id>, Universal Link).
+    /// Der Link zum Teilen eines Profils (www.areuout.com/u/<id>, Universal Link).
     static func shareURL(for user: UUID) -> URL {
         AppConfig.websiteURL.appending(path: "u/\(user.uuidString.lowercased())")
     }
@@ -195,7 +195,7 @@ private nonisolated struct SavedRow: Decodable {
 #if DEBUG
 extension PublicProfile {
     static let sample: PublicProfile = {
-        let json = ##"{"id":"00000000-0000-4000-8000-000000000001","firstname":"Lena","lastname":"Schmidt","avatar_url":"https://www.areuout.de/website/avatars/lena.jpg","avatar_color":"#1E5CFF","friends_count":22,"attended_count":8,"hosted_count":15,"friendship":"self"}"##
+        let json = ##"{"id":"00000000-0000-4000-8000-000000000001","firstname":"Lena","lastname":"Schmidt","avatar_url":"https://www.areuout.com/website/avatars/lena.jpg","avatar_color":"#1E5CFF","friends_count":22,"attended_count":8,"hosted_count":15,"friendship":"self"}"##
         return try! JSONDecoder().decode(PublicProfile.self, from: Data(json.utf8))
     }()
 }

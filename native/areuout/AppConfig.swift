@@ -29,6 +29,6 @@ nonisolated enum AppConfig {
             return url
         }
         #endif
-        return URL(string: "https://www.areuout.de")!
+        return URL(string: "https://www.areuout.com")!
     }()
 }
