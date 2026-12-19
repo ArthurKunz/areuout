@@ -385,7 +385,7 @@ struct GuestListSheet: View {
                 }
                 Section {
                     if isLoading {
-                        ProgressView()
+                        ProgressView().frame(maxWidth: .infinity)
                     } else if guests.isEmpty {
                         Text("Noch keine Gäste").foregroundStyle(.secondary)
                     }

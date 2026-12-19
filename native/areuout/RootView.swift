@@ -87,7 +87,7 @@ struct RootView: View {
             PartyChatView(
                 model: .sample(), title: "Lena Schmidt", subtitle: nil, imageURL: nil,
                 myUserID: PartyChatModel.sampleMe,
-                partner: ChatPartner(userID: UUID(), firstname: "Lena", lastname: "Schmidt", avatarURL: "https://www.areuout.de/website/avatars/lena.jpg",
+                partner: ChatPartner(userID: UUID(), firstname: "Lena", lastname: "Schmidt", avatarURL: "https://www.areuout.com/website/avatars/lena.jpg",
                                      avatarColor: "#F27BA6", canSend: !readOnly)
             )
             .environment(ProfileStore.sample())
@@ -110,7 +110,10 @@ struct RootView: View {
                 switch auth.phase {
                 case .loading:
                     // Die Startanimation liegt darüber; danach erst ein Ladekreis, falls es noch dauert.
-                    LogoLoader().opacity(introShown ? 0 : 1)
+                    LogoLoader()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea()
+                        .opacity(introShown ? 0 : 1)
                 case .signedOut, .onboarding:
                     WelcomeView()
                 case .signedIn:

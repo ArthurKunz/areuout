@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import Supabase
 
-/// Universal Links von www.areuout.de (Native Redesign 6):
+/// Universal Links von www.areuout.com (und älteren www.areuout.de-Links) (Native Redesign 6):
 /// - `/e/<code>` Host-Link: gibt Zugang, auch zu einer privaten Party.
 /// - `/p/<party>` Gast-Link: öffnet nur die Party; privat heißt dann anfragen.
 /// - `/u/<user>` Profil-Link: öffnet das Profil zum Folgen (Arthur 2026-12-07).
@@ -33,7 +33,8 @@ final class DeepLinkRouter {
 
     /// true, wenn der Link zu areuout gehört (sonst ist er z. B. für Google).
     func handle(_ url: URL) -> Bool {
-        guard let host = url.host(), host == "www.areuout.de" || host == "areuout.de" else { return false }
+        // Seit 2026-12-19 ist areuout.com die Hauptadresse; ältere geteilte Links tragen noch .de.
+        guard let host = url.host(), ["www.areuout.com", "areuout.com", "www.areuout.de", "areuout.de"].contains(host) else { return false }
         let parts = url.pathComponents.filter { $0 != "/" }
         guard parts.count >= 2 else { return true }
         switch parts[0] {

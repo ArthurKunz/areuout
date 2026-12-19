@@ -173,7 +173,7 @@ struct BlockedSheet: View {
         ProfileSheetFrame(title: "Blockierte Personen") {
             Group {
                 if isLoading {
-                    PageLoader().padding(.top, 40)
+                    PageLoader()
                 } else if people.isEmpty {
                     ContentUnavailableView("Niemand blockiert", systemImage: "person.crop.circle.badge.checkmark")
                 } else {

@@ -83,7 +83,7 @@ struct UserProfileView: View {
                     content(profile)
                         .transition(.reveal)
                 } else if isLoading {
-                    PageLoader().padding(.top, 80)
+                    EmptyView()
                 } else if loadFailed {
                     LoadFailedView(message: "Dieses Profil konnte nicht geladen werden.") { await load() }
                         .padding(.top, 60)
@@ -95,6 +95,7 @@ struct UserProfileView: View {
             }
             .frame(maxWidth: .infinity)
         }
+        .overlay { if isLoading && profile == nil { PageLoader() } }
         .refreshable { await load() }
         .motion(.smooth(duration: 0.45), value: profile == nil)
         .motion(value: loadFailed)
@@ -449,7 +450,7 @@ struct ProfilePartiesView: View {
     var body: some View {
         ScrollView {
             if isLoading && parties.isEmpty {
-                PageLoader().padding(.top, 80)
+                EmptyView()
             } else if parties.isEmpty {
                 ContentUnavailableView(
                     list == .attended ? "Noch bei keiner Party" : "Noch keine Party gehostet",
@@ -462,6 +463,7 @@ struct ProfilePartiesView: View {
                     .transition(.reveal)
             }
         }
+        .overlay { if isLoading && parties.isEmpty { PageLoader() } }
         .motion(.smooth(duration: 0.45), value: isLoading)
         .background(Color.appBackground)
         .navigationTitle(list == .attended ? "Attended" : "Hosted")

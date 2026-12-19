@@ -6,6 +6,8 @@
 	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:www.areuout.com</string>
+		<string>webcredentials:www.areuout.com</string>
 		<string>applinks:www.areuout.de</string>
 		<string>webcredentials:www.areuout.de</string>
 	</array>
