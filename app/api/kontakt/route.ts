@@ -4,9 +4,11 @@ import { CONTACT_TOPICS, isContactTopic } from '@/features/website/contact'
 // Das Kontaktformular der Website (Arthur 2026-12-08): jede Nachricht geht als E-Mail über
 // Resend (resend.com) an areuout. Gespeichert wird nichts.
 //
-// Drei Variablen in Vercel:
+// Das Postfach hängt am Thema (features/website/contact.ts): Hilfe → support@, Clubs →
+// partners@, Presse und Feedback → hello@areuout.com.
+//
+// Zwei Variablen in Vercel:
 //   RESEND_API_KEY  Schlüssel aus dem Resend-Konto.
-//   CONTACT_TO      Postfach, das die Nachrichten bekommt.
 //   CONTACT_FROM    Absender. Ohne eigene Domain bei Resend geht nur
 //                   'areuout <onboarding@resend.dev>', und das nur an die Adresse des
 //                   Resend-Kontos selbst.
@@ -36,11 +38,11 @@ export async function POST(request: Request) {
   }
 
   const key = process.env.RESEND_API_KEY
-  const to = process.env.CONTACT_TO
   const from = process.env.CONTACT_FROM
-  if (!key || !to || !from) return NextResponse.json({ error: 'not_configured' }, { status: 503 })
+  if (!key || !from) return NextResponse.json({ error: 'not_configured' }, { status: 503 })
 
-  const label = CONTACT_TOPICS.find((t) => t.id === topic)?.label ?? topic
+  const entry = CONTACT_TOPICS.find((t) => t.id === topic) ?? CONTACT_TOPICS[0]
+  const label = entry.label
   const lines = [`Thema: ${label}`, `Name: ${name}`, `E-Mail: ${email}`, club ? `Club: ${club}` : null, '', message]
 
   const response = await fetch('https://api.resend.com/emails', {
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from,
-      to: [to],
+      to: [entry.to],
       reply_to: email,
       subject: `Kontakt (${label}): ${name}`,
       text: lines.filter((line) => line !== null).join('\n'),
