@@ -48,9 +48,8 @@ struct ExploreView: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .mapControls {
-            MapCompass()
-        }
+        // Leer: ohne Kompass beim Drehen (Arthur 2026-12-17).
+        .mapControls {}
         .onMapCameraChange(frequency: .onEnd) { context in
             span = context.region.span
         }
@@ -59,6 +58,17 @@ struct ExploreView: View {
         .safeAreaPadding(.bottom, BottomBar.clearance)
         .ignoresSafeArea()
         .overlay(alignment: .top) { status }
+        .overlay {
+            if isLoading && parties.isEmpty {
+                LogoLoader(size: 22)
+                    .padding(10)
+                    .glassEffect(.regular, in: Circle())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+        }
+        .motion(value: isLoading)
         .motion(.snappy, value: openVenue?.id)
         .sheet(item: $openVenue, onDismiss: venueClosed) { venue in
             ExploreVenueSheet(
@@ -126,10 +136,7 @@ struct ExploreView: View {
         VStack(spacing: 0) {
             PartyFilterBar(filter: $filter, day: $day)
             if isLoading && parties.isEmpty {
-                LogoLoader(size: 22)
-                    .padding(10)
-                    .glassEffect(.regular, in: Circle())
-                    .padding(.top, 8)
+                EmptyView()
             } else if !loadFailed && parties.isEmpty {
                 hint("Gerade keine Partys in Leipzig")
             } else if !loadFailed && shown.isEmpty {

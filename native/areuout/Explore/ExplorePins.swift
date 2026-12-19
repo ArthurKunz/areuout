@@ -13,14 +13,36 @@ struct ExploreVenue: Identifiable, Equatable {
     var first: PartySummary { parties[0] }
     var coordinate: CLLocationCoordinate2D { first.coordinate }
     var isStack: Bool { parties.count > 1 }
-    /// Name des Orts: der Veranstalter, bei privaten Partys der Host.
-    var name: String { first.organizer }
+    /// Name des Orts: der erste eingetragene Veranstalter, sonst der Host.
+    var name: String {
+        parties.compactMap(\.organizerName).first { !$0.isEmpty } ?? first.organizer
+    }
+
+    /// So nah beieinander gilt als derselbe Ort. KI und Google-Suche setzen denselben Club bis zu
+    /// 28 m auseinander; der nächste andere Club liegt erst bei rund 80 m (Arthur 2026-12-17).
+    private static let sameVenueMeters: CLLocationDistance = 40
 
     static func group(_ parties: [PartySummary]) -> [ExploreVenue] {
-        let groups = Dictionary(grouping: parties) { String(format: "%.4f,%.4f", $0.lat, $0.lng) }
-        return groups
-            .map { ExploreVenue(id: $0.key, parties: $0.value.sorted { $0.eventDate < $1.eventDate }) }
-            .sorted { $0.first.eventDate < $1.first.eventDate }
+        let sorted = parties.sorted { ($0.eventDate, $0.id.uuidString) < ($1.eventDate, $1.id.uuidString) }
+        var groups: [[PartySummary]] = []
+        for party in sorted {
+            // Verglichen wird mit der ersten Party des Orts, damit sich keine Kette durch die Stadt zieht.
+            let nearest = groups.indices
+                .map { (index: $0, distance: distance(groups[$0][0], party)) }
+                .filter { $0.distance <= sameVenueMeters }
+                .min { $0.distance < $1.distance }
+            if let nearest { groups[nearest.index].append(party) } else { groups.append([party]) }
+        }
+        return groups.map { ExploreVenue(id: $0[0].id.uuidString, parties: $0) }
+    }
+
+    /// Meter zwischen zwei Partys. Ohne genaue Adresse ist der Punkt absichtlich verschoben;
+    /// dann zählt nur exakt derselbe Punkt, sonst stünden fremde Adressen in einem Stapel.
+    private static func distance(_ a: PartySummary, _ b: PartySummary) -> CLLocationDistance {
+        guard a.isExact, b.isExact else {
+            return a.isExact == b.isExact && a.lat == b.lat && a.lng == b.lng ? 0 : .infinity
+        }
+        return CLLocation(latitude: a.lat, longitude: a.lng).distance(from: CLLocation(latitude: b.lat, longitude: b.lng))
     }
 }
 
@@ -209,12 +231,12 @@ struct ExploreVenueSheet: View {
 
 #if DEBUG
 extension PartySummary {
-    /// Beispiel-Partys verteilt über Leipzig, drei davon im selben Club; nur für -uiPreviewExplore.
+    /// Beispiel-Partys verteilt über Leipzig, drei davon im selben Club (ein paar Meter versetzt wie echt); nur für -uiPreviewExplore.
     static func exploreSamples() -> [PartySummary] {
         let rows: [(Int, String, Int, Double, Double, Double, String?)] = [
             (1, "Techno Night", 7, 51.3405, 12.3747, 3, "Twenty-One"),
-            (2, "Halloweenparty", 4, 51.3405, 12.3747, 80, "Twenty-One"),
-            (3, "Silvester Rave", 1, 51.3405, 12.3747, 520, "Twenty-One"),
+            (2, "Halloweenparty", 4, 51.3406, 12.3749, 80, "Twenty-One"),
+            (3, "Silvester Rave", 1, 51.3403, 12.3745, 520, "Twenty-One"),
             (4, "Open-air Velvet", 3, 51.3260, 12.3420, 50, "Velvet"),
             (5, "Alfreds Hausparty", 2, 51.3580, 12.3990, 5, nil),
             (6, "Davids Hausparty", 6, 51.3120, 12.4100, 150, nil),

@@ -8,6 +8,8 @@ import SwiftUI
 // - Antippen: Karten und Kacheln geben beim Drücken leicht nach.
 
 /// Ladeanzeige für eine ganze Seite oder Liste: das pulsierende Symbol, nach 0,25 Sekunden.
+/// Steht immer genau in der Mitte (Arthur 2026-12-17). Auf Seiten, die scrollen, gehört sie
+/// deshalb ins `.overlay` der ScrollView, nicht in ihren Inhalt.
 struct PageLoader: View {
     var size: CGFloat = 30
     @State private var visible = false
@@ -16,6 +18,10 @@ struct PageLoader: View {
         LogoLoader(size: size)
             .opacity(visible ? 1 : 0)
             .scaleEffect(visible ? 1 : 0.9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Mitte des Bildschirms, nicht der Fläche unter der Titelleiste.
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
             .task {
                 try? await Task.sleep(for: .milliseconds(250))
                 withAnimation(.smooth(duration: 0.3)) { visible = true }

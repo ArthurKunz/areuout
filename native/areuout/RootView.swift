@@ -110,7 +110,10 @@ struct RootView: View {
                 switch auth.phase {
                 case .loading:
                     // Die Startanimation liegt darüber; danach erst ein Ladekreis, falls es noch dauert.
-                    LogoLoader().opacity(introShown ? 0 : 1)
+                    LogoLoader()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea()
+                        .opacity(introShown ? 0 : 1)
                 case .signedOut, .onboarding:
                     WelcomeView()
                 case .signedIn:

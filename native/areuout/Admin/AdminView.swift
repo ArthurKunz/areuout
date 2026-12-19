@@ -18,11 +18,15 @@ struct AdminView: View {
     @State private var removing: AgentReport?
     @State private var cancelling: AgentProposal?
 
+    private var isFirstLoad: Bool {
+        isLoading && drafts.isEmpty && proposals.isEmpty && reports.isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                if isLoading && drafts.isEmpty && proposals.isEmpty && reports.isEmpty {
-                    ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                if isFirstLoad {
+                    EmptyView()
                 } else if loadFailed {
                     LoadFailedView(message: "Die Entwürfe konnten nicht geladen werden.") { await load() }
                     .listRowBackground(Color.clear)
@@ -92,6 +96,7 @@ struct AdminView: View {
                     }
                 }
             }
+            .overlay { if isFirstLoad { PageLoader() } }
             .scrollContentBackground(.hidden)
             .background(Color.appBackground)
             .refreshable { await load() }

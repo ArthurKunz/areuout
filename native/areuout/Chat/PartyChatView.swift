@@ -242,6 +242,7 @@ struct PartyChatView: View {
                 LazyVStack(spacing: 4) {
                     if model.hasOlder {
                         ProgressView()
+                            .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                             .onAppear { Task { await model.loadOlder() } }
                     }

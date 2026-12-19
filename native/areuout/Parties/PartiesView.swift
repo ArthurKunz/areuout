@@ -37,6 +37,10 @@ struct PartiesView: View {
     @State private var pageHero = PartyHero()
     @Environment(\.colorScheme) private var colorScheme
 
+    private var isFirstLoad: Bool {
+        isLoading && upcoming.isEmpty && going.isEmpty && hosting.isEmpty
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -44,8 +48,8 @@ struct PartiesView: View {
                     header
                     PartyFilterBar(filter: $filter, day: $day)
                 }
-                if isLoading && upcoming.isEmpty && going.isEmpty && hosting.isEmpty {
-                    PageLoader().frame(maxWidth: .infinity).padding(.top, 80)
+                if isFirstLoad {
+                    EmptyView()
                 } else if loadFailed {
                     LoadFailedView(message: "Die Partys konnten nicht geladen werden.") { await load() }
                 } else if isFiltering && shownUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
@@ -68,6 +72,7 @@ struct PartiesView: View {
             // Scrollt mit dem Inhalt, wie die Farbe im Detail.
             .background(alignment: .top) { pageTint }
         }
+        .overlay { if isFirstLoad { PageLoader() } }
         .background(Color.appBackground)
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
