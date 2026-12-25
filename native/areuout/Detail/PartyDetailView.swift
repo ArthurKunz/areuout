@@ -19,6 +19,7 @@ struct PartyDetailView: View {
     @State private var askReset = false
     @State private var askReport = false
     @State private var showNewLink = false
+    @State private var showStory = false
     @State private var notice: (title: String, message: String)?
     @State private var errorMessage: String?
     @State private var askCalendar = false
@@ -172,6 +173,11 @@ struct PartyDetailView: View {
         // Sheets wachsen aus dem, was sie öffnet: ⋯-Knopf, Teilnehmer-Karte, Umfrage.
         .sheet(isPresented: $showNewLink) {
             NewLinkSheet(url: model.inviteURL).zoomDestination("menu", in: zoom)
+        }
+        .sheet(isPresented: $showStory) {
+            if let detail = model.detail, detail.isPublic {
+                StoryShareSheet(detail: detail, hero: hero, url: DeepLinkRouter.guestURL(for: model.partyID))
+            }
         }
         .sheet(isPresented: $showGuests) {
             GuestListSheet(partyID: model.partyID, maxGuests: model.detail?.maxGuests, isHost: role == .host) {
@@ -338,7 +344,12 @@ struct PartyDetailView: View {
                 .accessibilityLabel(isSaved ? "Gemerkt, nicht mehr merken" : "Merken")
             }
             if let url = shareURL {
-                ShareLink(item: url) { GlassActionLabel(icon: "square.and.arrow.up", title: "Teilen") }
+                Menu {
+                    ShareLink(item: url) { Label("Link teilen", systemImage: "link") }
+                    if !model.isCancelled { storyButton }
+                } label: {
+                    GlassActionLabel(icon: "square.and.arrow.up", title: "Teilen")
+                }
             }
         }
         .buttonStyle(.plain)
@@ -425,6 +436,7 @@ struct PartyDetailView: View {
         }
         switch role {
         case .host:
+            if !isPublicGuest, !model.isCancelled, model.detail?.isPublic == true { storyButton }
             if !model.isAgentEvent {
                 Button("Link-reset", systemImage: "link") { askReset = true }
             }
@@ -440,6 +452,10 @@ struct PartyDetailView: View {
             Button("Party melden", systemImage: "exclamationmark.bubble") { askReport = true }
             blockHostButton
         }
+    }
+
+    private var storyButton: some View {
+        Button("Bild für die Story", systemImage: "photo") { showStory = true }
     }
 
     /// Nicht bei Agent-Partys: deren Host ist das Systemkonto areuout.

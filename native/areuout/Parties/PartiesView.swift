@@ -25,7 +25,7 @@ struct PartiesView: View {
     @State private var selected: OpenedParty?
     @Namespace private var zoom
     @State private var filter = PartyFilter()
-    @State private var day: Date?
+    @State private var when: PartyWhen?
     @State private var saved: Set<UUID> = Set((FeedCache.shared.snapshot.saved ?? []).map(\.id))
     @State private var nextChat: ChatSummary?
     @State private var showSearch = false
@@ -46,18 +46,28 @@ struct PartiesView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     header
-                    PartyFilterBar(filter: $filter, day: $day)
+                    PartyFilterBar(filter: $filter, when: $when)
                 }
                 if isFirstLoad {
                     EmptyView()
-                } else if loadFailed {
+                } else if loadFailed && allParties.isEmpty {
                     LoadFailedView(message: "Die Partys konnten nicht geladen werden.") { await load() }
-                } else if isFiltering && shownUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
-                    ContentUnavailableView(
-                        "Nichts gefunden",
-                        systemImage: "party.popper",
-                        description: Text(day != nil && !filter.isActive ? "An diesem Tag gibt es keine Party." : "Keine Party passt zu deinem Filter.")
-                    )
+                } else if isFiltering && openUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
+                    ContentUnavailableView {
+                        Label("Nichts gefunden", systemImage: "party.popper")
+                    } description: {
+                        Text(filter.isActive ? "Keine Party passt zu deinem Filter." : "\(when?.emptyText ?? "Gerade gibt es keine Party").")
+                    } actions: {
+                        // Keine Sackgasse: unter der Woche ist `Heute` oft leer.
+                        Button("Alle Partys zeigen") {
+                            filter = PartyFilter()
+                            when = nil
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(Color.appPrimaryButton)
+                        .foregroundStyle(Color.appOnPrimaryButton)
+                        .controlSize(.large)
+                    }
                     .padding(.top, 40)
                 } else {
                     VStack(alignment: .leading, spacing: 36) { sections }
@@ -67,7 +77,7 @@ struct PartiesView: View {
             .padding(.bottom, 24)
             // Laden → Inhalt blendet über, Filter und Tag ordnen die Reihen gleitend neu.
             .motion(value: isLoading)
-            .motion(.snappy, value: day)
+            .motion(.snappy, value: when)
             .motion(.snappy, value: filter)
             // Scrollt mit dem Inhalt, wie die Farbe im Detail.
             .background(alignment: .top) { pageTint }
@@ -177,10 +187,11 @@ struct PartiesView: View {
             FriendsGoingSection(parties: friendParties, open: open("Friends"))
         }
 
-        let upcomingList = shownUpcoming.filter { $0.id != nextParty?.id && $0.eventDate > .now.addingTimeInterval(-6 * 3600) }
+        let upcomingList = openUpcoming.filter { $0.id != nextParty?.id }
         if !upcomingList.isEmpty {
             UpcomingSection(
-                parties: Array(upcomingList.prefix(5)),
+                // Mit Filter alle Treffer, sonst fehlen an vollen Abenden welche.
+                parties: isFiltering ? upcomingList.sorted { $0.eventDate < $1.eventDate } : Array(upcomingList.prefix(5)),
                 saved: saved,
                 toggleSave: { party in Task { await toggleSave(party) } },
                 open: open("Upcoming"),
@@ -191,11 +202,12 @@ struct PartiesView: View {
             )
         }
 
-        if let highlights {
+        // Mit Filter stehen alle Treffer schon oben, die Highlights wären doppelt.
+        if !isFiltering, let highlights {
             HighlightsSection(month: highlights.month, parties: highlights.parties, open: open("Highlights"))
         }
 
-        let categories = PartyCategory.all(from: shownUpcoming.filter { $0.eventDate > .now.addingTimeInterval(-6 * 3600) })
+        let categories = PartyCategory.all(from: openUpcoming)
         CategoriesSection(categories: categories) { openCategory = $0 }
 
         ZugesagtSection(
@@ -215,10 +227,12 @@ struct PartiesView: View {
 
     // MARK: Daten
 
-    private var shownUpcoming: [PartySummary] { filter.apply(upcoming).on(day) }
+    private var shownUpcoming: [PartySummary] { filter.apply(upcoming).on(when) }
+    /// Ohne vorbeie Partys. Ganztägige und mehrtägige bleiben bis zu ihrem Ende, wie auf der Karte.
+    private var openUpcoming: [PartySummary] { shownUpcoming.filter { !$0.isOver } }
     /// Abgesagte Partys gehören nicht unter Going.
-    private var shownGoing: [PartySummary] { filter.apply(going).on(day).filter { $0.myStatus != "not_going" } }
-    private var shownHosting: [PartySummary] { filter.apply(hosting).on(day) }
+    private var shownGoing: [PartySummary] { filter.apply(going).on(when).filter { $0.myStatus != "not_going" } }
+    private var shownHosting: [PartySummary] { filter.apply(hosting).on(when) }
 
     /// Die früheste zugesagte Party, die noch nicht vorbei ist (ohne Ende: 6 Stunden nach Beginn).
     private var nextParty: PartySummary? {
@@ -238,7 +252,7 @@ struct PartiesView: View {
         return (PartyFormat.month(first.eventDate), Array(inMonth.prefix(5)))
     }
 
-    private var isFiltering: Bool { filter.isActive || day != nil }
+    private var isFiltering: Bool { filter.isActive || when != nil }
 
     /// Alles, was die Seite kennt, ohne Doppelte (für die Suche).
     private var allParties: [PartySummary] {

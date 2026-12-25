@@ -1,11 +1,11 @@
 import SwiftUI
 
 // Filterleiste in Parties und Explore (Arthur 2026-12-08): eine Reihe aus Glas-Chips.
-// Datum öffnet direkt den Kalender. Zugang und Preis wählen einen Wert und schließen sich,
+// `Heute` und `Wochenende` schalten direkt um, Datum öffnet den Kalender. Zugang und Preis wählen einen Wert und schließen sich,
 // Art und Alter erlauben mehrere. Der Preis lässt sich auch frei eingeben. Ganz rechts
 // setzt × alles zurück.
 
-/// Was gefiltert wird. Nichts gewählt heißt: kein Filter. Der Tag liegt getrennt (`day`).
+/// Was gefiltert wird. Nichts gewählt heißt: kein Filter. Die Zeit liegt getrennt (`when`).
 struct PartyFilter: Equatable {
     /// "public" oder "private"; nil = beide.
     var visibility: String?
@@ -41,26 +41,28 @@ struct PartyFilter: Equatable {
 
 struct PartyFilterBar: View {
     @Binding var filter: PartyFilter
-    @Binding var day: Date?
+    @Binding var when: PartyWhen?
     @State private var showCalendar = false
     @State private var showPriceInput = false
     @State private var priceText = ""
 
-    private var calendar: Calendar { .current }
+    private var calendar: Calendar { .berlin }
     private static let german = Locale(identifier: "de_DE")
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                quickChip("Heute", .today)
+                quickChip("Wochenende", .weekend)
                 dateChip
                 visibilityChip
                 categoryChip
                 priceChip
                 ageChip
-                if filter.isActive || day != nil {
+                if filter.isActive || when != nil {
                     Button {
                         filter = PartyFilter()
-                        day = nil
+                        when = nil
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 14, weight: .bold))
@@ -75,7 +77,7 @@ struct PartyFilterBar: View {
             }
             .padding(.vertical, 4)
             .motion(.snappy, value: filter)
-            .motion(.snappy, value: day)
+            .motion(.snappy, value: when)
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, 20, for: .scrollContent)
@@ -96,6 +98,24 @@ struct PartyFilterBar: View {
     }
 
     // MARK: Chips
+
+    /// Der gewählte Kalendertag; nil bei `Heute`, `Wochenende` oder ohne Auswahl.
+    private var day: Date? {
+        if case .day(let date) = when { date } else { nil }
+    }
+
+    /// Ein Tipp schaltet ein, der nächste wieder aus.
+    private func quickChip(_ title: String, _ value: PartyWhen) -> some View {
+        let isOn = when == value
+        return Button {
+            when = isOn ? nil : value
+        } label: {
+            chipLabel(nil, title, isActive: isOn)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
 
     private var dateChip: some View {
         Button {
@@ -173,11 +193,12 @@ struct PartyFilterBar: View {
         .accessibilityLabel("Alter")
     }
 
-    private func chipLabel(_ icon: String, _ title: String, isActive: Bool) -> some View {
+    /// Ohne Symbol auch ohne Pfeil: der Chip schaltet um und öffnet nichts.
+    private func chipLabel(_ icon: String?, _ title: String, isActive: Bool) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
+            if let icon { Image(systemName: icon).font(.system(size: 13, weight: .semibold)) }
             Text(title).font(.subheadline.weight(.semibold))
-            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+            if icon != nil { Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }
         }
         .foregroundStyle(isActive ? Color(.systemBackground) : Color(.label))
         .padding(.horizontal, 14)
@@ -208,11 +229,12 @@ struct PartyFilterBar: View {
 
     // MARK: Datum
 
-    /// Heute, Morgen, sonst z. B. „Fr., 11. Dez.“.
+    /// Morgen, sonst z. B. „Fr., 11. Dez.“. `Heute` hat seinen eigenen Chip.
     private func dayLabel(_ date: Date) -> String {
-        if calendar.isDateInToday(date) { return "Heute" }
         if calendar.isDateInTomorrow(date) { return "Morgen" }
-        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Self.german))
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Self.german)
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
     }
 
     private var calendarSheet: some View {
@@ -222,7 +244,9 @@ struct PartyFilterBar: View {
                 selection: Binding(
                     get: { day ?? calendar.startOfDay(for: .now) },
                     set: { newValue in
-                        day = calendar.startOfDay(for: newValue)
+                        // Heute gewählt ist dasselbe wie der Chip `Heute`; nachts meint der noch gestern.
+                        when = calendar.isDateInToday(newValue) && !PartyWhen.isNight(.now)
+                            ? .today : .day(calendar.startOfDay(for: newValue))
                         showCalendar = false
                     }
                 ),
@@ -232,6 +256,7 @@ struct PartyFilterBar: View {
             .datePickerStyle(.graphical)
             .labelsHidden()
             .environment(\.locale, Self.german)
+            .environment(\.timeZone, calendar.timeZone)
             .padding(.horizontal, 16)
             .navigationTitle("Datum")
             .navigationBarTitleDisplayMode(.inline)
@@ -242,7 +267,7 @@ struct PartyFilterBar: View {
                 if day != nil {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Alle Tage") {
-                            day = nil
+                            when = nil
                             showCalendar = false
                         }
                     }
@@ -255,14 +280,13 @@ struct PartyFilterBar: View {
 }
 
 extension Array where Element == PartySummary {
-    /// Partys, die an diesem Tag stattfinden (auch wenn sie am Vortag beginnen und hineinreichen).
-    func on(_ day: Date?) -> [PartySummary] {
-        guard let day else { return self }
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: day)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return self }
-        return filter { party in
-            party.eventDate < end && (party.endsAt ?? party.eventDate) >= start
-        }
+    /// Partys in diesem Zeitraum; ohne Auswahl alle.
+    func on(_ when: PartyWhen?) -> [PartySummary] {
+        guard let when else { return self }
+        return filter { when.matches(start: $0.eventDate, end: $0.endsAt, allDay: $0.isAllDay ?? false) }
     }
+}
+
+extension PartySummary {
+    var isOver: Bool { PartyWhen.end(start: eventDate, end: endsAt, allDay: isAllDay ?? false) <= .now }
 }

@@ -32,6 +32,8 @@ struct MainTabView: View {
     @State private var linkedUserID: UUID?
     @State private var linkedThreadID: UUID?
     @Environment(DeepLinkRouter.self) private var links
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var leftAt: Date?
     @State private var feed = PartyFeed()
     @State private var profile = ProfileStore()
     /// Aufbau der App nach der Startanimation oder der Begrüßung: Inhalt zoomt weich auf seine
@@ -90,7 +92,19 @@ struct MainTabView: View {
         .directChat(thread: $linkedThreadID)
         .profileNotice()
         // Freunde gehen hin: nach einer Antwort oder Freundschaft neu, beim Abmelden weg.
-        .onChange(of: feed.version) { FriendsGoing.shared.refreshAll() }
+        .onChange(of: feed.version) {
+            FriendsGoing.shared.refreshAll()
+            PartyReminders.shared.refresh()
+        }
+        // Beim Öffnen neu planen, falls eine Party verschoben oder abgesagt wurde. Nach einer
+        // halben Stunde auch die Listen: sonst zeigt `Heute` am nächsten Tag noch gestern.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { leftAt = .now }
+            guard phase == .active else { return }
+            if let leftAt, leftAt.timeIntervalSinceNow < -30 * 60 { feed.changed() }
+            leftAt = nil
+            PartyReminders.shared.refresh()
+        }
         .onChange(of: profile.userID) { FriendsGoing.shared.clear() }
         .task(id: links.pending) { await openLink() }
         // „Auf Karte“ aus einer Party-Seite: alles hier Geöffnete schließen, zu Explore.

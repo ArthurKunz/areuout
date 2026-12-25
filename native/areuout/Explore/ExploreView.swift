@@ -31,10 +31,10 @@ struct ExploreView: View {
     @State private var pendingOpen: PartySummary?
     @State private var loadFailed = false
     @State private var isLoading = true
-    @State private var day: Date?
+    @State private var when: PartyWhen?
     @State private var filter = PartyFilter()
 
-    private var shown: [PartySummary] { filter.apply(parties).on(day).sorted { $0.eventDate < $1.eventDate } }
+    private var shown: [PartySummary] { filter.apply(parties).on(when).sorted { $0.eventDate < $1.eventDate } }
     private var venues: [ExploreVenue] { ExploreVenue.group(shown) }
     @Environment(PartyFeed.self) private var feed
 
@@ -134,13 +134,21 @@ struct ExploreView: View {
 
     private var status: some View {
         VStack(spacing: 0) {
-            PartyFilterBar(filter: $filter, day: $day)
+            PartyFilterBar(filter: $filter, when: $when)
             if isLoading && parties.isEmpty {
                 EmptyView()
             } else if !loadFailed && parties.isEmpty {
                 hint("Gerade keine Partys in Leipzig")
             } else if !loadFailed && shown.isEmpty {
-                hint(filter.isActive ? "Keine Party passt zu deinem Filter" : "An diesem Tag gibt es keine Party")
+                hint(filter.isActive ? "Keine Party passt zu deinem Filter" : when?.emptyText ?? "Gerade keine Partys in Leipzig")
+                Button("Alle Partys zeigen") {
+                    filter = PartyFilter()
+                    when = nil
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .padding(.top, 8)
             }
             if loadFailed {
                 Button("Partys konnten nicht geladen werden. Nochmal versuchen") {
@@ -151,6 +159,8 @@ struct ExploreView: View {
                 .padding(.top, 8)
             }
         }
+        // Wächst nur bis zur Grenze der Filterleiste, sonst sind die Hinweise abgeschnitten.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         // Hinweise unter der Filterleiste blenden ein und aus statt zu springen.
         .motion(value: isLoading)
         .motion(value: loadFailed)
@@ -175,7 +185,7 @@ struct ExploreView: View {
         selected = nil
         openVenue = nil
         filter = PartyFilter()
-        day = nil
+        when = nil
         let tight = MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.016)
         span = tight
         withAnimation(.smooth(duration: 0.8)) {

@@ -35,6 +35,8 @@ final class AuthModel {
     func start() async {
         for await (_, session) in supabase.auth.authStateChanges {
             await update(for: session)
+            // Auch wenn die Sitzung von selbst endet (z. B. abgelaufen), nicht nur bei `Ausloggen`.
+            if session == nil { await PartyReminders.shared.clear() }
         }
     }
 
@@ -49,6 +51,7 @@ final class AuthModel {
         await PushManager.shared.forgetThisDevice()
         try? await supabase.auth.signOut()
         FeedCache.shared.clear()
+        await PartyReminders.shared.clear()
         phase = .signedOut
     }
 
