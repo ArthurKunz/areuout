@@ -37,6 +37,12 @@ const OLD_APP_PATHS = ['/login', '/onboarding', '/explore', '/my-parties', '/hos
 const APP_STORE_URL = 'https://apps.apple.com/de/app/id6830150673'
 const STICKER_PATHS = ['/s', '/s/:motif']
 
+// Android-Handys landen auf der Startseite („Android folgt“), bis die App im Play Store ist.
+// Dann hier die Adresse aus dem Play Store eintragen: Sticker, QR-Codes und der Knopf
+// „App laden“ auf den Einladungsseiten (/app) führen danach alle dorthin.
+const ANDROID_URL = '/'
+const GET_APP_PATHS = [...STICKER_PATHS, '/app']
+
 // Hauptadresse ist seit 2026-12-19 www.areuout.com (Arthur). www.areuout.de bleibt für
 // immer erreichbar, weil gedruckte QR-Codes (areuout.de/s/…) und ältere App-Versionen
 // darauf zeigen, und leitet hier alles dauerhaft auf .com weiter.
@@ -56,7 +62,13 @@ const nextConfig: NextConfig = {
         destination: `${NEW_ORIGIN}/:path`,
         permanent: true,
       },
-      ...STICKER_PATHS.map((source) => ({ source, destination: APP_STORE_URL, permanent: false })),
+      ...GET_APP_PATHS.map((source) => ({
+        source,
+        has: [{ type: 'header' as const, key: 'user-agent', value: '.*Android.*' }],
+        destination: ANDROID_URL,
+        permanent: false,
+      })),
+      ...GET_APP_PATHS.map((source) => ({ source, destination: APP_STORE_URL, permanent: false })),
       ...OLD_APP_PATHS.flatMap((path) => [
         { source: path, destination: '/', permanent: false },
         { source: `${path}/:rest*`, destination: '/', permanent: false },

@@ -93,8 +93,8 @@ struct RoundGlassIcon: View {
     }
 }
 
-/// Die Leiste unten bei öffentlichen Partys. Mit Ticket-Link: `Tickets holen` breit und daneben
-/// rund „Ich bin dabei“. Ohne Link ist „Ich bin dabei“ der breite Knopf. Nie mehr als zwei
+/// Die Leiste unten bei öffentlichen Partys: „Ich bin dabei“ breit, mit Ticket-Link daneben rund
+/// das Ticket (seit 2026-12-25; vorher umgekehrt). Nie mehr als zwei
 /// Knöpfe in einer Reihe und nie mehr als einer mit Text (Arthur 2026-12-17).
 struct PublicPartyBar: View {
     let hasTickets: Bool
@@ -123,19 +123,16 @@ struct PublicPartyBar: View {
                     .glassEffect(.regular, in: Capsule())
             }
             HStack(spacing: 8) {
+                // Die Zusage steht immer mit Text da: als Haken neben den Tickets war sie nicht zu
+                // verstehen, und erst durch sie sehen Freunde, wer hingeht.
+                wide(goingTitle, icon: isGoing ? "checkmark" : isWaiting ? "clock" : nil,
+                     isProminent: !(isGoing || isWaiting), isLoading: isBusy, action: toggleGoing)
                 if hasTickets {
-                    wide("Tickets holen", icon: "ticket.fill", isProminent: true, action: openTickets)
-                    Button(action: toggleGoing) {
-                        RoundGlassIcon(icon: usesWaitlist ? "clock" : "checkmark", size: 54, isOn: isGoing || isWaiting)
-                            .opacity(isBusy ? 0.5 : 1)
+                    Button(action: openTickets) {
+                        RoundGlassIcon(icon: "ticket.fill", size: 54, isOn: false)
                     }
                     .buttonStyle(.plain)
-                    .disabled(isBusy)
-                    .accessibilityLabel(goingTitle)
-                    .accessibilityAddTraits(isGoing || isWaiting ? .isSelected : [])
-                } else {
-                    wide(goingTitle, icon: isGoing ? "checkmark" : isWaiting ? "clock" : nil,
-                         isProminent: !(isGoing || isWaiting), isLoading: isBusy, action: toggleGoing)
+                    .accessibilityLabel("Tickets holen")
                 }
             }
         }
@@ -160,7 +157,7 @@ struct PublicPartyBar: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon { Image(systemName: icon).fontWeight(.semibold) }
-                Text(title)
+                Text(title).lineLimit(1).minimumScaleFactor(0.75)
             }
             .fontWeight(.semibold)
             .foregroundStyle(isProminent ? Color.appOnPrimaryButton : Color.white)

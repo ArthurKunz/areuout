@@ -1,8 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// Party erstellen und bearbeiten (Native Redesign 5.6): Bild, Name, Privat, Pflichtkarten,
-/// dann die optionalen Module. Jede Karte öffnet ein Sheet von unten.
+/// Party erstellen und bearbeiten (Native Redesign 5.6): Bild, Name, Privat, dann
+/// die Pflichtangaben und darunter alles Optionale. Jede Karte öffnet ein Sheet von unten.
 struct PartyFormView: View {
     enum Mode {
         case create
@@ -30,18 +30,27 @@ struct PartyFormView: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     /// Die weiteren Bilder beim Öffnen; entfernte löscht PartySaver nach dem Sichern.
-    private let previousMore: [String]
+    /// Als State: `draft` ist eine Klasse, ein neues init sähe schon die Änderungen.
+    @State private var previousMore: [String]
+    /// Das Titelbild beim Öffnen.
+    @State private var previousPicture: String?
 
     init(mode: Mode, draft: PartyDraft = PartyDraft(), onSaved: @escaping (UUID) -> Void) {
         self.mode = mode
         self.onSaved = onSaved
         _draft = State(initialValue: draft)
-        previousMore = draft.morePictures.compactMap(\.url)
+        _previousMore = State(initialValue: draft.morePictures.compactMap(\.url))
+        _previousPicture = State(initialValue: draft.currentPictureURL)
     }
 
     private var isEdit: Bool {
         if case .edit = mode { return true }
         return false
+    }
+
+    private struct PictureChoice: Equatable {
+        let own: ObjectIdentifier?
+        let url: String?
     }
 
     @State private var hero = PartyHero()
@@ -66,36 +75,17 @@ struct PartyFormView: View {
                     }
                 VStack(spacing: 22) {
                     header
+                    groupTitle("Pflichtangaben")
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Titelbild *")
+                        coverCard
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         sectionLabel("Wann und wo")
                         requiredCard
-                        if !draft.isComplete {
-                            Text("Felder mit * brauchst du, um die Party zu erstellen.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 4)
-                        }
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Über die Party")
-                        aboutCard
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Weitere Bilder (max. \(PartyDraft.Limits.morePictures))")
-                        MorePicturesCard(draft: draft)
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Gäste")
-                        guestsCard
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Eintritt")
-                        entryCard
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionLabel("Weitere Angaben")
-                        detailsCard
-                    }
+                    groupTitle("Optional")
+                    optionalSections
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, hero.image == nil ? -110 : -150)
@@ -109,7 +99,8 @@ struct PartyFormView: View {
         .environment(\.colorScheme, hero.color == nil ? colorScheme : .dark)
         .overlay(alignment: .top) { topBar.dynamicTypeSize(...DynamicTypeSize.xxLarge) }
         .disabled(isSaving)
-        .task {
+        // Neu bei jeder Wahl; die vorige wird dabei abgebrochen.
+        .task(id: PictureChoice(own: draft.picture.map(ObjectIdentifier.init), url: draft.currentPictureURL)) {
             if let picture = draft.picture {
                 await hero.use(picture)
             } else if let url = draft.currentPictureURL.flatMap({ Self.pictureURL($0) }) {
@@ -122,9 +113,9 @@ struct PartyFormView: View {
         }
         .onChange(of: photoItem) { _, item in
             Task {
-                guard let item, let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+                guard let item, let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
+                      item == photoItem else { return }
                 draft.picture = image
-                await hero.use(image)
             }
         }
         .alert("Das ging nicht", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
@@ -224,6 +215,17 @@ struct PartyFormView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// Trennt Pflicht und Optional auf einen Blick.
+    private func groupTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.title2.weight(.bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.top, 10)
+            .padding(.bottom, -8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private func sectionLabel(_ text: String) -> some View {
         Text(text)
             .font(.footnote.weight(.semibold))
@@ -233,6 +235,95 @@ struct PartyFormView: View {
 
     static func pictureURL(_ value: String) -> URL? {
         value.hasPrefix("/") ? AppConfig.websiteURL.appending(path: String(value.dropFirst())) : URL(string: value)
+    }
+
+    // MARK: Titelbild
+
+    /// Beim Bearbeiten steht das bisherige eigene Bild vorn, damit man zu ihm zurückkann.
+    private var coverChoices: [String] {
+        guard let previousPicture, !PartyDraft.presetPictures.contains(previousPicture) else { return PartyDraft.presetPictures }
+        return [previousPicture] + PartyDraft.presetPictures
+    }
+
+    /// Eigenes Bild oder eine der Vorlagen: ein Tipp genügt.
+    private var coverCard: some View {
+        GlassCard(padding: 0) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        coverTile(isSelected: draft.picture != nil) {
+                            if let picture = draft.picture {
+                                Image(uiImage: picture).resizable().scaledToFill()
+                            } else {
+                                Color(.label).opacity(0.1).overlay {
+                                    Image(systemName: "photo.badge.plus")
+                                        .font(.system(size: 22, weight: .semibold))
+                                        .foregroundStyle(Color(.label).opacity(0.6))
+                                }
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Eigenes Bild wählen")
+                    ForEach(coverChoices, id: \.self) { choice in
+                        let isSelected = draft.picture == nil && draft.currentPictureURL == choice
+                        Button {
+                            photoItem = nil
+                            draft.picture = nil
+                            draft.currentPictureURL = choice
+                        } label: {
+                            coverTile(isSelected: isSelected) {
+                                RemoteImage(url: Self.pictureURL(choice), size: .thumb) { $0.resizable().scaledToFill() } placeholder: { Color.appPlaceholder }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(PartyDraft.presetPictures.firstIndex(of: choice).map { "Vorlage \($0 + 1)" } ?? "Bisheriges Bild")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .padding(.vertical, 16)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .sensoryFeedback(.selection, trigger: draft.currentPictureURL)
+    }
+
+    private func coverTile(isSelected: Bool, @ViewBuilder content: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return Color.clear
+            .frame(width: 84, height: 84)
+            .overlay { content() }
+            .clipShape(shape)
+            .overlay { if isSelected { shape.strokeBorder(Color(.label), lineWidth: 3) } }
+            .contentShape(shape)
+    }
+
+    // MARK: Optional
+
+    @ViewBuilder
+    private var optionalSections: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Über die Party")
+            aboutCard
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Weitere Bilder (max. \(PartyDraft.Limits.morePictures))")
+            MorePicturesCard(draft: draft)
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Gäste")
+            guestsCard
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Eintritt")
+            entryCard
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Weitere Angaben")
+            detailsCard
+        }
     }
 
     // MARK: Karten
@@ -381,7 +472,7 @@ struct PartyFormView: View {
                     dismiss()
                     onSaved(id)
                 case .edit(let partyID):
-                    try await PartySaver.update(draft, partyID: partyID, userID: userID, previousMore: previousMore)
+                    try await PartySaver.update(draft, partyID: partyID, userID: userID, previousPicture: previousPicture, previousMore: previousMore)
                     dismiss()
                     onSaved(partyID)
                 }

@@ -16,7 +16,7 @@ final class PushManager: NSObject {
     /// Nachricht steht ja schon da.
     var openChatID: UUID?
 
-    /// Nach einer Anfrage, einer Zusage oder einer neuen Party: einmal fragen. iOS zeigt den
+    /// Nach einer Anfrage, einer Zusage, einer gemerkten oder einer neuen Party: einmal fragen. iOS zeigt den
     /// Dialog nur ein einziges Mal; nach einem Nein fragt die App nie wieder.
     func ask() {
         Task {
@@ -25,7 +25,11 @@ final class PushManager: NSObject {
             switch settings.authorizationStatus {
             case .notDetermined:
                 let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-                if granted { UIApplication.shared.registerForRemoteNotifications() }
+                WeekendNotice.shared.checkPermission()
+                if granted {
+                    UIApplication.shared.registerForRemoteNotifications()
+                    PartyReminders.shared.refresh()
+                }
             case .authorized, .provisional, .ephemeral:
                 UIApplication.shared.registerForRemoteNotifications()
             default:
@@ -103,6 +107,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 DeepLinkRouter.shared.pending = .party(eventID)
             } else if path == "/admin" {
                 DeepLinkRouter.shared.pending = .admin
+            } else if open == "weekend" {
+                DeepLinkRouter.shared.pending = .weekend
             } else if open == "news" {
                 DeepLinkRouter.shared.pending = .news
             } else if open == "profile", let userID {

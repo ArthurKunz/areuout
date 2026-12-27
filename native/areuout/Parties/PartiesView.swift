@@ -8,6 +8,10 @@ import SwiftUI
 struct PartiesView: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
+    /// Fehlt in den Simulator-Vorschauen.
+    @Environment(AuthModel.self) private var auth: AuthModel?
+    @AppStorage(PartyAge.key) private var under18 = false
+    private var isGuest: Bool { auth?.isGuest == true }
     let openProfile: () -> Void
     var openExplore: () -> Void = {}
     /// Nach dem Erstellen: die neue Party zeigt die Tab-Leiste.
@@ -25,7 +29,7 @@ struct PartiesView: View {
     @State private var selected: OpenedParty?
     @Namespace private var zoom
     @State private var filter = PartyFilter()
-    @State private var day: Date?
+    @State private var when: PartyWhen?
     @State private var saved: Set<UUID> = Set((FeedCache.shared.snapshot.saved ?? []).map(\.id))
     @State private var nextChat: ChatSummary?
     @State private var showSearch = false
@@ -46,18 +50,29 @@ struct PartiesView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     header
-                    PartyFilterBar(filter: $filter, day: $day)
+                    PartyFilterBar(filter: $filter, when: $when)
                 }
                 if isFirstLoad {
                     EmptyView()
-                } else if loadFailed {
+                } else if loadFailed && allParties.isEmpty {
                     LoadFailedView(message: "Die Partys konnten nicht geladen werden.") { await load() }
-                } else if isFiltering && shownUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
-                    ContentUnavailableView(
-                        "Nichts gefunden",
-                        systemImage: "party.popper",
-                        description: Text(day != nil && !filter.isActive ? "An diesem Tag gibt es keine Party." : "Keine Party passt zu deinem Filter.")
-                    )
+                } else if (isFiltering || under18 || isGuest) && openUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
+                    ContentUnavailableView {
+                        Label("Nichts gefunden", systemImage: "party.popper")
+                    } description: {
+                        Text(emptyText)
+                    } actions: {
+                        // Keine Sackgasse: unter der Woche ist `Heute` oft leer.
+                        Button("Alle Partys zeigen") {
+                            filter = PartyFilter()
+                            when = nil
+                            under18 = false
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(Color.appPrimaryButton)
+                        .foregroundStyle(Color.appOnPrimaryButton)
+                        .controlSize(.large)
+                    }
                     .padding(.top, 40)
                 } else {
                     VStack(alignment: .leading, spacing: 36) { sections }
@@ -67,7 +82,7 @@ struct PartiesView: View {
             .padding(.bottom, 24)
             // Laden → Inhalt blendet über, Filter und Tag ordnen die Reihen gleitend neu.
             .motion(value: isLoading)
-            .motion(.snappy, value: day)
+            .motion(.snappy, value: when)
             .motion(.snappy, value: filter)
             // Scrollt mit dem Inhalt, wie die Farbe im Detail.
             .background(alignment: .top) { pageTint }
@@ -76,6 +91,13 @@ struct PartiesView: View {
         .background(Color.appBackground)
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
+        .onChange(of: feed.showsWeekend, initial: true) { _, shows in
+            guard shows else { return }
+            feed.showsWeekend = false
+            selected = nil
+            filter = PartyFilter()
+            when = .weekend
+        }
         .onChange(of: MapFocus.shared.request) { _, request in
             guard request != nil else { return }
             selected = nil
@@ -138,16 +160,23 @@ struct PartiesView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Suchen")
-            Button(action: openProfile) {
-                AvatarView(
-                    url: profile.profile?.avatarURL,
-                    color: profile.profile?.avatarColor ?? "#C4C4C6",
-                    initials: profile.initials,
-                    size: 40
-                )
+            if isGuest {
+                Button("Anmelden") { auth?.askLogin() }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+            } else {
+                Button(action: openProfile) {
+                    AvatarView(
+                        url: profile.profile?.avatarURL,
+                        color: profile.profile?.avatarColor ?? "#C4C4C6",
+                        initials: profile.initials,
+                        size: 40
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profil")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Profil")
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -177,10 +206,11 @@ struct PartiesView: View {
             FriendsGoingSection(parties: friendParties, open: open("Friends"))
         }
 
-        let upcomingList = shownUpcoming.filter { $0.id != nextParty?.id && $0.eventDate > .now.addingTimeInterval(-6 * 3600) }
+        let upcomingList = openUpcoming.filter { $0.id != nextParty?.id }
         if !upcomingList.isEmpty {
             UpcomingSection(
-                parties: Array(upcomingList.prefix(5)),
+                // Mit Filter alle Treffer, sonst fehlen an vollen Abenden welche.
+                parties: isFiltering ? upcomingList.sorted { $0.eventDate < $1.eventDate } : Array(upcomingList.prefix(5)),
                 saved: saved,
                 toggleSave: { party in Task { await toggleSave(party) } },
                 open: open("Upcoming"),
@@ -191,13 +221,22 @@ struct PartiesView: View {
             )
         }
 
-        if let highlights {
+        if !isFiltering, WeekendNotice.shared.showsCard { WeekendNoticeCard() }
+
+        // Mit Filter stehen alle Treffer schon oben, die Highlights wären doppelt.
+        if !isFiltering, let highlights {
             HighlightsSection(month: highlights.month, parties: highlights.parties, open: open("Highlights"))
         }
 
-        let categories = PartyCategory.all(from: shownUpcoming.filter { $0.eventDate > .now.addingTimeInterval(-6 * 3600) })
+        let categories = PartyCategory.all(from: openUpcoming)
         CategoriesSection(categories: categories) { openCategory = $0 }
 
+        // Ohne Konto gibt es weder Zusagen noch eigene Partys.
+        if !isGuest { mySections(open) }
+    }
+
+    @ViewBuilder
+    private func mySections(_ open: (String) -> (PartySummary) -> Void) -> some View {
         ZugesagtSection(
             parties: shownGoing.sorted { $0.eventDate < $1.eventDate },
             filtering: isFiltering,
@@ -215,10 +254,20 @@ struct PartiesView: View {
 
     // MARK: Daten
 
-    private var shownUpcoming: [PartySummary] { filter.apply(upcoming).on(day) }
+    private var shownUpcoming: [PartySummary] {
+        filter.apply(upcoming).on(when).filter { PartyAge.fits($0.minAge, under18: under18) }
+    }
+
+    private var emptyText: String {
+        if filter.isActive { return "Keine Party passt zu deinem Filter." }
+        return "\(when?.emptyText ?? "Gerade gibt es keine Party")\(under18 ? " für unter 18" : "")."
+    }
+
+    /// Ohne vorbeie Partys. Ganztägige und mehrtägige bleiben bis zu ihrem Ende, wie auf der Karte.
+    private var openUpcoming: [PartySummary] { shownUpcoming.filter { !$0.isOver } }
     /// Abgesagte Partys gehören nicht unter Going.
-    private var shownGoing: [PartySummary] { filter.apply(going).on(day).filter { $0.myStatus != "not_going" } }
-    private var shownHosting: [PartySummary] { filter.apply(hosting).on(day) }
+    private var shownGoing: [PartySummary] { filter.apply(going).on(when).filter { $0.myStatus != "not_going" } }
+    private var shownHosting: [PartySummary] { filter.apply(hosting).on(when) }
 
     /// Die früheste zugesagte Party, die noch nicht vorbei ist (ohne Ende: 6 Stunden nach Beginn).
     private var nextParty: PartySummary? {
@@ -238,7 +287,7 @@ struct PartiesView: View {
         return (PartyFormat.month(first.eventDate), Array(inMonth.prefix(5)))
     }
 
-    private var isFiltering: Bool { filter.isActive || day != nil }
+    private var isFiltering: Bool { filter.isActive || when != nil }
 
     /// Alles, was die Seite kennt, ohne Doppelte (für die Suche).
     private var allParties: [PartySummary] {
@@ -307,6 +356,11 @@ struct PartiesView: View {
 
     /// Stern unter Upcoming: sofort umschalten, dann speichern; bei Fehler zurück.
     private func toggleSave(_ party: PartySummary) async {
+        if isGuest {
+            auth?.openedAsGuest.insert(party.id)
+            auth?.askLogin(for: .party(party.id), wish: .save(party.id))
+            return
+        }
         let wasSaved = saved.contains(party.id)
         withAnimation(.snappy) {
             if wasSaved { saved.remove(party.id) } else { saved.insert(party.id) }
@@ -335,8 +389,20 @@ struct PartiesView: View {
         }
         isLoading = true
         defer { isLoading = false }
+        if isGuest {
+            do {
+                let list = try await PublicParties.explore()
+                upcoming = list
+                loadFailed = false
+                FeedCache.shared.update { $0.explore = list }
+                ImagePipeline.shared.prefetch(list.map(\.imageURL))
+            } catch {
+                loadFailed = true
+            }
+            return
+        }
         do {
-            async let explore: [PartySummary] = supabase.rpc("get_explore_parties").execute().value
+            async let explore = PublicParties.explore()
             async let mine: [PartySummary] = supabase.rpc("get_my_parties").execute().value
             async let hosted: [PartySummary] = supabase.rpc("get_hosting_parties").execute().value
             async let savedList = try? SavedParties.list()

@@ -35,8 +35,10 @@ final class PartyHero {
         }
         // Erst nach dem Laden merken: wird die Aufgabe abgebrochen, versucht es der nächste Aufruf.
         guard let loaded = await ImagePipeline.shared.image(url, .full) else { return }
-        loadedURL = url
         let tint = await Task.detached { Self.bottomColor(of: loaded) }.value
+        // Inzwischen ein anderes Bild gewählt: das hier nicht mehr zeigen.
+        guard !Task.isCancelled else { return }
+        loadedURL = url
         Self.tints.setObject(Tint(tint), forKey: url as NSURL)
         image = loaded
         color = tint
@@ -54,6 +56,8 @@ final class PartyHero {
     /// Ein Bild, das schon im Speicher ist (z. B. gerade in Erstellen gewählt).
     func use(_ loaded: UIImage) async {
         let tint = await Task.detached { Self.bottomColor(of: loaded) }.value
+        guard !Task.isCancelled else { return }
+        loadedURL = nil
         image = loaded
         color = tint
     }

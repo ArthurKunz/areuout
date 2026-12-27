@@ -73,6 +73,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1E000000000000000000015 /* Build configuration list for PBXNativeTarget "areuout" */;
 			buildPhases = (
+				A1E0000000000000000000F1 /* Check Supabase config */,
 				A1E000000000000000000007 /* Sources */,
 				A1E000000000000000000008 /* Frameworks */,
 				A1E000000000000000000009 /* Resources */,
@@ -140,6 +141,24 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A1E0000000000000000000F1 /* Check Supabase config */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Check Supabase config";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Ohne native/Local.xcconfig ist die Supabase-Adresse leer und die App stuerzt beim Start ab\n# (so passiert mit 2.2 (1) am 2026-12-18). Deshalb bricht der Build hier ab.\nif [ -z \"$SUPABASE_HOST\" ] || [ -z \"$SUPABASE_ANON_KEY\" ]; then\n  echo \"error: SUPABASE_HOST oder SUPABASE_ANON_KEY fehlt. native/Local.xcconfig anlegen (Vorlage: Local.xcconfig.example).\"\n  exit 1\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A1E000000000000000000007 /* Sources */ = {
@@ -210,13 +229,14 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "areuout trägt Partys, zu denen du zusagst, in deinen Kalender ein. Deinen Kalender liest die App nie.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "areuout sichert Bilder für deine Story in deinen Fotos. Deine Fotos liest die App dafür nicht.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = de.areuout.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -249,13 +269,14 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "areuout trägt Partys, zu denen du zusagst, in deinen Kalender ein. Deinen Kalender liest die App nie.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "areuout sichert Bilder für deine Story in deinen Fotos. Deine Fotos liest die App dafür nicht.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = de.areuout.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

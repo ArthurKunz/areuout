@@ -2,7 +2,11 @@ import Foundation
 
 /// Werte aus Info.plist, die dort über Local.xcconfig landen (siehe Local.xcconfig.example).
 nonisolated enum AppConfig {
+    /// In Testversionen mit dem Startargument -supabaseURL umstellbar, etwa auf eine lokale Testdatenbank.
     static let supabaseURL: URL = {
+        #if DEBUG
+        if let url = testAddress("supabaseURL") { return url }
+        #endif
         guard let host = Bundle.main.object(forInfoDictionaryKey: "SupabaseHost") as? String,
               !host.isEmpty, !host.hasPrefix("$("),
               let url = URL(string: "https://\(host)") else {
@@ -23,12 +27,22 @@ nonisolated enum AppConfig {
     /// Startargument -websiteURL umstellen, etwa auf einen lokalen Server.
     static let websiteURL: URL = {
         #if DEBUG
-        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-websiteURL"),
-           index + 1 < ProcessInfo.processInfo.arguments.count,
-           let url = URL(string: ProcessInfo.processInfo.arguments[index + 1]) {
-            return url
-        }
+        if let url = testAddress("websiteURL") { return url }
         #endif
         return URL(string: "https://www.areuout.com")!
     }()
+
+    #if DEBUG
+    /// Adresse aus dem Startargument, etwa -supabaseURL. Testversionen merken sie sich, damit die App
+    /// auch über ihr Symbol wieder beim Testserver landet. `live` schaltet zurück auf die echten Daten.
+    private static func testAddress(_ name: String) -> URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        let key = "test-\(name)"
+        if let index = arguments.firstIndex(of: "-\(name)"), index + 1 < arguments.count {
+            UserDefaults.standard.set(arguments[index + 1], forKey: key)
+        }
+        guard let value = UserDefaults.standard.string(forKey: key), value != "live" else { return nil }
+        return URL(string: value)
+    }
+    #endif
 }

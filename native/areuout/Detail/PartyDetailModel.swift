@@ -162,6 +162,8 @@ final class PartyDetailModel {
     private(set) var loadFailed = false
     /// Die Party gibt es nicht (mehr), etwa nach einer Absage-Push (App 2.1).
     private(set) var isGone = false
+    /// Ohne Konto nicht zu sehen (privat oder von einem Nutzer): weiter zur Anmeldung.
+    private(set) var needsLogin = false
     private(set) var polls: [PollData] = []
 
     /// Zeigt eine Stimme sofort an, bevor der Server antwortet.
@@ -314,6 +316,7 @@ final class PartyDetailModel {
     }
 
     func load(userID: UUID?, isAdmin: Bool = false) async {
+        if PublicParties.isSignedOut { return await loadAsGuest() }
         do {
             let detail: PartyDetail = try await supabase
                 .rpc("get_party_detail", params: ["p_event_id": partyID])
@@ -337,6 +340,21 @@ final class PartyDetailModel {
             group.addTask { await self.loadPolls() }
             group.addTask { await self.loadChat() }
             group.addTask { await self.loadWhatsApp() }
+        }
+    }
+
+    private func loadAsGuest() async {
+        #if DEBUG
+        if isSample { return }
+        #endif
+        do {
+            guard let party = try await PublicParties.detail(partyID) else { return needsLogin = true }
+            if detail == nil { Growth.count(.guestParty) }
+            agent = party.agent
+            detail = party.detail
+            loadFailed = false
+        } catch {
+            loadFailed = detail == nil
         }
     }
 

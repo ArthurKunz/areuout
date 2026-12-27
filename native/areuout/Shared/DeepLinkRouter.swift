@@ -25,6 +25,8 @@ final class DeepLinkRouter {
         case news
         /// Mitteilung `Neue Nachricht` einer Direktnachricht (open = `dm`).
         case dm(UUID)
+        /// Mitteilung am Donnerstag: die Partys am Wochenende.
+        case weekend
     }
 
     var pending: Target?
@@ -56,10 +58,37 @@ final class DeepLinkRouter {
         return rows?.first?.id
     }
 
+    /// Worum es in einem Einladungslink geht, für die Startseite. Geht ohne Konto.
+    static func invitation(_ code: String) async -> Invitation? {
+        let rows: [Invitation]? = try? await supabase
+            .rpc("get_party_by_invite_code", params: ["p_invite_code": code])
+            .execute()
+            .value
+        return rows?.first
+    }
+
     /// Der Link, den jemand teilt: der Host seinen Einladungslink, alle anderen den Gast-Link
     /// ohne Code, damit niemand den Zugang des Hosts weitergibt.
     static func guestURL(for partyID: UUID) -> URL {
         AppConfig.websiteURL.appending(path: "p/\(partyID.uuidString.lowercased())")
+    }
+}
+
+nonisolated struct Invitation: Decodable {
+    let title: String
+    let eventDate: Date
+    let backgroundURL: String?
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case eventDate = "event_date"
+        case backgroundURL = "background_url"
+    }
+
+    var imageURL: URL? {
+        guard let backgroundURL else { return nil }
+        if backgroundURL.hasPrefix("/") { return AppConfig.websiteURL.appending(path: String(backgroundURL.dropFirst())) }
+        return URL(string: backgroundURL)
     }
 }
 

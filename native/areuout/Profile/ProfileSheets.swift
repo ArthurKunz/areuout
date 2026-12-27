@@ -532,6 +532,7 @@ struct SettingsSheet: View {
     @Environment(ProfileStore.self) private var profile
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
     @State private var page: Page?
+    @State private var noticeDenied = false
     /// Neue Events öffnet das Profil selbst, damit auch die Mitteilung des Agents dorthin kommt.
     var openAdmin: () -> Void = {}
 
@@ -552,6 +553,15 @@ struct SettingsSheet: View {
                     .pickerStyle(.menu)
                     .tint(Color(.secondaryLabel))
                     row("Blockierte Personen", icon: "hand.raised", page: .blocked)
+                    Toggle(isOn: Binding(
+                        get: { WeekendNotice.shared.isOn },
+                        set: { isOn in
+                            if isOn { Task { noticeDenied = await !WeekendNotice.shared.turnOn() } } else { WeekendNotice.shared.turnOff() }
+                        }
+                    )) {
+                        Label("Donnerstags: das Wochenende", systemImage: "bell").foregroundStyle(Color(.label))
+                    }
+                    .weekendNoticeDenied($noticeDenied)
                 }
                 Section {
                     row("Account verwalten", icon: "person.crop.circle", page: .account)

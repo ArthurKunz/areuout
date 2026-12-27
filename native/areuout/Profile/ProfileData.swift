@@ -181,10 +181,14 @@ enum SavedParties {
 
     static func save(_ party: UUID) async throws {
         try await supabase.from("saved_parties").upsert(["event_id": party], onConflict: "user_id,event_id", ignoreDuplicates: true).execute()
+        // Beim ersten Stern um Mitteilungen bitten: ohne sie gibt es keine Erinnerung.
+        PushManager.shared.ask()
+        PartyReminders.shared.refresh()
     }
 
     static func remove(_ party: UUID) async throws {
         try await supabase.from("saved_parties").delete(returning: .minimal).eq("event_id", value: party).execute()
+        PartyReminders.shared.refresh()
     }
 }
 

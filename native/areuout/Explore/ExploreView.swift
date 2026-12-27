@@ -31,10 +31,17 @@ struct ExploreView: View {
     @State private var pendingOpen: PartySummary?
     @State private var loadFailed = false
     @State private var isLoading = true
-    @State private var day: Date?
+    @State private var when: PartyWhen?
     @State private var filter = PartyFilter()
+    @AppStorage(PartyAge.key) private var under18 = false
+    /// Fehlt in den Simulator-Vorschauen.
+    @Environment(AuthModel.self) private var auth: AuthModel?
 
-    private var shown: [PartySummary] { filter.apply(parties).on(day).sorted { $0.eventDate < $1.eventDate } }
+    private var shown: [PartySummary] {
+        filter.apply(parties).on(when)
+            .filter { PartyAge.fits($0.minAge, under18: under18) }
+            .sorted { $0.eventDate < $1.eventDate }
+    }
     private var venues: [ExploreVenue] { ExploreVenue.group(shown) }
     @Environment(PartyFeed.self) private var feed
 
@@ -134,13 +141,22 @@ struct ExploreView: View {
 
     private var status: some View {
         VStack(spacing: 0) {
-            PartyFilterBar(filter: $filter, day: $day)
+            PartyFilterBar(filter: $filter, when: $when)
             if isLoading && parties.isEmpty {
                 EmptyView()
             } else if !loadFailed && parties.isEmpty {
                 hint("Gerade keine Partys in Leipzig")
             } else if !loadFailed && shown.isEmpty {
-                hint(filter.isActive ? "Keine Party passt zu deinem Filter" : "An diesem Tag gibt es keine Party")
+                hint(filter.isActive ? "Keine Party passt zu deinem Filter" : "\(when?.emptyText ?? "Gerade gibt es keine Party")\(under18 ? " für unter 18" : "")")
+                Button("Alle Partys zeigen") {
+                    filter = PartyFilter()
+                    when = nil
+                    under18 = false
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .padding(.top, 8)
             }
             if loadFailed {
                 Button("Partys konnten nicht geladen werden. Nochmal versuchen") {
@@ -151,6 +167,8 @@ struct ExploreView: View {
                 .padding(.top, 8)
             }
         }
+        // Wächst nur bis zur Grenze der Filterleiste, sonst sind die Hinweise abgeschnitten.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         // Hinweise unter der Filterleiste blenden ein und aus statt zu springen.
         .motion(value: isLoading)
         .motion(value: loadFailed)
@@ -175,7 +193,9 @@ struct ExploreView: View {
         selected = nil
         openVenue = nil
         filter = PartyFilter()
-        day = nil
+        when = nil
+        // Sonst wäre eine Party ab 18 gleich wieder ausgeblendet.
+        if let party = parties.first(where: { $0.id == request.partyID }), !PartyAge.fits(party.minAge, under18: under18) { under18 = false }
         let tight = MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.016)
         span = tight
         withAnimation(.smooth(duration: 0.8)) {
@@ -208,8 +228,8 @@ struct ExploreView: View {
         isLoading = true
         defer { isLoading = false }
         // Beides gleichzeitig statt nacheinander.
-        async let explore: [PartySummary] = supabase.rpc("get_explore_parties").execute().value
-        async let savedList = try? SavedParties.list()
+        async let explore = PublicParties.explore()
+        async let savedList: [PartySummary]? = PublicParties.isSignedOut ? nil : try? SavedParties.list()
         do {
             let loaded = try await explore
             parties = loaded
@@ -225,6 +245,11 @@ struct ExploreView: View {
     }
 
     private func toggleSave(_ party: PartySummary) async {
+        if let auth, auth.isGuest {
+            auth.openedAsGuest.insert(party.id)
+            auth.askLogin(for: .party(party.id), wish: .save(party.id))
+            return
+        }
         let wasSaved = saved.contains(party.id)
         withAnimation(.snappy) {
             if wasSaved { saved.remove(party.id) } else { saved.insert(party.id) }

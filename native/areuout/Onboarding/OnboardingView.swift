@@ -30,7 +30,7 @@ struct OnboardingView: View {
                 SheetTitle(
                     text: step == .name ? "Wie heißt du?" : "Und jetzt dein Profilbild?",
                     subtitle: step == .name
-                        ? "So sehen dich deine Freunde, wenn du zu einer Party zusagst."
+                        ? "So erkennen dich deine Freunde, der Vorname reicht. Name und Bild sehen alle, die angemeldet sind."
                         : "Ein Foto oder nur deine Farbe. Geht auch später."
                 )
                 .padding(.bottom, 12)
@@ -70,7 +70,7 @@ struct OnboardingView: View {
 
     private var nameStep: some View {
         Group {
-            TextField("Vor- und Nachname", text: $fullName)
+            TextField("Dein Name", text: $fullName)
                 .multilineTextAlignment(.center)
                 .textContentType(.name)
                 .submitLabel(.continue)

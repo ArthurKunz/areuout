@@ -10,6 +10,8 @@ struct PartyDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ProfileStore.self) private var profile
+    /// Fehlt in den Simulator-Vorschauen.
+    @Environment(AuthModel.self) private var auth: AuthModel?
 
     /// Wird nach Löschen oder Antwort-Löschen gerufen, damit Karte und Listen neu laden.
     var onChange: () -> Void = {}
@@ -19,9 +21,11 @@ struct PartyDetailView: View {
     @State private var askReset = false
     @State private var askReport = false
     @State private var showNewLink = false
+    @State private var showStory = false
     @State private var notice: (title: String, message: String)?
     @State private var errorMessage: String?
     @State private var askCalendar = false
+    @State private var showBringFriends = false
     @State private var calendarDenied = false
     @State private var askBlockHost = false
     @State private var askWithdraw = false
@@ -95,7 +99,10 @@ struct PartyDetailView: View {
                     description: Text("Sie wurde abgesagt oder gelöscht.")
                 )
             } else if model.loadFailed {
-                LoadFailedView(message: "Diese Party konnte nicht geladen werden.") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
+                LoadFailedView(message: "Diese Party konnte nicht geladen werden.") {
+                    await model.load(userID: profile.userID, isAdmin: profile.isAdmin)
+                    fulfilWish()
+                }
             } else {
                 PageLoader()
             }
@@ -131,8 +138,14 @@ struct PartyDetailView: View {
         .sensoryFeedback(.selection, trigger: model.myStatus)
         // Neu laden, sobald das eigene Profil da ist: über eine Mitteilung startet die Party,
         // bevor die App weiß, wer eingeloggt ist, und ohne das fehlen Host-Teile wie `Anfragen`.
-        .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) }
+        .task(id: "\(profile.userID?.uuidString ?? "")\(profile.isAdmin)") {
+            await model.load(userID: profile.userID, isAdmin: profile.isAdmin)
+            fulfilWish()
+        }
         .task { isSaved = await loadIsSaved() }
+        .onChange(of: model.needsLogin) { _, needsLogin in
+            if needsLogin { auth?.askLogin(for: .party(model.partyID)) }
+        }
         .profileSheet(user: $shownProfile)
         .task(id: model.partyID) { await FriendsGoing.shared.refresh(model.partyID) }
         .sheet(isPresented: $showFriends) {
@@ -141,7 +154,12 @@ struct PartyDetailView: View {
         }
         // Und jedes Mal, wenn die App wieder nach vorne kommt (etwa über eine neue Mitteilung).
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.load(userID: profile.userID, isAdmin: profile.isAdmin) } }
+            if phase == .active {
+                Task {
+                    await model.load(userID: profile.userID, isAdmin: profile.isAdmin)
+                    fulfilWish()
+                }
+            }
         }
     }
 
@@ -172,6 +190,16 @@ struct PartyDetailView: View {
         // Sheets wachsen aus dem, was sie öffnet: ⋯-Knopf, Teilnehmer-Karte, Umfrage.
         .sheet(isPresented: $showNewLink) {
             NewLinkSheet(url: model.inviteURL).zoomDestination("menu", in: zoom)
+        }
+        .sheet(isPresented: $showStory) {
+            if let detail = model.detail, detail.isPublic {
+                StoryShareSheet(detail: detail, hero: hero, url: DeepLinkRouter.guestURL(for: model.partyID))
+            }
+        }
+        .sheet(isPresented: $showBringFriends, onDismiss: { PushManager.shared.ask() }) {
+            if let detail = model.detail {
+                BringFriendsSheet(detail: detail, url: DeepLinkRouter.guestURL(for: model.partyID)) { Task { await addToCalendar() } }
+            }
         }
         .sheet(isPresented: $showGuests) {
             GuestListSheet(partyID: model.partyID, maxGuests: model.detail?.maxGuests, isHost: role == .host) {
@@ -286,27 +314,31 @@ struct PartyDetailView: View {
         // Die Glas-Knöpfe wachsen wie Apples eigene Leisten nur bis zu einer Grenze mit.
         .overlay(alignment: .top) { topBar(detail).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isPublicGuest, !model.isCancelled {
-                PublicPartyBar(
-                    hasTickets: ticketURL != nil,
-                    status: model.myStatus,
-                    isFull: model.isFull,
-                    waitlistPosition: model.waitlistPosition,
-                    isBusy: isAnswering,
-                    openTickets: { if let url = ticketURL { TicketBrowser.open(url, onClose: askForTicket) } },
-                    toggleGoing: { Task { await toggleGoing() } }
-                )
-            } else if showsJoinBar {
-                JoinBar(
-                    isRequested: model.isRequested,
-                    isFull: model.isFull,
-                    isBusy: isAnswering,
-                    request: { Task { await requestToJoin() } },
-                    withdraw: { askWithdraw = true },
-                    isSaved: isSaved,
-                    toggleSave: { Task { await toggleSave() } }
-                )
+            Group {
+                if isPublicGuest, !model.isCancelled {
+                    PublicPartyBar(
+                        hasTickets: ticketURL != nil,
+                        status: model.myStatus,
+                        isFull: model.isFull,
+                        waitlistPosition: model.waitlistPosition,
+                        isBusy: isAnswering,
+                        openTickets: { if let url = ticketURL { TicketBrowser.open(url, onClose: askForTicket) } },
+                        toggleGoing: { Task { await toggleGoing() } }
+                    )
+                } else if showsJoinBar {
+                    JoinBar(
+                        isRequested: model.isRequested,
+                        isFull: model.isFull,
+                        isBusy: isAnswering,
+                        request: { Task { await requestToJoin() } },
+                        withdraw: { askWithdraw = true },
+                        isSaved: isSaved,
+                        toggleSave: { Task { await toggleSave() } }
+                    )
+                }
             }
+            // Wie der Inhalt: auf dunklem Partybild auch im hellen Modus ein heller Knopf.
+            .environment(\.colorScheme, hero.color == nil ? colorScheme : .dark)
         }
         .disabled(isBusy)
     }
@@ -338,7 +370,15 @@ struct PartyDetailView: View {
                 .accessibilityLabel(isSaved ? "Gemerkt, nicht mehr merken" : "Merken")
             }
             if let url = shareURL {
-                ShareLink(item: url) { GlassActionLabel(icon: "square.and.arrow.up", title: "Teilen") }
+                Menu {
+                    ShareLink(item: url, message: model.detail.map { PartyShare.message($0, isHost: false) }) {
+                        Label("Link teilen", systemImage: "link")
+                    }
+                    .countsShare()
+                    if !model.isCancelled { storyButton }
+                } label: {
+                    GlassActionLabel(icon: "square.and.arrow.up", title: "Teilen")
+                }
             }
         }
         .buttonStyle(.plain)
@@ -425,6 +465,7 @@ struct PartyDetailView: View {
         }
         switch role {
         case .host:
+            if !isPublicGuest, !model.isCancelled, model.detail?.isPublic == true { storyButton }
             if !model.isAgentEvent {
                 Button("Link-reset", systemImage: "link") { askReset = true }
             }
@@ -440,6 +481,10 @@ struct PartyDetailView: View {
             Button("Party melden", systemImage: "exclamationmark.bubble") { askReport = true }
             blockHostButton
         }
+    }
+
+    private var storyButton: some View {
+        Button("Bild für die Story", systemImage: "photo") { showStory = true }
     }
 
     /// Nicht bei Agent-Partys: deren Host ist das Systemkonto areuout.
@@ -533,7 +578,7 @@ struct PartyDetailView: View {
     }
 
     private func placeLine(_ detail: PartyDetail) -> String? {
-        if detail.isExact, let location = detail.location { return location }
+        if detail.isExact, let location = detail.location { return location.replacing(", Germany", with: "") }
         return detail.lat == nil ? nil : "Adresse nach Zusage"
     }
 
@@ -570,9 +615,10 @@ struct PartyDetailView: View {
                         .buttonStyle(.plain)
                     }
                     if let url = shareURL {
-                        ShareLink(item: url) {
+                        ShareLink(item: url, message: PartyShare.message(detail, isHost: true)) {
                             GlassActionLabel(icon: "person.crop.circle.badge.plus", title: "Gäste einladen")
                         }
+                        .countsShare()
                         .buttonStyle(.plain)
                     }
                 }
@@ -779,6 +825,7 @@ struct PartyDetailView: View {
         #if DEBUG
         if model.isSample { return false }
         #endif
+        if auth?.isGuest == true { return false }
         return await SavedParties.isSaved(model.partyID)
     }
 
@@ -844,6 +891,7 @@ struct PartyDetailView: View {
 
     /// Nach dem Schließen der Tickets einmal pro Party fragen, außer man ist schon dabei.
     private func askForTicket() {
+        guard auth?.isGuest != true else { return }
         guard model.myStatus != .going, !model.isFull, !TicketQuestion.wasAsked(model.partyID) else { return }
         TicketQuestion.markAsked(model.partyID)
         askTicket = true
@@ -851,6 +899,7 @@ struct PartyDetailView: View {
 
     /// „Ich bin dabei“ an oder aus. Eine Selbstauskunft, unabhängig vom Ticket.
     private func toggleGoing() async {
+        if needsAccount(.going(model.partyID)) { return }
         if model.myStatus == .going || model.myStatus == .waitlisted {
             guard let userID = profile.userID else { return }
             isAnswering = true
@@ -866,6 +915,32 @@ struct PartyDetailView: View {
         }
     }
 
+    /// Ohne Konto: zur Anmeldung, danach geht genau diese Party wieder auf.
+    private func needsAccount(_ wish: AuthModel.Wish? = nil) -> Bool {
+        guard let auth, auth.isGuest else { return false }
+        auth.openedAsGuest.insert(model.partyID)
+        // Sofort schließen: sonst steht die Seite noch, bis die App dahinter fertig gewechselt hat.
+        dismiss()
+        auth.askLogin(for: .party(model.partyID), wish: wish)
+        return true
+    }
+
+    /// Nach dem Anmelden: das Antippen von vorhin zählt, niemand muss es zweimal tun. Nur wenn noch
+    /// nichts eingetragen ist, denn wer schon ein Konto hatte, kann längst zugesagt haben.
+    private func fulfilWish() {
+        guard let auth, !auth.isGuest, profile.userID != nil, model.detail != nil, let wish = auth.wish else { return }
+        guard wish == .going(model.partyID) || wish == .save(model.partyID) else { return }
+        auth.wish = nil
+        Task {
+            if case .going = wish {
+                if model.myStatus == nil { await toggleGoing() }
+            } else {
+                isSaved = await loadIsSaved()
+                if isSaved == false { await toggleSave() }
+            }
+        }
+    }
+
     private func answer(_ status: RSVPStatus, offersCalendar: Bool = true) async {
         guard let userID = profile.userID else { return }
         isAnswering = true
@@ -873,11 +948,19 @@ struct PartyDetailView: View {
         do {
             try await Participation.setStatus(status, party: model.partyID, user: userID)
             // Wie die Web-App: nach zugesagt oder vielleicht einmal um Mitteilungen bitten.
-            if status != .notGoing { PushManager.shared.ask() }
+            // Kommt gleich `Wer kommt mit?`, fragt iOS erst danach: sonst verdeckt es das Sheet.
+            let bringsFriends = status == .going && model.detail?.isPublic == true && !PartyCalendar.wasOffered(model.partyID)
+            if status != .notGoing, !bringsFriends { PushManager.shared.ask() }
             await reload()
-            if offersCalendar, status == .going, !PartyCalendar.wasOffered(model.partyID) {
-                PartyCalendar.markOffered(model.partyID)
-                askCalendar = true
+            if bringsFriends, model.myStatus != .going { PushManager.shared.ask() }
+            if status == .going, model.myStatus == .going, !PartyCalendar.wasOffered(model.partyID) {
+                if model.detail?.isPublic == true {
+                    PartyCalendar.markOffered(model.partyID)
+                    showBringFriends = true
+                } else if offersCalendar {
+                    PartyCalendar.markOffered(model.partyID)
+                    askCalendar = true
+                }
             }
         } catch {
             errorMessage = Participation.rsvpErrorText(error)
@@ -898,6 +981,7 @@ struct PartyDetailView: View {
     }
 
     private func toggleSave() async {
+        if needsAccount(.save(model.partyID)) { return }
         guard let current = isSaved else { return }
         isSaved = !current
         do {
@@ -975,6 +1059,7 @@ struct PartyDetailView: View {
     }
 
     private func report(_ reason: PartyDetailModel.ReportReason) async {
+        if needsAccount() { return }
         do {
             try await model.report(reason)
             notice = ("Danke für deine Meldung", "Wir sehen sie uns innerhalb von 24 Stunden an. Die gemeldete Person erfährt nicht, dass die Meldung von dir kommt.")
