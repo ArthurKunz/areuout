@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
         title: 'Eine private Party auf areuout',
         description: 'Öffne den Link mit der areuout-App.',
         image: party.background_url,
+        appPath: `/p/${id}`,
       })
     }
 
@@ -41,6 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
       title: party.title,
       description: about ? `${partyWhen(party.event_date)} · ${about.slice(0, 160)}` : partyWhen(party.event_date),
       image: party.background_url,
+      appPath: `/p/${id}`,
     })
   } catch {
     return FALLBACK

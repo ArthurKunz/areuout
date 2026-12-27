@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { siteUrl } from '@/lib/site'
 
 // Bausteine für die Link-Vorschau in WhatsApp, iMessage und Co. (Open Graph).
 //
@@ -14,13 +15,16 @@ type Preview = {
   image?: string | null
   // Ein Profilbild ist quadratisch: als großes Bild wäre es abgeschnitten.
   smallImage?: boolean
+  // Der geteilte Link: das App-Banner in Safari öffnet nach dem Laden genau ihn in der App.
+  appPath?: string
 }
 
-export function preview({ title, description, image, smallImage }: Preview): Metadata {
+export function preview({ title, description, image, smallImage, appPath }: Preview): Metadata {
   const images = image ? [{ url: image }] : [DEFAULT_OG_IMAGE]
   return {
     title,
     description,
+    ...(appPath ? { itunes: { appId: '6830150673', appArgument: `${siteUrl()}${appPath}` } } : {}),
     openGraph: {
       title,
       description,

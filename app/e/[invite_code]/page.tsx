@@ -41,6 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
       title: party.title,
       description: about ? `${partyWhen(party.event_date)} · ${about.slice(0, 160)}` : partyWhen(party.event_date),
       image: party.background_url,
+      appPath: `/e/${invite_code}`,
     })
   } catch {
     return {}
