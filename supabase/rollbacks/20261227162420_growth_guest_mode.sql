@@ -1,4 +1,4 @@
--- Rollback für 20261225220000_growth_guest_mode. Löscht alle Tageszahlen.
+-- Rollback für 20261227162420_growth_guest_mode. Löscht alle Tageszahlen.
 drop function public.get_growth_stats();
 drop function public.count_event(text);
 drop table private.daily_counts;

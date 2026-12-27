@@ -1,4 +1,4 @@
--- Rollback für supabase/migrations/20261227120000_push_the_host_about_answers.sql
+-- Rollback für supabase/migrations/20261227162613_push_the_host_about_answers.sql
 select cron.unschedule('host-pushes');
 drop trigger if exists rsvps_note_new_answer_insert on public.rsvps;
 drop trigger if exists rsvps_note_new_answer_update on public.rsvps;

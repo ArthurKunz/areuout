@@ -8,7 +8,7 @@
 -- nicht für Partys, die areuout listet. Höchstens einmal in 24 Stunden pro Gastgeber, sonst
 -- ließe sich mit Erstellen und Löschen beliebig oft pushen.
 --
--- Rollback: supabase/rollbacks/20261225233000_push_new_party_to_friends.sql
+-- Rollback: supabase/rollbacks/20261227162611_push_new_party_to_friends.sql
 
 -- Wann zuletzt Freunde von einer neuen Party dieser Person erfahren haben. Nur intern.
 create table private.new_party_pushes (

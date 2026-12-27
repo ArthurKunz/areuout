@@ -574,7 +574,7 @@ Rollback: `supabase/rollbacks/20261218115754_party_extras_for_private.sql` (die 
 
 | Datei | Was sie ändert | Wie angewendet | Version |
 |---|---|---|---|
-| `20261225220000_growth_guest_mode.sql` | `get_public_parties`/`get_public_party` geben Partys, die areuout listet, ohne Konto heraus. `count_event` zählt pro Tag ohne Kennung, `get_growth_stats` nur für Admins. | **noch nicht angewendet**, lokal getestet am 26.12.2026 | geplant |
+| `20261227162420_growth_guest_mode.sql` | `get_public_parties`/`get_public_party` geben Partys, die areuout listet, ohne Konto heraus. `count_event` zählt pro Tag ohne Kennung, `get_growth_stats` nur für Admins. | `apply_migration`, am 27.12.2026 (lokal getestet am 26.12.2026) | echt |
 
 - Private Partys und öffentliche Partys von Nutzern bleiben ohne Konto unsichtbar.
 - Erst die Migration, dann die App veröffentlichen. Ohne sie zeigt die App ohne Konto wie bisher die Startseite.
@@ -585,7 +585,7 @@ Rollback: gleichnamige Datei in `supabase/rollbacks/`.
 
 | Datei | Was sie ändert | Wie angewendet | Version |
 |---|---|---|---|
-| `20261225233000_push_new_party_to_friends.sql` | Bestätigte Freunde bekommen `Lena hat eine Party erstellt`, darüber der Titel der Party. Höchstens einmal in 24 Stunden pro Gastgeber (`private.new_party_pushes`), nicht für Partys, die areuout listet | noch nicht angewendet | – |
+| `20261227162611_push_new_party_to_friends.sql` | Bestätigte Freunde bekommen `Lena hat eine Party erstellt`, darüber der Titel der Party. Höchstens einmal in 24 Stunden pro Gastgeber (`private.new_party_pushes`), nicht für Partys, die areuout listet | `apply_migration`, am 27.12.2026 | echt |
 
 - Der einzige Push mit einem Namen auf dem Sperrbildschirm (Arthurs Entscheidung, 25.12.2026).
 - Der Datenschutztext muss mit der Migration zusammen live gehen.
@@ -596,7 +596,7 @@ Rollback: gleichnamige Datei in `supabase/rollbacks/`.
 
 | Datei | Was sie ändert | Wie angewendet | Version |
 |---|---|---|---|
-| `20261227120000_push_the_host_about_answers.sql` | `3 neue Zusagen` gebündelt, höchstens eine Mitteilung pro Stunde und Party; `2 Anfragen warten auf deine Antwort` nach 24 Stunden, kurz vor der Party nach 3. Job `host-pushes` alle 10 Minuten von 7 bis 20 Uhr UTC | noch nicht angewendet | – |
+| `20261227162613_push_the_host_about_answers.sql` | `3 neue Zusagen` gebündelt, höchstens eine Mitteilung pro Stunde und Party; `2 Anfragen warten auf deine Antwort` nach 24 Stunden, kurz vor der Party nach 3. Job `host-pushes` alle 10 Minuten von 7 bis 20 Uhr UTC | `apply_migration`, am 27.12.2026 | echt |
 
 - Beide ohne Namen. Beim ersten Lauf erinnert der Job auch an Anfragen, die schon länger offen sind.
 - Der Datenschutztext muss mit der Migration zusammen live gehen.

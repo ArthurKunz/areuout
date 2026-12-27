@@ -7,7 +7,7 @@
 -- Der Job läuft nur von 7 bis 20 Uhr UTC, damit nachts nichts klingelt; Zusagen aus der
 -- Nacht kommen gesammelt am Morgen.
 --
--- Rollback: supabase/rollbacks/20261227120000_push_the_host_about_answers.sql
+-- Rollback: supabase/rollbacks/20261227162613_push_the_host_about_answers.sql
 
 -- Wer wann zugesagt hat und ob der Host davon schon weiß. Nur intern.
 create table private.host_answer_pushes (

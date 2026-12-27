@@ -148,10 +148,10 @@ import type { LegalDocument, LegalSection } from './types'
 // Freundschaftsanfrage (an die gefragte Person, höchstens eine pro Person und 24 h,
 // private.friend_request_pushes) und bei angenommener Anfrage (an die fragende Person, mit der
 // Kennung des neuen Freundes). Titel fest „areuout“, kein Name. Ablehnen pusht nicht.
-// Nachtrag 2026-12-25 (20261225233000_push_new_party_to_friends): Mitteilung an Freunde bei
+// Nachtrag 2026-12-25 (20261227162611_push_new_party_to_friends): Mitteilung an Freunde bei
 // einer neuen Party, als einzige mit Vornamen, höchstens eine pro Gastgeber und 24 h
 // (private.new_party_pushes).
-// Nachtrag 2026-12-27 (20261227120000_push_the_host_about_answers): Mitteilungen an den Host
+// Nachtrag 2026-12-27 (20261227162613_push_the_host_about_answers): Mitteilungen an den Host
 // über neue Zusagen (gebündelt) und lange offene Anfragen, ohne Namen
 // (private.host_answer_pushes, private.host_request_reminders).
 //
