@@ -54,9 +54,12 @@ final class PartyDraft: Identifiable {
         var url: String?
     }
 
+    /// Titelbilder zur Wahl; sie liegen auf der Website, die Datenbank erlaubt genau diese Pfade.
+    static let presetPictures = (1...8).map { "/backgrounds/bg-\($0).jpg" }
+
     // Pflicht
     var picture: UIImage?
-    /// Beim Bearbeiten: das bestehende Bild, solange kein neues gewählt ist.
+    /// Eine Vorlage oder beim Bearbeiten das bestehende Bild; ein eigenes in `picture` geht vor.
     var currentPictureURL: String?
     var title = ""
     var isPrivate = true
@@ -257,10 +260,15 @@ enum PartySaver {
     /// create_party-Transaktion; scheitert sie, fliegt das Bild wieder raus.
     static func create(_ draft: PartyDraft, userID: UUID) async throws -> UUID {
         let partyID = UUID()
-        guard let picture = draft.picture else { throw AuthFailure("Wähl ein Bild für deine Party.") }
-        let path = folder(userID: userID, partyID: partyID) + "/background-\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
         do {
-            let url = try await upload(picture, path: path)
+            let url: String
+            if let picture = draft.picture {
+                url = try await upload(picture, path: folder(userID: userID, partyID: partyID) + "/background-\(Int(Date().timeIntervalSince1970 * 1000)).jpg")
+            } else if let preset = draft.currentPictureURL {
+                url = preset
+            } else {
+                throw AuthFailure("Wähl ein Bild für deine Party.")
+            }
             let (more, _) = try await uploadMorePictures(draft, folder: folder(userID: userID, partyID: partyID))
             try await supabase.rpc("create_party", params: PartyParams(draft: draft, partyID: partyID, backgroundURL: url, moreImageURLs: more, inviteCode: makeInviteCode(), isUpdate: false)).execute()
         } catch {
@@ -272,8 +280,9 @@ enum PartySaver {
 
     /// Party ändern, wie saveEdit der Web-App: neues Bild unter neuem Namen, dann
     /// update_party, danach das alte eigene Bild löschen.
+    /// `previousPicture`: das Titelbild vor dem Bearbeiten.
     /// `previousMore`: die weiteren Bilder vor dem Bearbeiten; was davon fehlt, wird gelöscht.
-    static func update(_ draft: PartyDraft, partyID: UUID, userID: UUID, previousMore: [String]) async throws {
+    static func update(_ draft: PartyDraft, partyID: UUID, userID: UUID, previousPicture: String?, previousMore: [String]) async throws {
         var backgroundURL = draft.currentPictureURL ?? ""
         var uploaded: [String] = []
         var more: [String] = []
@@ -291,7 +300,7 @@ enum PartySaver {
             for url in uploaded { await removeFile(publicURL: url) }
             throw error
         }
-        if draft.picture != nil, let old = draft.currentPictureURL { await removeFile(publicURL: old) }
+        if let old = previousPicture, old != backgroundURL { await removeFile(publicURL: old) }
         for url in previousMore where !more.contains(url) { await removeFile(publicURL: url) }
     }
 
