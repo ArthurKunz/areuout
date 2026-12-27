@@ -363,6 +363,6 @@ const SECTIONS: LegalSection[] = [
 
 export const DATENSCHUTZ: LegalDocument = {
   title: 'Datenschutz',
-  updated: '8. Dezember 2026',
+  updated: '27. Dezember 2026',
   sections: SECTIONS,
 }
