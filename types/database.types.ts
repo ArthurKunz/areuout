@@ -566,6 +566,7 @@ export type Database = {
         Returns: boolean
       }
       can_rsvp_to_event: { Args: { p_event_id: string }; Returns: boolean }
+      count_event: { Args: { p_name: string }; Returns: undefined }
       create_party: {
         Args: {
           p_background_url: string
@@ -732,6 +733,20 @@ export type Database = {
           lng: number
           my_status: string
           title: string
+        }[]
+      }
+      get_growth_stats: {
+        Args: never
+        Returns: {
+          accounts: number
+          activated: number
+          guest_parties: number
+          guest_starts: number
+          logins_shown: number
+          profiles: number
+          returned: number
+          shares: number
+          week: string
         }[]
       }
       get_host_info_for_events: {
@@ -951,6 +966,33 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_public_parties: {
+        Args: never
+        Returns: {
+          background_url: string
+          category: string
+          category_other: string
+          ends_at: string
+          event_date: string
+          host_avatar_color: string
+          host_avatar_url: string
+          host_firstname: string
+          host_id: string
+          host_lastname: string
+          id: string
+          is_all_day: boolean
+          is_exact: boolean
+          is_public: boolean
+          lat: number
+          lng: number
+          min_age: number
+          my_status: string
+          organizer_name: string
+          price: number
+          title: string
+        }[]
+      }
+      get_public_party: { Args: { p_event_id: string }; Returns: Json }
       get_rsvp_counts_by_status: {
         Args: { p_event_id: string }
         Returns: {
