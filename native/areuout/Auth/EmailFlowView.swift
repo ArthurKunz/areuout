@@ -74,10 +74,10 @@ struct EmailFlowView: View {
 
     private func title(_ step: Step) -> String {
         switch step {
-        case .email: "Log in oder sign up"
-        case .password: "Gib dein Password ein"
+        case .email: "Anmelden mit E-Mail"
+        case .password: "Gib dein Passwort ein"
         case .code: "Schau in dein Postfach"
-        case .newPassword: "Erstelle dein Password"
+        case .newPassword: "Wähle ein Passwort"
         }
     }
 
@@ -85,7 +85,7 @@ struct EmailFlowView: View {
         switch step {
         case .email: "Hast du schon ein Konto, kommt dein Passwort. Sonst schicken wir dir einen Code."
         case .password: "Schön, dass du wieder da bist."
-        case .code: "Wir haben dir einen \(codeLength)-stelligen Code an \(trimmedEmail) geschickt."
+        case .code: "Wir haben dir einen \(codeLength)-stelligen Code an \(trimmedEmail) geschickt. Nichts da? Schau auch im Spam-Ordner nach."
         case .newPassword: "Damit meldest du dich ab jetzt mit deiner E-Mail an."
         }
     }
@@ -95,7 +95,7 @@ struct EmailFlowView: View {
         switch step {
         case .email:
             // .username statt .emailAddress: so ordnet die Passwörter-App die E-Mail dem Passwort zu.
-            TextField("Email", text: $email)
+            TextField("E-Mail", text: $email)
                 .multilineTextAlignment(.center)
                 .textContentType(.username)
                 .keyboardType(.emailAddress)
@@ -109,7 +109,7 @@ struct EmailFlowView: View {
 
         case .password:
             UsernameField(email: trimmedEmail)
-            PasswordField(placeholder: "Password", text: $password, focus: $focused, focusValue: .password, onSubmit: submitPassword)
+            PasswordField(placeholder: "Passwort", text: $password, focus: $focused, focusValue: .password, onSubmit: submitPassword)
             PrimaryButton(title: "Weiter", isLoading: isBusy, isEnabled: !password.isEmpty, action: submitPassword)
             Button("Passwort vergessen?", action: sendReset)
                 .font(.subheadline)
@@ -124,14 +124,14 @@ struct EmailFlowView: View {
                     if digits.count == codeLength { submitCode() }
                 }
             PrimaryButton(title: "Weiter", isLoading: isBusy, isEnabled: code.count == codeLength, action: submitCode)
-            Button("Nichts angekommen? Erneut senden", action: resendCode)
+            Button("Code erneut senden", action: resendCode)
                 .font(.subheadline)
                 .tint(.primary)
                 .disabled(isBusy)
 
         case .newPassword:
             UsernameField(email: trimmedEmail)
-            PasswordField(placeholder: "Password", text: $newPassword, contentType: .newPassword, focus: $focused, focusValue: .newPassword, onSubmit: submitNewPassword)
+            PasswordField(placeholder: "Passwort", text: $newPassword, contentType: .newPassword, focus: $focused, focusValue: .newPassword, onSubmit: submitNewPassword)
             if let problem = PasswordRules.firstProblem(in: newPassword), !newPassword.isEmpty {
                 Text(problem)
                     .font(.footnote)

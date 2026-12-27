@@ -14,6 +14,48 @@ final class AuthModel {
     }
 
     private(set) var phase: Phase = .loading
+    /// Ohne Konto: es gibt Partys zum Umschauen. Sonst bleibt es bei der Startseite.
+    private(set) var canLookAround = false
+    /// Jemand ohne Konto wollte etwas, das eines braucht, oder hat sich gerade abgemeldet.
+    private(set) var wantsLogin = false
+    /// Was sich nach dem Anmelden (oder nach `Erst umschauen`) wieder öffnet.
+    private var afterLogin: DeepLinkRouter.Target?
+
+    /// Was jemand ohne Konto angetippt hat; passiert nach dem Anmelden von selbst.
+    enum Wish: Equatable { case going(UUID), save(UUID) }
+    var wish: Wish?
+
+    var isGuest: Bool { phase == .signedOut }
+    /// Der wartende Link, für die Startseite: `Du bist eingeladen`.
+    var loginTarget: DeepLinkRouter.Target? { afterLogin }
+
+    func askLogin(for target: DeepLinkRouter.Target? = nil, wish: Wish? = nil) {
+        afterLogin = target
+        self.wish = wish
+        wantsLogin = true
+        Growth.count(.loginShown)
+    }
+
+    /// `Erst umschauen`: zurück zu den Partys. Eine Party, von der man kam, geht wieder auf;
+    /// ein Einladungslink nicht, der führt ohne Konto nur wieder hierher.
+    func lookAround() {
+        DeepLinkRouter.shared.pending = nil
+        if case .party(let id) = afterLogin, openedAsGuest.contains(id) { DeepLinkRouter.shared.pending = .party(id) }
+        afterLogin = nil
+        wish = nil
+        wantsLogin = false
+    }
+
+    /// Partys, die ohne Konto wirklich zu sehen waren.
+    var openedAsGuest = Set<UUID>()
+
+    private func signedIn() {
+        // Ein Link, der inzwischen angetippt wurde, geht vor.
+        if let afterLogin, DeepLinkRouter.shared.pending == nil { DeepLinkRouter.shared.pending = afterLogin }
+        afterLogin = nil
+        wantsLogin = false
+        phase = .signedIn
+    }
     /// Name aus Apple oder Google, als Vorschlag im Onboarding.
     private(set) var suggestedName = ""
 
@@ -28,6 +70,8 @@ final class AuthModel {
     /// Onboarding fertig: Begrüßung vormerken, dann in die App.
     func finishOnboarding(firstname: String?) async {
         welcomeName = firstname ?? ""
+        // Der Hinweis auf die Änderungen vom Dezember ist für Konten, die es schon gab.
+        UserDefaults.standard.set(true, forKey: "notice.friendsAndProfiles.2026-12")
         await refresh()
         if phase != .signedIn { welcomeName = nil }
     }
@@ -47,24 +91,33 @@ final class AuthModel {
 
     func signOut() async {
         isSettingPassword = false
+        // Zuerst: sonst blitzt beim Abmelden kurz die Ansicht ohne Konto auf.
+        wantsLogin = true
         // Vorher, solange die Sitzung das Löschen des Tokens noch erlaubt.
         await PushManager.shared.forgetThisDevice()
         try? await supabase.auth.signOut()
         FeedCache.shared.clear()
         await PartyReminders.shared.clear()
         phase = .signedOut
+        canLookAround = await PublicParties.isAvailable()
     }
 
     private func update(for session: Session?) async {
         guard !isSettingPassword else { return }
         guard let session else {
+            if phase != .signedOut {
+                // Eine abgelaufene Sitzung führt zur Anmeldung, nicht still in die Ansicht ohne Konto.
+                if phase == .signedIn { wantsLogin = true }
+                canLookAround = await PublicParties.isAvailable()
+                if canLookAround, !wantsLogin { Growth.count(.guestStart) }
+            }
             phase = .signedOut
             return
         }
         // Tempo (2026-12-11): Hatte dieses Konto auf dem Gerät schon ein Profil, geht die App
         // sofort auf; die Prüfung unten läuft dahinter und korrigiert, falls nötig.
         let isKnown = Self.knownProfiles.contains(session.user.id.uuidString)
-        if isKnown { phase = .signedIn }
+        if isKnown { signedIn() }
         do {
             let rows: [ProfileID] = try await supabase
                 .from("profiles")
@@ -78,7 +131,7 @@ final class AuthModel {
                 phase = .onboarding
             } else {
                 Self.knownProfiles.insert(session.user.id.uuidString)
-                phase = .signedIn
+                signedIn()
             }
         } catch {
             // Bekanntes Konto ohne Netz: die App bleibt offen, die Seiten zeigen ihren letzten Stand.

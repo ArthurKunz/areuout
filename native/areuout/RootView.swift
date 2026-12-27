@@ -91,6 +91,12 @@ struct RootView: View {
                                      avatarColor: "#F27BA6", canSend: !readOnly)
             )
             .environment(ProfileStore.sample())
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGrowth") {
+            NavigationStack { GrowthView(sample: GrowthWeek.samples) }
+        } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewBringFriends") {
+            Color.appBackground.sheet(isPresented: .constant(true)) {
+                BringFriendsSheet(detail: PartyDetailModel.sample(variant: "public").detail!, url: AppConfig.websiteURL) {}
+            }
         } else if ProcessInfo.processInfo.arguments.contains("-uiPreviewGuests") {
             GuestListSheet(partyID: UUID(), maxGuests: 3, isHost: true, sample: GuestRow.samples())
                 .environment(ProfileStore.sample())
@@ -114,10 +120,12 @@ struct RootView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea()
                         .opacity(introShown ? 0 : 1)
+                case .signedOut where auth.canLookAround && !auth.wantsLogin:
+                    MainTabView(isGuest: true).id("guest")
                 case .signedOut, .onboarding:
                     WelcomeView()
                 case .signedIn:
-                    MainTabView()
+                    MainTabView().id("member")
                 case .failed(let message):
                     LoadFailedView(message: message) { await auth.refresh() }
                 }
@@ -146,7 +154,17 @@ struct RootView: View {
                 .zIndex(2)
             }
         }
+        .motion(value: auth.wantsLogin)
         .environment(auth)
+        #if DEBUG
+        // Ohne Associated Domains (Simulator): `-openLink https://www.areuout.com/e/<code>`.
+        .task {
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-openLink"), index + 1 < arguments.count, let url = URL(string: arguments[index + 1]) {
+                _ = DeepLinkRouter.shared.handle(url)
+            }
+        }
+        #endif
         .task { await auth.start() }
     }
 }

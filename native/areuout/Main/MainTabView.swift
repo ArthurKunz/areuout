@@ -25,7 +25,10 @@ struct MainTabView: View {
         }
     }
 
-    @State private var selection: TabID = .explore
+    /// Ohne Konto: umschauen geht, alles andere führt zur Anmeldung.
+    let isGuest: Bool
+    @State private var selection: TabID
+    @Environment(AuthModel.self) private var auth
     @State private var createdPartyID: UUID?
     @State private var linkedPartyID: UUID?
     @State private var linkMissing = false
@@ -44,6 +47,12 @@ struct MainTabView: View {
     @State private var contentShown = false
     @State private var barShown = false
     private var bottomBar = BottomBarState.shared
+
+    /// Neue sehen zuerst die Liste: Bild, Tag und Titel sagen auf einen Blick mehr als Pins.
+    init(isGuest: Bool = false) {
+        self.isGuest = isGuest
+        _selection = State(initialValue: isGuest ? .parties : .explore)
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -70,7 +79,7 @@ struct MainTabView: View {
         // Die Leiste liegt über den Tabs. Der Platz darunter kommt pro Tab über
         // `tabBarClearance()`, denn ein Inset am TabView erreicht die Listen nicht.
         .overlay(alignment: .bottom) {
-            BottomBar(selection: $selection, onCreated: created)
+            BottomBar(selection: $selection, onCreated: created, askLogin: isGuest ? { auth.askLogin() } : nil)
                 .offset(y: barShown && !bottomBar.hidden || reduceMotion ? 0 : 140)
                 .opacity(barShown && !bottomBar.hidden ? 1 : 0)
                 .allowsHitTesting(!bottomBar.hidden)
@@ -90,7 +99,7 @@ struct MainTabView: View {
         }
         .profileSheet(user: $linkedUserID)
         .directChat(thread: $linkedThreadID)
-        .profileNotice()
+        .modifier(MemberNotice(isGuest: isGuest))
         // Freunde gehen hin: nach einer Antwort oder Freundschaft neu, beim Abmelden weg.
         .onChange(of: feed.version) {
             FriendsGoing.shared.refreshAll()
@@ -122,6 +131,7 @@ struct MainTabView: View {
         .environment(profile)
         .environment(feed)
         .task {
+            guard !isGuest else { return }
             await profile.load()
             PushManager.shared.refresh()
         }
@@ -162,6 +172,13 @@ extension MainTabView {
     fileprivate func openLink() async {
         guard let target = links.pending else { return }
         links.pending = nil
+        // Ohne Konto gehen nur Partys und das Wochenende; ob die Party öffentlich ist, sagt ihr Detail.
+        if isGuest {
+            switch target {
+            case .party, .weekend: break
+            default: return auth.askLogin(for: target)
+            }
+        }
         switch target {
         case .party(let id):
             // Ist genau diese Party schon offen, lädt sie über scenePhase neu.
@@ -180,6 +197,11 @@ extension MainTabView {
             profile.showNews = true
         case .dm(let id):
             linkedThreadID = id
+        case .weekend:
+            createdPartyID = nil
+            linkedPartyID = nil
+            selection = .parties
+            feed.showsWeekend = true
         case .invite(let code):
             if let id = await DeepLinkRouter.resolveInvite(code) {
                 feed.changed()
@@ -188,6 +210,14 @@ extension MainTabView {
                 linkMissing = true
             }
         }
+    }
+}
+
+private struct MemberNotice: ViewModifier {
+    let isGuest: Bool
+
+    func body(content: Content) -> some View {
+        if isGuest { content } else { content.profileNotice() }
     }
 }
 
@@ -222,6 +252,8 @@ struct BottomBar: View {
 
     @Binding var selection: MainTabView.TabID
     let onCreated: (UUID) -> Void
+    /// Ohne Konto: Profil und Plus führen zur Anmeldung.
+    var askLogin: (() -> Void)?
     @State private var showCreate = false
     @Namespace private var zoom
     /// Die helle Kapsel unter dem gewählten Tab gleitet zum neuen Tab, statt zu springen.
@@ -240,7 +272,7 @@ struct BottomBar: View {
                 .motion(.spring(duration: 0.35, bounce: 0.15), value: selection)
                 .sensoryFeedback(.selection, trigger: selection)
 
-                Button { showCreate = true } label: {
+                Button { if let askLogin { askLogin() } else { showCreate = true } } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.primary)
@@ -268,7 +300,7 @@ struct BottomBar: View {
     private func tabButton(_ tab: MainTabView.TabID) -> some View {
         let isSelected = selection == tab
         return Button {
-            selection = tab
+            if let askLogin, tab == .profile { askLogin() } else { selection = tab }
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: tab.icon)

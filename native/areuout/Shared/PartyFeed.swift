@@ -5,6 +5,8 @@ import Observation
 @Observable
 final class PartyFeed {
     private(set) var version = 0
+    /// Von der Mitteilung am Donnerstag gesetzt: die Liste zeigt das Wochenende.
+    var showsWeekend = false
 
     func changed() { version += 1 }
 }

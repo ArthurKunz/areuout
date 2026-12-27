@@ -104,6 +104,9 @@ struct AdminView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink { GrowthView() } label: { Label("Wachstum", systemImage: "chart.line.uptrend.xyaxis") }
+                }
             }
         }
         .task { await load() }

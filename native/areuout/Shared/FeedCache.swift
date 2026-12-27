@@ -20,9 +20,12 @@ final class FeedCache {
 
     private init() {}
 
-    /// Leer ohne Anmeldung (auch in den Simulator-Vorschauen).
+    /// Ohne Konto liegt der Stand unter dieser festen Kennung.
+    private static let guest = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+    private var user: UUID { supabase.auth.currentUser?.id ?? Self.guest }
+
     var snapshot: Snapshot {
-        guard let user = supabase.auth.currentUser?.id else { return Snapshot() }
+        let user = user
         if loadedFor != user {
             current = Self.read(user) ?? Snapshot()
             loadedFor = user
@@ -31,7 +34,7 @@ final class FeedCache {
     }
 
     func update(_ change: (inout Snapshot) -> Void) {
-        guard let user = supabase.auth.currentUser?.id else { return }
+        let user = user
         _ = snapshot
         change(&current)
         let copy = current

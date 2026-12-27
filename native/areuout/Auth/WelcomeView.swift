@@ -6,6 +6,9 @@ import SwiftUI
 /// E-Mail. Apple und Google melden direkt an, egal ob das Konto neu ist oder nicht.
 struct WelcomeView: View {
     @Environment(AuthModel.self) private var auth
+    @Environment(DeepLinkRouter.self) private var links
+    /// Kam jemand über einen Einladungslink: die Party, um die es geht.
+    @State private var invitation: Invitation?
     @State private var showEmail = false
     @State private var errorMessage: String?
     @Environment(\.launchRevealed) private var revealed
@@ -18,8 +21,14 @@ struct WelcomeView: View {
             Color.appBackground.ignoresSafeArea()
 
             VStack(spacing: 12) {
-                WelcomeCollage(shown: shown)
-                    .frame(maxHeight: .infinity)
+                if let invitation {
+                    InvitationPicture(invitation: invitation)
+                        .frame(maxHeight: .infinity)
+                        .transition(.opacity)
+                } else {
+                    WelcomeCollage(shown: shown)
+                        .frame(maxHeight: .infinity)
+                }
 
                 VStack(spacing: 12) {
                     // Das Logo: Schriftzug, bei dem das o der Mond mit Funkeln ist.
@@ -29,7 +38,7 @@ struct WelcomeView: View {
                         .frame(height: 50)
                         .foregroundStyle(.primary)
                         .accessibilityLabel("areuout")
-                    Text("Partys in Leipzig. Sehen, wer hingeht, und dabei sein.")
+                    Text(headline)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -52,10 +61,23 @@ struct WelcomeView: View {
                         Task { await signInWithGoogle() }
                     }
 
-                    WelcomeButton(title: "Weiter mit Email", tint: .appSeparator, foreground: Color(.label)) {
+                    WelcomeButton(title: "Mit E-Mail fortfahren", tint: .appSeparator, foreground: Color(.label)) {
                         EmptyView()
                     } action: {
                         showEmail = true
+                    }
+
+                    // Bei den anderen Wegen, nicht oben bei der Collage: dort sah es aus wie eins
+                    // ihrer Schilder (Arthur 2026-12-25). Ohne Fläche, damit Anmelden vorne bleibt.
+                    if auth.canLookAround, auth.wantsLogin, auth.phase == .signedOut {
+                        Button { auth.lookAround() } label: {
+                            Text("Erst umschauen")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color(.label))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     Text(Self.consentText)
@@ -70,8 +92,15 @@ struct WelcomeView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 8)
         }
+        .task(id: inviteCode) {
+            guard let inviteCode else { return invitation = nil }
+            let found = await DeepLinkRouter.invitation(inviteCode)
+            withAnimation(.smooth) { invitation = found }
+        }
         .task(id: revealed) {
-            if revealed { shown = true }
+            guard revealed else { return }
+            await Self.untilUncovered()
+            shown = true
         }
         .sheet(isPresented: sheetBinding) {
             Group {
@@ -88,6 +117,34 @@ struct WelcomeView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+    }
+
+    /// Von der Party-Seite aus liegt diese beim Erscheinen noch darüber und schließt sich erst.
+    /// Ohne das Warten liefe der Aufbau dahinter ab und wäre schon vorbei.
+    private static func untilUncovered() async {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let root = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
+        // Höchstens 1,5 Sekunden: lieber ohne Aufbau als eine leere Seite.
+        for _ in 0..<75 {
+            guard let cover = root?.presentedViewController else { return }
+            // Sichtbar zu ist sie nach einer Viertelsekunde; iOS meldet das erst eine halbe später.
+            if cover.isBeingDismissed {
+                try? await Task.sleep(for: .milliseconds(250))
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private var inviteCode: String? {
+        for case .invite(let code) in [links.pending, auth.loginTarget] { return code }
+        return nil
+    }
+
+    private var headline: String {
+        if let invitation { return "Du bist eingeladen. Melde dich an und sag zu: \(invitation.title), \(PartyFormat.longDay(invitation.eventDate, allDay: false))." }
+        if case .party = auth.loginTarget { return "Kurz anmelden, dann geht es bei der Party weiter." }
+        return "Partys in Leipzig. Sehen, wer hingeht, und dabei sein."
     }
 
     /// Ein Sheet für beides: der E-Mail-Weg und danach das Onboarding. So muss kein Sheet
@@ -134,6 +191,25 @@ struct WelcomeView: View {
     private func show(_ error: Error) {
         let message = AuthService.message(for: error)
         if !message.isEmpty { errorMessage = message }
+    }
+}
+
+/// Statt der Collage: das Bild der Party, zu der man eingeladen ist.
+private struct InvitationPicture: View {
+    let invitation: Invitation
+
+    var body: some View {
+        RemoteImage(url: invitation.imageURL, size: .full) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Color.appPlaceholder
+        }
+        .frame(width: 230, height: 290)
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 4) }
+        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+        .rotationEffect(.degrees(-3))
+        .accessibilityHidden(true)
     }
 }
 

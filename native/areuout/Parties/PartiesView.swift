@@ -8,6 +8,10 @@ import SwiftUI
 struct PartiesView: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(PartyFeed.self) private var feed
+    /// Fehlt in den Simulator-Vorschauen.
+    @Environment(AuthModel.self) private var auth: AuthModel?
+    @AppStorage(PartyAge.key) private var under18 = false
+    private var isGuest: Bool { auth?.isGuest == true }
     let openProfile: () -> Void
     var openExplore: () -> Void = {}
     /// Nach dem Erstellen: die neue Party zeigt die Tab-Leiste.
@@ -52,16 +56,17 @@ struct PartiesView: View {
                     EmptyView()
                 } else if loadFailed && allParties.isEmpty {
                     LoadFailedView(message: "Die Partys konnten nicht geladen werden.") { await load() }
-                } else if isFiltering && openUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
+                } else if (isFiltering || under18 || isGuest) && openUpcoming.isEmpty && shownGoing.isEmpty && shownHosting.isEmpty {
                     ContentUnavailableView {
                         Label("Nichts gefunden", systemImage: "party.popper")
                     } description: {
-                        Text(filter.isActive ? "Keine Party passt zu deinem Filter." : "\(when?.emptyText ?? "Gerade gibt es keine Party").")
+                        Text(emptyText)
                     } actions: {
                         // Keine Sackgasse: unter der Woche ist `Heute` oft leer.
                         Button("Alle Partys zeigen") {
                             filter = PartyFilter()
                             when = nil
+                            under18 = false
                         }
                         .buttonStyle(.glassProminent)
                         .tint(Color.appPrimaryButton)
@@ -86,6 +91,13 @@ struct PartiesView: View {
         .background(Color.appBackground)
         .refreshable { await load() }
         .task(id: feed.version) { await load() }
+        .onChange(of: feed.showsWeekend, initial: true) { _, shows in
+            guard shows else { return }
+            feed.showsWeekend = false
+            selected = nil
+            filter = PartyFilter()
+            when = .weekend
+        }
         .onChange(of: MapFocus.shared.request) { _, request in
             guard request != nil else { return }
             selected = nil
@@ -148,16 +160,23 @@ struct PartiesView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Suchen")
-            Button(action: openProfile) {
-                AvatarView(
-                    url: profile.profile?.avatarURL,
-                    color: profile.profile?.avatarColor ?? "#C4C4C6",
-                    initials: profile.initials,
-                    size: 40
-                )
+            if isGuest {
+                Button("Anmelden") { auth?.askLogin() }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+            } else {
+                Button(action: openProfile) {
+                    AvatarView(
+                        url: profile.profile?.avatarURL,
+                        color: profile.profile?.avatarColor ?? "#C4C4C6",
+                        initials: profile.initials,
+                        size: 40
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profil")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Profil")
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -202,6 +221,8 @@ struct PartiesView: View {
             )
         }
 
+        if !isFiltering, WeekendNotice.shared.showsCard { WeekendNoticeCard() }
+
         // Mit Filter stehen alle Treffer schon oben, die Highlights wären doppelt.
         if !isFiltering, let highlights {
             HighlightsSection(month: highlights.month, parties: highlights.parties, open: open("Highlights"))
@@ -210,6 +231,12 @@ struct PartiesView: View {
         let categories = PartyCategory.all(from: openUpcoming)
         CategoriesSection(categories: categories) { openCategory = $0 }
 
+        // Ohne Konto gibt es weder Zusagen noch eigene Partys.
+        if !isGuest { mySections(open) }
+    }
+
+    @ViewBuilder
+    private func mySections(_ open: (String) -> (PartySummary) -> Void) -> some View {
         ZugesagtSection(
             parties: shownGoing.sorted { $0.eventDate < $1.eventDate },
             filtering: isFiltering,
@@ -227,7 +254,15 @@ struct PartiesView: View {
 
     // MARK: Daten
 
-    private var shownUpcoming: [PartySummary] { filter.apply(upcoming).on(when) }
+    private var shownUpcoming: [PartySummary] {
+        filter.apply(upcoming).on(when).filter { PartyAge.fits($0.minAge, under18: under18) }
+    }
+
+    private var emptyText: String {
+        if filter.isActive { return "Keine Party passt zu deinem Filter." }
+        return "\(when?.emptyText ?? "Gerade gibt es keine Party")\(under18 ? " für unter 18" : "")."
+    }
+
     /// Ohne vorbeie Partys. Ganztägige und mehrtägige bleiben bis zu ihrem Ende, wie auf der Karte.
     private var openUpcoming: [PartySummary] { shownUpcoming.filter { !$0.isOver } }
     /// Abgesagte Partys gehören nicht unter Going.
@@ -321,6 +356,11 @@ struct PartiesView: View {
 
     /// Stern unter Upcoming: sofort umschalten, dann speichern; bei Fehler zurück.
     private func toggleSave(_ party: PartySummary) async {
+        if isGuest {
+            auth?.openedAsGuest.insert(party.id)
+            auth?.askLogin(for: .party(party.id), wish: .save(party.id))
+            return
+        }
         let wasSaved = saved.contains(party.id)
         withAnimation(.snappy) {
             if wasSaved { saved.remove(party.id) } else { saved.insert(party.id) }
@@ -349,8 +389,20 @@ struct PartiesView: View {
         }
         isLoading = true
         defer { isLoading = false }
+        if isGuest {
+            do {
+                let list = try await PublicParties.explore()
+                upcoming = list
+                loadFailed = false
+                FeedCache.shared.update { $0.explore = list }
+                ImagePipeline.shared.prefetch(list.map(\.imageURL))
+            } catch {
+                loadFailed = true
+            }
+            return
+        }
         do {
-            async let explore: [PartySummary] = supabase.rpc("get_explore_parties").execute().value
+            async let explore = PublicParties.explore()
             async let mine: [PartySummary] = supabase.rpc("get_my_parties").execute().value
             async let hosted: [PartySummary] = supabase.rpc("get_hosting_parties").execute().value
             async let savedList = try? SavedParties.list()

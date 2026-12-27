@@ -781,7 +781,7 @@ struct PartySearchSheet: View {
                     ContentUnavailableView.search(text: query)
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Partys, Clubs, Personen")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: me.userID == nil ? "Partys, Clubs" : "Partys, Clubs, Personen")
             .task(id: trimmed) { await searchPeople() }
             .navigationTitle("Suchen")
             .navigationBarTitleDisplayMode(.inline)
@@ -796,6 +796,8 @@ struct PartySearchSheet: View {
 
     private func searchPeople() async {
         guard !trimmed.isEmpty else { people = []; return }
+        // Personen findet nur, wer angemeldet ist.
+        guard me.userID != nil else { return }
         #if DEBUG
         if me.isSample {
             // Wie die Datenbank: ein Buchstabe nur am Anfang von Vor- oder Nachname.

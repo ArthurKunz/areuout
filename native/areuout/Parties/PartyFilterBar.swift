@@ -42,6 +42,7 @@ struct PartyFilter: Equatable {
 struct PartyFilterBar: View {
     @Binding var filter: PartyFilter
     @Binding var when: PartyWhen?
+    @AppStorage(PartyAge.key) private var under18 = false
     @State private var showCalendar = false
     @State private var showPriceInput = false
     @State private var priceText = ""
@@ -54,13 +55,15 @@ struct PartyFilterBar: View {
             HStack(spacing: 8) {
                 quickChip("Heute", .today)
                 quickChip("Wochenende", .weekend)
+                under18Chip
                 dateChip
                 visibilityChip
                 categoryChip
                 priceChip
                 ageChip
-                if filter.isActive || when != nil {
+                if filter.isActive || when != nil || under18 {
                     Button {
+                        under18 = false
                         filter = PartyFilter()
                         when = nil
                     } label: {
@@ -115,6 +118,19 @@ struct PartyFilterBar: View {
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// Bleibt an, auch nach dem Schließen der App: das Alter ändert sich nicht jeden Abend.
+    private var under18Chip: some View {
+        Button {
+            under18.toggle()
+        } label: {
+            chipLabel(nil, "Unter 18", isActive: under18)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: under18)
+        .accessibilityAddTraits(under18 ? .isSelected : [])
+        .accessibilityHint("Blendet Partys ab 18 aus")
     }
 
     private var dateChip: some View {
