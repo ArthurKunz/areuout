@@ -130,13 +130,13 @@ struct ProfileView: View {
     private var tiles: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ProfileTile(title: "Dabei", subtitle: ProfileTile.count(going.count), icon: "ticket.fill",
-                        color: .green) { sheet = .going }
+                        color: .appTileIcon) { sheet = .going }
             ProfileTile(title: "Meine", subtitle: ProfileTile.count(hosting.count), icon: "crown.fill",
-                        color: .orange) { sheet = .hosting }
+                        color: .appTileIcon) { sheet = .hosting }
             ProfileTile(title: "Gemerkt", subtitle: ProfileTile.count(saved.count), icon: "star.fill",
-                        color: .yellow, iconColor: .black) { sheet = .saved }
+                        color: .appTileIcon) { sheet = .saved }
             ProfileTile(title: "Chats", subtitle: chatCount == 1 ? "1 Chat" : "\(chatCount) Chats",
-                        icon: "bubble.left.and.bubble.right.fill", color: .blue, badge: unread) { sheet = .chats }
+                        icon: "bubble.left.and.bubble.right.fill", color: .appTileIcon, badge: unread) { sheet = .chats }
         }
         .padding(.horizontal, 16)
     }
@@ -223,7 +223,7 @@ struct ProfileView: View {
         HStack {
             Button { sheet = .news } label: {
                 headerIcon("bell")
-                    // Roter Kreis mit der Zahl offener Anfragen (Arthur 2026-12-08); bei 0 unsichtbar.
+                    // Pinker Kreis mit der Zahl offener Anfragen (Arthur 2026-12-08); bei 0 unsichtbar.
                     .overlay(alignment: .topTrailing) {
                         if newsCount > 0 {
                             Text(newsCount > 99 ? "99+" : "\(newsCount)")
@@ -232,7 +232,7 @@ struct ProfileView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 5)
                                 .frame(minWidth: 20, minHeight: 20)
-                                .background(Capsule().fill(.red))
+                                .background(Capsule().fill(Color.appPink))
                                 .offset(x: 6, y: -4)
                         }
                     }

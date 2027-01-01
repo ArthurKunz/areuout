@@ -308,7 +308,7 @@ private struct InboxRow: View {
                     Spacer(minLength: 8)
                     if item.unreadCount > 0 {
                         Circle()
-                            .fill(Color(.label))
+                            .fill(Color.appPink)
                             .frame(width: 10, height: 10)
                             .padding(.top, 5)
                             .accessibilityLabel("\(item.unreadCount) ungelesen")

@@ -49,13 +49,13 @@ struct WelcomeView: View {
                 VStack(spacing: 12) {
                     // Apple und Google mit demselben Knopf-Stil, damit Schrift und Größe gleich sind
                     // (Arthur, 2026-11-22). Apple erlaubt einen eigenen Knopf mit seinem Logo.
-                    WelcomeButton(title: "Mit Apple fortfahren", tint: Color(light: 0x000000, dark: 0xFFFFFF), foreground: .appOnPrimaryButton) {
+                    WelcomeButton(title: "Mit Apple fortfahren", tint: Color(light: 0x000000, dark: 0xFFFFFF), foreground: .appOnNeutralButton) {
                         Image(systemName: "apple.logo").font(.system(size: 18, weight: .medium))
                     } action: {
                         Task { await signInWithApple() }
                     }
 
-                    WelcomeButton(title: "Mit Google fortfahren", tint: .appPrimaryButton, foreground: .appOnPrimaryButton) {
+                    WelcomeButton(title: "Mit Google fortfahren", tint: .appNeutralButton, foreground: .appOnNeutralButton) {
                         Image("GoogleLogo").resizable().frame(width: 18, height: 18)
                     } action: {
                         Task { await signInWithGoogle() }
@@ -214,7 +214,7 @@ private struct InvitationPicture: View {
 }
 
 /// Oben auf der Startseite: drei schräge Party-Fotos mit weißem Rand wie die Pins in Explore,
-/// dazu die rote Stapel-Zahl, `Lena ist dabei` und ein Ortsschild. Nur Deko, nicht antippbar.
+/// dazu die pinke Stapel-Zahl, `Lena ist dabei` und ein Ortsschild. Nur Deko, nicht antippbar.
 private struct WelcomeCollage: View {
     /// Falsch: Die Fotos liegen klein und gerade in der Mitte. Wahr: Sie fächern sich auf.
     let shown: Bool
@@ -237,7 +237,7 @@ private struct WelcomeCollage: View {
                     .font(.system(size: 15, weight: .heavy))
                     .foregroundStyle(.white)
                     .frame(minWidth: 34, minHeight: 34)
-                    .background(Color.red, in: Circle())
+                    .background(Color.appPink, in: Circle())
                     .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
                     .pop(shown, delay: 0.4, reduceMotion: reduceMotion)
                     .position(x: w / 2 + 80, y: h / 2 - 2)

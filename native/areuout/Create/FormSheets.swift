@@ -30,6 +30,7 @@ struct EditorFrame<Content: View>: View {
                             dismiss()
                         }
                         .disabled(!canConfirm)
+                        .tint(Color.appPink)
                     }
                 }
             }
@@ -58,7 +59,7 @@ struct DateTimeSheet: View {
         let problem = hasEnd ? PartyDraft.endProblem(start: start, end: end) : nil
         EditorFrame(title: "Datum und Uhrzeit", canConfirm: problem == nil, confirm: apply) {
             VStack(spacing: 0) {
-                Toggle("Ganztägig", isOn: $isAllDay).padding(14)
+                Toggle("Ganztägig", isOn: $isAllDay).tint(Color.appPink).padding(14)
                 Divider().padding(.leading, 14)
                 DatePicker("Start", selection: $start, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
                     .padding(14)
@@ -69,7 +70,7 @@ struct DateTimeSheet: View {
                         .padding(14)
                 }
                 Divider().padding(.leading, 14)
-                Toggle("Ende hinzufügen", isOn: $hasEnd.animation()).padding(14)
+                Toggle("Ende hinzufügen", isOn: $hasEnd.animation()).tint(Color.appPink).padding(14)
             }
             .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .environment(\.locale, Locale(identifier: "de_DE"))
@@ -258,7 +259,7 @@ struct CategorySheet: View {
     private func radio(_ on: Bool) -> some View {
         Image(systemName: on ? "largecircle.fill.circle" : "circle")
             .font(.title3)
-            .foregroundStyle(on ? Color.accentColor : Color(.label))
+            .foregroundStyle(on ? Color.appPink : Color(.label))
     }
 
     private func apply() {
@@ -344,7 +345,7 @@ struct MinAgeSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: selection == age ? "largecircle.fill.circle" : "circle")
                                 .font(.title3)
-                                .foregroundStyle(selection == age ? Color.accentColor : Color(.label))
+                                .foregroundStyle(selection == age ? Color.appPink : Color(.label))
                             Text(PartyFormat.minAge(age)).foregroundStyle(Color(.label))
                             Spacer()
                         }
@@ -450,7 +451,7 @@ struct PollsSheet: View {
                     .listSectionSpacing(8)
                     // Der Schalter als eigene Zeile unter der Karte (Mockup).
                     Section {
-                        Toggle("Mehrere Antworten erlauben", isOn: $poll.allowMultiple)
+                        Toggle("Mehrere Antworten erlauben", isOn: $poll.allowMultiple).tint(Color.appPink)
                             .listRowBackground(Color.appSurface)
                     }
                     .listSectionSpacing(24)

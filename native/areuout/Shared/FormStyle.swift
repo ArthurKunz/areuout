@@ -197,7 +197,7 @@ struct CodeBoxes<Focus: Hashable>: View {
                         .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(Color(.label), lineWidth: isCurrent ? 2 : 0)
+                                .strokeBorder(Color.appPink, lineWidth: isCurrent ? 2 : 0)
                         }
                 }
             }

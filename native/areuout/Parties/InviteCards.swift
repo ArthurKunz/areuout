@@ -92,6 +92,7 @@ struct InvitePill: View {
     var icon: String?
     var iconColor: Color?
     var white = false
+    var pink = false
     var small = false
     /// Das areuout-Symbol vor dem Text (beim Label `Highlight`).
     var logo = false
@@ -117,8 +118,8 @@ struct InvitePill: View {
         .lineLimit(1)
         .padding(.horizontal, small ? 9 : 11)
         .frame(height: small ? 26 : 30)
-        .background { if white { Capsule().fill(.white) } }
-        .glassEffect(white ? .identity : .regular, in: Capsule())
+        .background { if white { Capsule().fill(.white) } else if pink { Capsule().fill(Color.appPink) } }
+        .glassEffect(white || pink ? .identity : .regular, in: Capsule())
     }
 }
 
@@ -161,7 +162,7 @@ struct NextPartyCard: View {
                 HStack {
                     InvitePill(text: PartyFormat.countdown(party.eventDate), icon: "clock")
                     Spacer()
-                    InvitePill(text: "Dabei", icon: "checkmark", iconColor: .green, white: true)
+                    InvitePill(text: "Dabei", icon: "checkmark", iconColor: .white, pink: true)
                 }
                 .padding(16)
             }
@@ -213,11 +214,12 @@ struct NextPartyCard: View {
                                     .monospacedDigit()
                                     .padding(.horizontal, 6)
                                     .frame(minWidth: 20, minHeight: 20)
-                                    .background(Color.red, in: Capsule())
+                                    .foregroundStyle(Color.appPink)
+                                    .background(Color.white, in: Capsule())
                                     .accessibilityLabel("\(unread) ungelesen")
                             }
                         }
-                        .wideGlassButton()
+                        .wideGlassButton(pink: true)
                     }
                     .buttonStyle(.plain)
                 }
@@ -249,12 +251,12 @@ struct NextPartyCard: View {
 
 extension View {
     /// Breiter Glas-Knopf (Chat, Route) auf einer Invite-Karte.
-    fileprivate func wideGlassButton() -> some View {
+    fileprivate func wideGlassButton(pink: Bool = false) -> some View {
         font(.body.weight(.semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Capsule())
-            .glassEffect(.regular.interactive(), in: Capsule())
+            .glassEffect(pink ? .regular.tint(Color.appPink).interactive() : .regular.interactive(), in: Capsule())
     }
 }
 
@@ -518,11 +520,11 @@ struct TicketRow: View {
 
     private var status: (icon: String, color: Color, text: String) {
         switch party.myStatus {
-        case "going": ("checkmark", .green, "Dabei")
+        case "going": ("checkmark", Color.appPink, "Dabei")
         case "maybe": ("questionmark", .orange, "Vielleicht")
         case "waitlisted": ("clock", .blue, "Warteliste")
         case "requested": ("hourglass", .gray, "Angefragt")
-        default: ("checkmark", .green, "Dabei")
+        default: ("checkmark", Color.appPink, "Dabei")
         }
     }
 
@@ -1031,7 +1033,7 @@ struct HostRingCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 9)
                     .frame(height: 26)
-                    .background(Color.red, in: Capsule())
+                    .background(Color.appPink, in: Capsule())
                     .padding(12)
                     .accessibilityLabel(requests == 1 ? "1 Anfrage" : "\(requests) Anfragen")
                 }
@@ -1068,7 +1070,7 @@ struct HostRingCard: View {
             Circle().stroke(.white.opacity(0.2), lineWidth: 6)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(Color.green, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .stroke(Color.appPink, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
                 Text("\(stats?.going ?? 0)")

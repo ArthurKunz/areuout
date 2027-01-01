@@ -8,7 +8,7 @@ struct DetailCardItem {
     let value: String?
     var isHalf = false
     var link: (title: String, action: () -> Void)?
-    /// Rote Zahl oben rechts, wie an App-Symbolen (ungelesene Nachrichten im Chat).
+    /// Pinke Zahl oben rechts, wie an App-Symbolen (ungelesene Nachrichten im Chat).
     var badge: Int?
 }
 
@@ -31,7 +31,7 @@ struct DetailCard: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .frame(minWidth: 22, minHeight: 22)
-                        .background(Color.appDestructive, in: Capsule())
+                        .background(Color.appPink, in: Capsule())
                         .accessibilityLabel(badge == 1 ? "1 neue Nachricht" : "\(badge) neue Nachrichten")
                 }
             }

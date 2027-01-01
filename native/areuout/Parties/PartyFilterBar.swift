@@ -216,10 +216,10 @@ struct PartyFilterBar: View {
             Text(title).font(.subheadline.weight(.semibold))
             if icon != nil { Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }
         }
-        .foregroundStyle(isActive ? Color(.systemBackground) : Color(.label))
+        .foregroundStyle(isActive ? Color.white : Color(.label))
         .padding(.horizontal, 14)
         .frame(height: 38)
-        .glassEffect(isActive ? .regular.tint(Color(.label)).interactive() : .regular.interactive(), in: Capsule())
+        .glassEffect(isActive ? .regular.tint(Color.appPink).interactive() : .regular.interactive(), in: Capsule())
         .contentShape(Capsule())
     }
 
@@ -269,7 +269,7 @@ struct PartyFilterBar: View {
                 in: calendar.startOfDay(for: .now)...,
                 displayedComponents: .date
             )
-            .datePickerStyle(.graphical)
+            .datePickerStyle(.graphical).tint(Color.appPink)
             .labelsHidden()
             .environment(\.locale, Self.german)
             .environment(\.timeZone, calendar.timeZone)

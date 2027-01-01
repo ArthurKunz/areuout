@@ -89,7 +89,7 @@ struct RoundGlassIcon: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
             .contentShape(Circle())
-            .glassEffect(isOn ? .regular.tint(.green).interactive() : .regular.interactive(), in: Circle())
+            .glassEffect(isOn ? .regular.tint(Color.appPink).interactive() : .regular.interactive(), in: Circle())
     }
 }
 
@@ -153,20 +153,21 @@ struct PublicPartyBar: View {
         return nil
     }
 
+    /// Zusagen ist pink. Zugesagt ist weiß mit pinkem Haken, damit man den Wechsel sieht.
     private func wide(_ title: String, icon: String?, isProminent: Bool, isLoading: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let icon { Image(systemName: icon).fontWeight(.semibold) }
+                if let icon { Image(systemName: icon).fontWeight(.bold).foregroundStyle(isGoing ? Color.appPink : Color.white) }
                 Text(title).lineLimit(1).minimumScaleFactor(0.75)
             }
             .fontWeight(.semibold)
-            .foregroundStyle(isProminent ? Color.appOnPrimaryButton : Color.white)
+            .foregroundStyle(isGoing ? Color.black : Color.white)
             .opacity(isLoading ? 0 : 1)
             .frame(maxWidth: .infinity)
-            .overlay { if isLoading { ProgressView().tint(isProminent ? Color.appOnPrimaryButton : .white) } }
+            .overlay { if isLoading { ProgressView().tint(isGoing ? Color.black : Color.white) } }
         }
         .buttonStyle(.glassProminent)
-        .tint(isProminent ? Color.appPrimaryButton : .green)
+        .tint(isProminent ? Color.appPrimaryButton : isGoing ? Color.white : Color(white: 0.3))
         .buttonBorderShape(.capsule)
         .controlSize(.extraLarge)
         .disabled(isLoading)

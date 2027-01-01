@@ -72,8 +72,8 @@ struct ProfileNoticeSheet: View {
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
-                .tint(Color(.label))
-                .foregroundStyle(Color(.systemBackground))
+                .tint(Color.appPink)
+                .foregroundStyle(Color.white)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 12)
             }

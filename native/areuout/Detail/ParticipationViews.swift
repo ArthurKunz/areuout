@@ -274,7 +274,7 @@ private struct PollOptionRow: View {
             HStack(spacing: 10) {
                 Image(systemName: isMine ? "checkmark.circle.fill" : (multiple ? "square" : "circle"))
                     .font(.system(size: 20))
-                    .foregroundStyle(isMine ? Color(.label) : Color(.label).opacity(0.45))
+                    .foregroundStyle(isMine ? Color.appPink : Color(.label).opacity(0.45))
                     .contentTransition(.symbolEffect(.replace))
                 Text(label)
                     .font(.body.weight(isMine ? .semibold : .regular))
@@ -296,7 +296,7 @@ private struct PollOptionRow: View {
                     ZStack(alignment: .leading) {
                         Color(.label).opacity(0.08)
                         if showResults {
-                            Color(.label).opacity(isMine ? 0.24 : 0.12)
+                            (isMine ? Color.appPink.opacity(0.4) : Color(.label).opacity(0.12))
                                 .frame(width: max(0, geo.size.width * share))
                         }
                     }
@@ -305,7 +305,7 @@ private struct PollOptionRow: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color(.label).opacity(isMine ? 0.6 : 0.14), lineWidth: isMine ? 1.5 : 0.5)
+                    .strokeBorder(isMine ? Color.appPink : Color(.label).opacity(0.14), lineWidth: isMine ? 1.5 : 0.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }

@@ -159,9 +159,9 @@ struct PartyFormView: View {
                     }
                 }
                 .frame(width: 44, height: 44)
-                .foregroundStyle(draft.isComplete ? Color.black : Color(.label).opacity(0.4))
+                .foregroundStyle(draft.isComplete ? Color.white : Color(.label).opacity(0.4))
             }
-            .glassEffect(draft.isComplete ? .regular.tint(.white).interactive() : .regular, in: Circle())
+            .glassEffect(draft.isComplete ? .regular.tint(Color.appPink).interactive() : .regular, in: Circle())
             .disabled(!draft.isComplete)
             .accessibilityLabel(isEdit ? "Sichern" : "Party erstellen")
         }
@@ -296,7 +296,7 @@ struct PartyFormView: View {
             .frame(width: 84, height: 84)
             .overlay { content() }
             .clipShape(shape)
-            .overlay { if isSelected { shape.strokeBorder(Color(.label), lineWidth: 3) } }
+            .overlay { if isSelected { shape.strokeBorder(Color.appPink, lineWidth: 3) } }
             .contentShape(shape)
     }
 
@@ -688,9 +688,9 @@ struct PrivacyBar: View {
         Button { withAnimation(.snappy) { action() } } label: {
             Label(title, systemImage: icon)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isOn ? Color.black : Color(.label))
+                .foregroundStyle(isOn ? Color.white : Color(.label))
                 .frame(maxWidth: .infinity, minHeight: 42)
-                .background(isOn ? Color.white : Color.clear, in: Capsule())
+                .background(isOn ? Color.appPink : Color.clear, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

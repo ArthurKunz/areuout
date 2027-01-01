@@ -563,14 +563,14 @@ private struct ChatBubble: View {
         let shape = BubbleShape(hasTail: hasTail, isMine: isMine)
         Text(message.body)
             .font(.body)
-            .foregroundStyle(isMine ? Color.appOnPrimaryButton : .white)
+            .foregroundStyle(isMine ? Color.appOnNeutralButton : .white)
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
             // Platz für das Schwänzchen auf der eigenen Seite.
             .padding(isMine ? .trailing : .leading, BubbleShape.tail)
             .background {
                 if isMine {
-                    shape.fill(Color.appPrimaryButton)
+                    shape.fill(Color.appNeutralButton)
                 } else {
                     Color.clear.glassEffect(.regular, in: shape)
                 }

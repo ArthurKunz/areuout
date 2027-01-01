@@ -3,7 +3,7 @@ import SwiftUI
 
 // Explore im neuen Look (Mockup A + B, Arthur 2026-12-09): statt Kreisen Foto-Karten mit
 // weißem Rand, leicht schräg, mit Punkt am Ort. Mehrere Partys am selben Ort werden ein Stapel
-// mit roter Zahl; ein Tipp fächert ihn auf und öffnet unten den Ort mit allen Partys.
+// mit pinker Zahl; ein Tipp fächert ihn auf und öffnet unten den Ort mit allen Partys.
 
 /// Alle Partys an einem Ort (auf etwa 10 m gerundet), nach Datum.
 struct ExploreVenue: Identifiable, Equatable {
@@ -99,13 +99,13 @@ struct ExplorePin: View {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .frame(minWidth: 26, minHeight: 26)
-                        .background(Color.red, in: Circle())
+                        .background(Color.appPink, in: Circle())
                         .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
                         .offset(x: 12, y: -10)
                 }
             }
             Circle()
-                .fill(venue.isStack ? Color.purple : Color.blue)
+                .fill(Color.appPink)
                 .frame(width: 12, height: 12)
                 .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
@@ -155,7 +155,7 @@ struct ExploreFan: View {
                 }
             }
             Circle()
-                .fill(Color.purple)
+                .fill(Color.appPink)
                 .frame(width: 12, height: 12)
                 .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
         }

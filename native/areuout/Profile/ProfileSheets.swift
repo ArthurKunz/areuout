@@ -561,6 +561,7 @@ struct SettingsSheet: View {
                     )) {
                         Label("Donnerstags: das Wochenende", systemImage: "bell").foregroundStyle(Color(.label))
                     }
+                    .tint(Color.appPink)
                     .weekendNoticeDenied($noticeDenied)
                 }
                 Section {

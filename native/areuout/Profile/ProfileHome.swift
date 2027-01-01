@@ -75,7 +75,7 @@ struct ProfileHead: View {
 }
 
 /// Eine Kachel unter dem Kopf, gleicher Aufbau wie die Kategorien. Mit `badge` > 0 steht rechts
-/// eine rote Zahl statt des Pfeils (ungelesene Chats).
+/// eine pinke Zahl statt des Pfeils (ungelesene Chats).
 struct ProfileTile: View {
     let title: String
     let subtitle: String
@@ -114,7 +114,7 @@ struct ProfileTile: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .frame(minWidth: 22, minHeight: 22)
-                        .background(Color.red, in: Capsule())
+                        .background(Color.appPink, in: Capsule())
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                 } else {
                     Image(systemName: "chevron.right")

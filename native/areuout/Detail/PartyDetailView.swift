@@ -616,7 +616,7 @@ struct PartyDetailView: View {
                     }
                     if let url = shareURL {
                         ShareLink(item: url, message: PartyShare.message(detail, isHost: true)) {
-                            GlassActionLabel(icon: "person.crop.circle.badge.plus", title: "Gäste einladen")
+                            GlassActionLabel(icon: "person.crop.circle.badge.plus", title: "Gäste einladen", pink: true)
                         }
                         .countsShare()
                         .buttonStyle(.plain)

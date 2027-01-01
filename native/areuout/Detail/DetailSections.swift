@@ -39,7 +39,7 @@ struct CardHeader: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7)
                     .frame(minHeight: 20)
-                    .background(Color.appDestructive, in: Capsule())
+                    .background(Color.appPink, in: Capsule())
             }
             Spacer(minLength: 8)
             if let action {
@@ -79,21 +79,23 @@ struct RSVPButtons: View {
             HStack(spacing: 4) {
                 ForEach(options) { option in
                     let isOn = status == option
+                    // „Dabei“ ist pink gefüllt, die anderen Antworten weiß.
+                    let isPink = isOn && option == .going
                     Button { if !isOn { onChange(option) } } label: {
                         VStack(spacing: 2) {
                             Image(systemName: Self.icon(option))
                                 .font(.system(size: 17, weight: .semibold))
                                 .symbolRenderingMode(.palette)
-                                // Gewählt: weißes Zeichen im farbigen Kreis, sonst dunkles Zeichen im weißen.
-                                .foregroundStyle(isOn ? Color.white : Color.black, isOn ? Self.tint(option) : Color.white)
+                                // Gewählt: weißes Zeichen im farbigen Kreis (bei „Dabei“ umgekehrt), sonst dunkles im weißen.
+                                .foregroundStyle(isPink ? Color.appPink : isOn ? Color.white : Color.black, isOn && !isPink ? Self.tint(option) : Color.white)
                             Text(Self.label(option))
                                 .font(.footnote.weight(.semibold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
-                        .foregroundStyle(isOn ? Color.black : Color(.label))
+                        .foregroundStyle(isPink ? Color.white : isOn ? Color.black : Color(.label))
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(isOn ? Color.white : Color.clear, in: Capsule())
+                        .background(isPink ? Color.appPink : isOn ? Color.white : Color.clear, in: Capsule())
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -101,7 +103,7 @@ struct RSVPButtons: View {
                 }
             }
             .padding(4)
-            // Glas nur dahinter: liegt der Inhalt im Glas, blasst es den grünen Haken aus.
+            // Glas nur dahinter: liegt der Inhalt im Glas, blasst es die Farben aus.
             .background { Capsule().fill(.clear).glassEffect(.regular, in: Capsule()) }
             .sensoryFeedback(.selection, trigger: status)
 
@@ -138,7 +140,7 @@ struct RSVPButtons: View {
 
     private static func tint(_ status: RSVPStatus) -> Color {
         switch status {
-        case .going: .green
+        case .going: .appPink
         case .notGoing: .red
         case .maybe: .orange
         case .waitlisted: .blue
@@ -150,16 +152,17 @@ struct RSVPButtons: View {
 struct GlassActionLabel: View {
     let icon: String
     let title: String
+    var pink = false
 
     var body: some View {
         VStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 20, weight: .semibold))
             Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .foregroundStyle(Color(.label))
+        .foregroundStyle(pink ? Color.white : Color(.label))
         .frame(maxWidth: .infinity, minHeight: 72)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(pink ? .regular.tint(Color.appPink).interactive() : .regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
@@ -344,7 +347,7 @@ struct ChatPreviewCard: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .frame(minWidth: 22, minHeight: 22)
-                        .background(Color.red, in: Capsule())
+                        .background(Color.appPink, in: Capsule())
                 } else {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -360,7 +363,7 @@ struct ChatPreviewCard: View {
 }
 
 /// Ort mit kleiner Karte. Genau: Stecknadel, Route und „Auf Karte“ (zeigt die Party in
-/// Explore, statt Kopieren seit 2026-12-09). Ungefähr: blauer Kreis.
+/// Explore, statt Kopieren seit 2026-12-09). Ungefähr: pinker Kreis.
 struct PlaceCard: View {
     let title: String
     let subtitle: String?
@@ -377,11 +380,11 @@ struct PlaceCard: View {
                     span: MKCoordinateSpan(latitudeDelta: isExact ? 0.008 : 0.03, longitudeDelta: isExact ? 0.008 : 0.03)
                 )), interactionModes: []) {
                     if isExact {
-                        Marker("", systemImage: "party.popper.fill", coordinate: coordinate).tint(.pink)
+                        Marker("", systemImage: "party.popper.fill", coordinate: coordinate).tint(Color.appPink)
                     } else {
                         MapCircle(center: coordinate, radius: 700)
-                            .foregroundStyle(.blue.opacity(0.25))
-                            .stroke(.blue, lineWidth: 1.5)
+                            .foregroundStyle(Color.appPink.opacity(0.25))
+                            .stroke(Color.appPink, lineWidth: 1.5)
                     }
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))

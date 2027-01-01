@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Farbrollen aus Native Redesign Abschnitt 9. Die Akzentfarbe ist AccentColor im
-/// Asset-Katalog und kommt über .tint / .accentColor. Vorerst keine Markenfarbe: hell fast
+/// Asset-Katalog und kommt über .tint / .accentColor. Sie bleibt neutral: hell fast
 /// Schwarz (#1C1C1E), dunkel Weiß. Das Elektroblau #1E5CFF ist raus (Arthur 2026-12-02).
 ///
 /// Jede Rolle hat einen hellen und einen dunklen Wert. Die dunklen Werte folgen Apples
@@ -16,10 +16,18 @@ extension Color {
     static let appBackground = Color(light: 0xF5F5F7, dark: 0x000000, darkElevated: 0x1C1C1E)
     static let appSurface = Color(light: 0xFFFFFF, dark: 0x1C1C1E, darkElevated: 0x2C2C2E)
     static let appSeparator = Color(light: 0xDFE1E6, dark: 0x38383A)
-    /// Der neutrale Hauptknopf: hell fast schwarz, dunkel fast weiß, wie Apple es umkehrt.
-    static let appPrimaryButton = Color(light: 0x2C2C2E, dark: 0xF2F2F7)
+    /// Neutrale Fläche für die Anmeldung mit Google und eigene Chat-Blasen: hell fast schwarz, dunkel fast weiß, wie Apple es umkehrt.
+    static let appNeutralButton = Color(light: 0x2C2C2E, dark: 0xF2F2F7)
+    /// Schrift auf `appNeutralButton`.
+    static let appOnNeutralButton = Color(light: 0xFFFFFF, dark: 0x000000)
+    /// Das Pink der Plakate (Arthur 2026-12-30). Nur für den Hauptknopf, Ausgewähltes, „Dabei“
+    /// und Zähler, höchstens etwa 5 % eines Bildschirms. Navbar, Logo und Chat-Blasen bleiben neutral.
+    static let appPink = Color(hex: 0xFF2E93)
+    static let appPrimaryButton = appPink
+    /// Hinterlegung der Symbole auf den Kacheln im Profil.
+    static let appTileIcon = Color(light: 0x8E8E93, dark: 0x48484A)
     /// Schrift und Kreisel auf `appPrimaryButton`.
-    static let appOnPrimaryButton = Color(light: 0xFFFFFF, dark: 0x000000)
+    static let appOnPrimaryButton = Color.white
     static let appPlaceholder = Color(light: 0xC4C4C6, dark: 0x48484A)
     /// Feiner Rand um Foto-Karten wie bei Apple TV: hebt die Kante vom Hintergrund ab,
     /// vor allem bei dunklen Bildern im Dark Mode (Arthur 2026-12-02).
