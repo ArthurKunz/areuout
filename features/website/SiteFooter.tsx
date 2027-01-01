@@ -9,24 +9,24 @@ const COLUMNS = [
 
 export default function SiteFooter() {
   return (
-    <footer className='mt-20 border-t border-[#E3E3E6] md:mt-[120px]'>
+    <footer className='mt-20 border-t border-[#2C2C2E] md:mt-[120px]'>
       <div className='mx-auto flex max-w-[1280px] flex-wrap justify-between gap-10 px-5 pt-12 pb-8 md:gap-12 md:px-8 md:pt-14 md:pb-10'>
         <div className='flex max-w-[300px] flex-col gap-3.5'>
           <LogoCombined title='areuout' className='h-6 w-auto self-start' />
-          <p className='m-0 text-[14px] leading-normal text-[#636366]'>Die Party-App für Leipzig. Gemacht in Leipzig.</p>
+          <p className='m-0 text-[14px] leading-normal text-[#A1A1A6]'>Die Party-App für Leipzig. Gemacht in Leipzig.</p>
         </div>
         <div className='grid w-full grid-cols-2 gap-x-6 gap-y-8 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-[72px] sm:gap-y-10'>
           {COLUMNS.map((column) => (
             <div key={column.title} className='flex flex-col gap-0 text-[15px] md:gap-3 md:text-[14px]'>
-              <span className='mb-1 text-[13px] text-[#636366] md:mb-0'>{column.title}</span>
+              <span className='mb-1 text-[13px] text-[#A1A1A6] md:mb-0'>{column.title}</span>
               {column.links.map(([href, label]) => (
-                <Link key={href} href={href} className='inline-flex min-h-11 items-center transition-colors hover:text-[#8E8E93] md:min-h-0'>{label}</Link>
+                <Link key={href} href={href} className='inline-flex min-h-11 items-center transition-colors hover:text-brand md:min-h-0'>{label}</Link>
               ))}
             </div>
           ))}
         </div>
       </div>
-      <div className='mx-auto max-w-[1280px] px-5 pb-[max(40px,env(safe-area-inset-bottom))] text-[13px] text-[#636366] md:px-8'>© 2026 areuout · Leipzig</div>
+      <div className='mx-auto max-w-[1280px] px-5 pb-[max(40px,env(safe-area-inset-bottom))] text-[13px] text-[#A1A1A6] md:px-8'>© 2026 areuout · Leipzig</div>
     </footer>
   )
 }

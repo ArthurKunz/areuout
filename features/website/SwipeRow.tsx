@@ -51,7 +51,7 @@ export default function SwipeRow({
         {items.map((_, index) => (
           <span
             key={index}
-            className={`h-[7px] rounded-full transition-all duration-300 ${index === active ? `w-5 ${dark ? 'bg-white' : 'bg-[#1D1D1F]'}` : `w-[7px] ${dark ? 'bg-white/35' : 'bg-[#C7C7CC]'}`}`}
+            className={`h-[7px] rounded-full transition-all duration-300 ${index === active ? 'w-5 bg-brand' : `w-[7px] ${dark ? 'bg-white/35' : 'bg-[#48484A]'}`}`}
           />
         ))}
       </div>

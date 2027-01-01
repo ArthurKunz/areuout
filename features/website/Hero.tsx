@@ -35,7 +35,7 @@ export default function Hero() {
       <h1 className={s.title}>Was geht heute Abend? <span className={s.soft}>Hier steht’s.</span></h1>
       <p className={s.sub}>Finde Partys in Leipzig und sieh, wer hingeht. Und wenn du selbst feierst, planst du alles in derselben App.</p>
       <div className={s.ctas}>
-        <a href={APP_STORE_URL} className={`${s.btn} ${s.dark}`}>App laden</a>
+        <a href={APP_STORE_URL} className={`${s.btn} ${s.main}`}>App laden</a>
         <a href='#so' className={`${s.btn} ${s.line}`}>So funktioniert’s</a>
       </div>
       <p className={s.note}>Kostenlos. Ohne Werbung. Android folgt.</p>
@@ -80,7 +80,7 @@ export default function Hero() {
         </div>
 
         <div className={s.phone}>
-          <Image src='/website/app-parties-2026-12b.jpg' alt='Die Parties-Seite der App' width={603} height={1311} sizes='330px' priority />
+          <Image src='/website/app-parties-2027-01.jpg' alt='Die Parties-Seite der App' width={603} height={1311} sizes='330px' priority />
         </div>
 
         <div aria-hidden='true' className={`${s.card} ${s.fan}`}>

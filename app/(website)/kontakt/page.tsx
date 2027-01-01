@@ -30,9 +30,9 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
       <div className='flex min-w-0 flex-[1.3_1_520px] flex-col gap-10'>
         <div className='flex flex-col gap-5'>
           <h1 className='m-0 text-[clamp(48px,5.4vw,76px)] leading-none font-semibold tracking-[-0.05em]'>
-            <TwoTone lead='Schreib uns.' rest='Wir lesen alles.' />
+            Schreib uns. <span className='text-brand'>Wir lesen alles.</span>
           </h1>
-          <p className='m-0 max-w-[480px] text-[17px] leading-normal text-[#636366]'>
+          <p className='m-0 max-w-[480px] text-[17px] leading-normal text-[#A1A1A6]'>
             Frage zur App, Idee für eine Funktion oder du willst mit deinem Club dabei sein: Schreib uns, wir melden uns bei dir.
           </p>
         </div>
@@ -40,12 +40,12 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
       </div>
 
       <aside className='flex min-w-0 flex-[1_1_400px] flex-col gap-4 md:sticky md:top-24'>
-        <div className='rounded-[28px] bg-[#EDEDF0] px-7 pt-7 pb-3'>
+        <div className='rounded-[28px] bg-[#1C1C1E] px-7 pt-7 pb-3'>
           <h2 className='m-0 mb-4 text-[24px] font-semibold tracking-[-0.02em]'>Häufige Fragen</h2>
           <FaqList items={FAQ} />
         </div>
 
-        <div className='flex flex-col gap-5 rounded-[28px] bg-[#EDEDF0] p-7'>
+        <div className='flex flex-col gap-5 rounded-[28px] bg-[#1C1C1E] p-7'>
           <p className='m-0 text-[22px] leading-tight font-medium tracking-[-0.02em]'>
             <TwoTone lead='Noch nicht dabei?' rest='Lade areuout und sieh, was heute Abend in Leipzig los ist.' />
           </p>

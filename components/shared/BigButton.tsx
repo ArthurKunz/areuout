@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 
 const VARIANT_CLASS = {
+  brand: 'bg-brand text-white',
   white: 'bg-main-white text-heading-black',
   red: 'bg-red text-main-white',
   green: 'bg-green text-heading',
@@ -10,7 +11,7 @@ const VARIANT_CLASS = {
 } as const
 
 // The 50px-tall (at most 350px wide) full-width action button (Anfragen, Log out, Account löschen),
-// in one of four fixed colour variants.
+// in one of five fixed colour variants.
 export default function BigButton({
   variant,
   children,

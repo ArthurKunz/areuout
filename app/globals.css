@@ -2,7 +2,11 @@
 
 @theme {
     /* BRAND COLORS */
-    --color-brand: #1E5CFF;
+    /* Same pink as the app (appPink in Palette.swift). In the app only
+       for the main button, the selected thing, "Dabei" and small dots. The website also uses it
+       for whole areas, icons and headline words (Arthur 2027-01-01). The logo stays neutral. */
+    --color-brand: #FF2E93;
+    --color-brand-hover: #E8207F;
 
     /* BASE COLORS */
     --color-main: #00000066;

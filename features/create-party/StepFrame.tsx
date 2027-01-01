@@ -49,7 +49,7 @@ export default function StepFrame({
 
       {button && (
         <div className='flex shrink-0 justify-center px-5 pt-2 pb-6'>
-          <BigButton variant='white' onClick={button.onClick} disabled={button.disabled}>
+          <BigButton variant='brand' onClick={button.onClick} disabled={button.disabled}>
             {button.label}
           </BigButton>
         </div>

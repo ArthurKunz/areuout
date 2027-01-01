@@ -21,7 +21,7 @@ const FEATURES = [
 const HOST_FEATURES = ['Beschreibung', 'Partytyp', 'Dresscode & Motto', 'Umfragen', 'Party-Chat', 'Gästelimit & Warteliste', 'Anfragen annehmen']
 
 const wrap = 'mx-auto max-w-[1280px] px-5 md:px-8'
-const tile = 'relative overflow-hidden rounded-[28px] bg-[#EDEDF0]'
+const tile = 'relative overflow-hidden rounded-[28px] bg-[#1C1C1E]'
 
 export default function HomePage() {
   return (
@@ -34,7 +34,7 @@ export default function HomePage() {
         <div className='flex flex-wrap gap-4'>
           <div className={`${tile} flex min-h-[560px] flex-[1_1_380px] flex-col md:min-h-[640px]`}>
             <div className='flex min-h-[340px] flex-1 items-end justify-center overflow-hidden pt-10 md:min-h-[380px]'>
-              <PhoneShot src='/website/app-explore-2026-12.jpg' alt='Die Explore-Karte der App mit Partys in Leipzig' className='h-full max-h-[420px] w-[min(300px,72%)]' />
+              <PhoneShot src='/website/app-explore-2027-01.jpg' alt='Die Explore-Karte der App mit Partys in Leipzig' className='h-full max-h-[420px] w-[min(300px,72%)]' />
             </div>
             <div className='flex flex-col gap-6 p-8'>
               <h3 className='m-0 text-[28px] leading-[1.18] font-medium tracking-[-0.025em]'>
@@ -49,30 +49,30 @@ export default function HomePage() {
               <div className={`${tile} flex h-[312px] flex-[1_1_300px] flex-col`}>
                 {/* Ausschnitt aus der Partyseite: Titel und die drei Antworten. */}
                 <div className='relative h-[150px] overflow-hidden bg-black'>
-                  <Image src='/website/app-detail-2026-12.jpg' alt='Partyseite mit den Antworten Dabei, Nicht dabei und Vielleicht' width={300} height={652} sizes='300px' className='absolute top-[-196px] left-1/2 w-[300px] max-w-none -translate-x-1/2' />
+                  <Image src='/website/app-detail-2027-01.jpg' alt='Partyseite mit den Antworten Dabei, Nicht dabei und Vielleicht' width={300} height={652} sizes='300px' className='absolute top-[-208px] left-1/2 w-[300px] max-w-none -translate-x-1/2' />
                 </div>
                 <h3 className='m-0 px-7 py-[22px] text-[24px] leading-[1.2] font-medium tracking-[-0.02em]'>
                   <TwoTone lead='Zusagen.' rest='Dabei, nicht dabei oder vielleicht. Der Host sieht es sofort.' />
                 </h3>
               </div>
               <div className={`${tile} flex h-[312px] flex-[1_1_240px] flex-col justify-between p-7`}>
-                <div className='flex size-16 items-center justify-center rounded-[20px] bg-[#1D1D1F] text-white'>
+                <div className='flex size-16 items-center justify-center rounded-[20px] bg-brand text-white'>
                   <svg width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><rect x='4' y='11' width='16' height='10' rx='2.5' /><path d='M8 11V8a4 4 0 0 1 8 0v3' /></svg>
                 </div>
                 <div>
                   <p className='m-0 mb-1.5 text-[44px] font-semibold tracking-[-0.04em]'>Privat</p>
-                  <p className='m-0 text-[14px] leading-[1.45] text-[#636366]'>Die genaue Adresse sehen nur Gäste, die der Host reinlässt.</p>
+                  <p className='m-0 text-[14px] leading-[1.45] text-[#A1A1A6]'>Die genaue Adresse sehen nur Gäste, die der Host reinlässt.</p>
                 </div>
               </div>
             </div>
-            <div className={`${tile} flex min-h-[312px] flex-1 flex-wrap items-stretch`}>
+            <div className='relative flex min-h-[312px] flex-1 flex-wrap items-stretch overflow-hidden rounded-[28px] bg-brand text-white'>
               <div className='flex flex-[1_1_300px] flex-col justify-end p-8'>
                 <h3 className='m-0 text-[28px] leading-[1.18] font-medium tracking-[-0.025em]'>
-                  <TwoTone lead='Hingehen.' rest='Mit Freunden, im Party-Chat abgesprochen, bevor es losgeht.' />
+                  Hingehen. Mit Freunden, im Party-Chat abgesprochen, bevor es losgeht.
                 </h3>
               </div>
-              <div className='flex max-h-[312px] flex-[0_1_300px] items-end justify-center overflow-hidden pt-7'>
-                <PhoneShot src='/website/app-chat-2026-12.jpg' alt='Party-Chat in der App' className='h-[284px] w-[250px]' />
+              <div className='flex max-h-[312px] flex-[0_1_300px] items-end self-end justify-center overflow-hidden pt-7'>
+                <PhoneShot src='/website/app-chat-2027-01.jpg' alt='Party-Chat in der App' className='h-[284px] w-[250px]' />
               </div>
             </div>
           </div>
@@ -85,12 +85,12 @@ export default function HomePage() {
         <SwipeRow label='Funktionen' grid='md:grid md:grid-cols-2 lg:grid-cols-3'>
           {FEATURES.map((feature) => (
             <div key={feature.title} className={`${tile} flex min-h-[240px] w-full flex-col justify-between gap-7 p-7`}>
-              <div className='flex size-12 items-center justify-center rounded-full bg-white'>
+              <div className='flex size-12 items-center justify-center rounded-full bg-brand text-white'>
                 <svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d={feature.icon} /></svg>
               </div>
               <div>
                 <h3 className='m-0 mb-2 text-[20px] font-semibold tracking-[-0.015em]'>{feature.title}</h3>
-                <p className='m-0 text-[15px] leading-normal text-[#636366]'>{feature.text}</p>
+                <p className='m-0 text-[15px] leading-normal text-[#A1A1A6]'>{feature.text}</p>
               </div>
             </div>
           ))}
@@ -99,17 +99,17 @@ export default function HomePage() {
 
       {/* Für Hosts */}
       <section className={`${wrap} pt-24 md:pt-36`}>
-        <div className='relative flex min-h-[520px] items-end overflow-hidden rounded-[36px] bg-[#0B0B0C]'>
-          <Image src='/website/party-8.jpg' alt='' fill sizes='1280px' className='object-cover opacity-75' />
-          <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-r from-black/80 to-black/10' />
+        <div className='relative flex min-h-[520px] items-end overflow-hidden rounded-[36px] bg-brand'>
+          <Image src='/website/party-8.jpg' alt='' fill sizes='1280px' className='object-cover opacity-60 mix-blend-multiply grayscale' />
+          <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-r from-brand via-brand/80 to-brand/0' />
           <div className='relative flex max-w-[600px] flex-col gap-6 p-8 text-white md:p-14'>
             <h2 className='m-0 text-[clamp(34px,3.4vw,48px)] leading-[1.08] font-medium tracking-[-0.035em]'>
-              Du schmeißt eine Party? <span className='text-white/60'>Erstell sie in einer Minute und teil deinen Einladungslink.</span>
+              Du schmeißt eine Party? <span className='text-white/85'>Erstell sie in einer Minute und teil deinen Einladungslink.</span>
             </h2>
-            <p className='m-0 text-[17px] leading-normal text-white/80'>Alles, was deine Gäste wissen müssen, auf einen Blick. Du siehst, wer zusagt, wer noch überlegt und wer auf der Warteliste steht, und nimmst Anfragen mit einem Tippen an.</p>
+            <p className='m-0 text-[17px] leading-normal font-medium text-white'>Alles, was deine Gäste wissen müssen, auf einen Blick. Du siehst, wer zusagt, wer noch überlegt und wer auf der Warteliste steht, und nimmst Anfragen mit einem Tippen an.</p>
             <ul className='m-0 flex list-none flex-wrap gap-2 p-0'>
               {HOST_FEATURES.map((item) => (
-                <li key={item} className='rounded-full bg-white/15 px-3.5 py-1.5 text-[14px] text-white backdrop-blur-md'>{item}</li>
+                <li key={item} className='rounded-full bg-white/20 px-3.5 py-1.5 text-[14px] font-medium text-white backdrop-blur-md'>{item}</li>
               ))}
             </ul>
             <ArrowButton href='#laden' light>Party erstellen</ArrowButton>
@@ -134,7 +134,7 @@ export default function HomePage() {
       {/* Schluss */}
       <section className='mx-auto flex max-w-[900px] flex-col items-center gap-8 px-5 pt-28 pb-6 md:pt-44 md:pb-10 text-center md:px-8'>
         <LogoTile size={96} radius={22} />
-        <h2 className='m-0 text-[clamp(48px,6vw,88px)] leading-[0.98] font-semibold tracking-[-0.05em]'>Bist du heute<br />Abend dabei?</h2>
+        <h2 className='m-0 text-[clamp(48px,6vw,88px)] leading-[0.98] font-semibold tracking-[-0.05em]'>Bist du heute<br />Abend <span className='text-brand'>dabei?</span></h2>
         <AppStoreBadge />
       </section>
     </>

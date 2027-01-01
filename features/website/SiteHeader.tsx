@@ -74,7 +74,7 @@ export default function SiteHeader() {
 
   return (
     <>
-      <div className='sticky top-0 z-40 bg-[#F7F7F8]/80 backdrop-blur-xl backdrop-saturate-150'>
+      <div className='sticky top-0 z-40 bg-[#0B0B0C]/80 backdrop-blur-xl backdrop-saturate-150'>
         <header className='mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-6 px-5 md:h-20 md:px-8'>
           <Link
             href='/'
@@ -90,7 +90,7 @@ export default function SiteHeader() {
                 key={link.href}
                 href={link.href}
                 aria-current={path === link.href ? 'page' : undefined}
-                className={`inline-flex min-h-11 items-center text-[14px] transition-colors hover:text-[#8E8E93] ${path === link.href ? 'font-semibold text-[#1D1D1F]' : 'text-[#3A3A3C]'}`}
+                className={`inline-flex min-h-11 items-center text-[14px] transition-colors hover:text-brand ${path === link.href ? 'font-semibold text-[#F5F5F7]' : 'text-[#D1D1D6]'}`}
               >
                 {link.label}
               </Link>
@@ -100,7 +100,7 @@ export default function SiteHeader() {
           <div className='flex items-center gap-2'>
             <a
               href={APP_STORE_URL}
-              className='inline-flex h-11 items-center rounded-full bg-[#1D1D1F] px-5 text-[14px] font-medium text-white hover:bg-black'
+              className='inline-flex h-11 items-center rounded-full bg-brand px-5 text-[14px] font-medium text-white hover:bg-brand-hover'
             >
               App laden
             </a>
@@ -139,7 +139,7 @@ export default function SiteHeader() {
         aria-modal='true'
         aria-label='Menü'
         inert={!open}
-        className={`fixed inset-0 z-50 flex h-dvh flex-col bg-[#F7F7F8]/95 backdrop-blur-2xl transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none md:hidden ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        className={`fixed inset-0 z-50 flex h-dvh flex-col bg-[#0B0B0C]/95 backdrop-blur-2xl transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none md:hidden ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
       >
         <div className='flex h-[68px] flex-none items-center justify-between px-5'>
           <Link
@@ -185,7 +185,7 @@ export default function SiteHeader() {
               onClick={close}
               aria-current={path === link.href ? 'page' : undefined}
               style={{ transitionDelay: open ? `${60 + index * 40}ms` : '0ms' }}
-              className={`flex min-h-16 items-center border-b border-[#E3E3E6] text-[30px] font-semibold tracking-[-0.03em] transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${open ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'} ${path === link.href ? 'text-[#1D1D1F]' : 'text-[#7C7C80]'}`}
+              className={`flex min-h-16 items-center border-b border-[#2C2C2E] text-[30px] font-semibold tracking-[-0.03em] transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none ${open ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'} ${path === link.href ? 'text-[#F5F5F7]' : 'text-[#8E8E93]'}`}
             >
               {link.label}
             </Link>
@@ -193,7 +193,7 @@ export default function SiteHeader() {
         </nav>
 
         <div className='flex flex-none flex-col items-start gap-2 px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))]'>
-          <p className='m-0 text-[15px] leading-normal text-[#636366]'>
+          <p className='m-0 text-[15px] leading-normal text-[#A1A1A6]'>
             Kostenlos. Ohne Werbung.
           </p>
           <div className='-ml-2'>

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 }
 
 const wrap = 'mx-auto max-w-[1280px] px-5 md:px-8'
-const tile = 'relative overflow-hidden rounded-[28px] bg-[#EDEDF0]'
+const tile = 'relative overflow-hidden rounded-[28px] bg-[#1C1C1E]'
 
 const VALUES = [
   { lead: 'Kostenlos.', rest: 'Für immer. areuout verdient kein Geld und will es auch nicht.', icon: 'M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10h10M4 14h10' },
@@ -31,14 +31,14 @@ export default function AboutPage() {
     <>
       <section className='mx-auto flex max-w-[980px] flex-col items-center gap-6 px-5 pt-16 pb-14 text-center md:px-8 md:pt-28 md:pb-[88px]'>
         <h1 className='m-0 text-[clamp(48px,6vw,84px)] leading-none font-semibold tracking-[-0.05em]'>
-          <TwoTone lead='Gebaut in Leipzig.' rest='Für alle, die hier feiern.' />
+          Gebaut in Leipzig. <span className='text-brand'>Für alle, die hier feiern.</span>
         </h1>
       </section>
 
       {/* Die Story */}
       <section className={wrap}>
         <div className='flex flex-wrap gap-4'>
-          <div className={`${tile} flex min-h-[360px] flex-[1_1_360px] flex-col items-center justify-center gap-3.5 text-[#636366] md:min-h-[560px]`}>
+          <div className={`${tile} flex min-h-[360px] flex-[1_1_360px] flex-col items-center justify-center gap-3.5 text-[#A1A1A6] md:min-h-[560px]`}>
             <svg width='40' height='40' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4' /><path d='M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1' /></svg>
             <span className='text-[14px]'>Foto folgt</span>
           </div>
@@ -47,14 +47,14 @@ export default function AboutPage() {
               <p className='m-0 text-[28px] leading-tight font-medium tracking-[-0.025em]'>
                 <TwoTone lead='Partys in Leipzig werden in Gruppenchats geplant.' rest='Wer kommt, wo genau, ab wann: alles verstreut über hunderte Nachrichten.' />
               </p>
-              <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Und was sonst in der Stadt los ist, erfährt man nur über Stories oder von Freunden. Einen Ort, an dem man sieht, was heute Abend in Leipzig passiert, gab es nicht.</p>
-              <p className='m-0 text-[17px] leading-relaxed text-[#3A3A3C]'>Deshalb habe ich areuout gebaut. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
+              <p className='m-0 text-[17px] leading-relaxed text-[#D1D1D6]'>Und was sonst in der Stadt los ist, erfährt man nur über Stories oder von Freunden. Einen Ort, an dem man sieht, was heute Abend in Leipzig passiert, gab es nicht.</p>
+              <p className='m-0 text-[17px] leading-relaxed text-[#D1D1D6]'>Deshalb habe ich areuout gebaut. Eine App, in der eine Party ein einziger Link ist, die Gästeliste immer stimmt und du siehst, was in deiner Stadt los ist.</p>
             </div>
             <div className='flex items-center gap-3.5'>
-              <div className='flex size-11 items-center justify-center rounded-full bg-[#1D1D1F] text-[15px] font-semibold text-white'>AK</div>
+              <div className='flex size-11 items-center justify-center rounded-full bg-brand text-[15px] font-semibold text-white'>AK</div>
               <div>
                 <p className='m-0 text-[15px] font-semibold'>Arthur Kunz</p>
-                <p className='m-0 text-[14px] text-[#636366]'>Gründer von areuout</p>
+                <p className='m-0 text-[14px] text-[#A1A1A6]'>Gründer von areuout</p>
               </div>
             </div>
           </div>
@@ -67,7 +67,7 @@ export default function AboutPage() {
         <SwipeRow label='Wofür wir stehen' grid='md:grid md:grid-cols-3'>
           {VALUES.map((value) => (
             <div key={value.lead} className={`${tile} flex min-h-[260px] w-full flex-col justify-between gap-6 p-8`}>
-              <svg width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.6' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d={value.icon} /></svg>
+              <svg className='text-brand' width='44' height='44' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.6' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'><path d={value.icon} /></svg>
               <p className='m-0 text-[22px] leading-tight font-medium tracking-[-0.02em]'><TwoTone lead={value.lead} rest={value.rest} /></p>
             </div>
           ))}
@@ -76,7 +76,7 @@ export default function AboutPage() {
 
       {/* Wohin es geht */}
       <section className={`${wrap} pt-24 md:pt-36`}>
-        <div className='relative overflow-hidden rounded-[36px] bg-[#0B0B0C] text-white'>
+        <div className='relative overflow-hidden rounded-[36px] bg-black text-white'>
           <Image src='/website/party-9.jpg' alt='' fill sizes='1280px' className='object-cover opacity-70' />
           <div aria-hidden='true' className='absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/60' />
           <div className='relative flex min-h-[560px] flex-col justify-between gap-10 p-8 md:min-h-[600px] md:gap-12 md:p-14'>
@@ -86,9 +86,9 @@ export default function AboutPage() {
               </h2>
             </div>
             <SwipeRow label='Roadmap' grid='md:grid md:grid-cols-3' bleed='-mx-8 px-8 scroll-px-8' dark>
-              {ROADMAP.map((step) => (
+              {ROADMAP.map((step, index) => (
                 <div key={step.when} className='flex w-full flex-col gap-2.5 rounded-[24px] border border-white/10 bg-black/35 p-6 shadow-[0_16px_40px_rgba(0,0,0,0.25)] backdrop-blur-2xl backdrop-saturate-150'>
-                  <span className='text-[13px] font-semibold text-white/60'>{step.when}</span>
+                  <span className={`text-[13px] font-semibold ${index === 0 ? 'text-brand' : 'text-white/60'}`}>{step.when}</span>
                   <span className='text-[20px] font-semibold tracking-[-0.015em]'>{step.title}</span>
                   <span className='text-[15px] leading-normal text-white/75'>{step.text}</span>
                 </div>
@@ -111,8 +111,8 @@ export default function AboutPage() {
           </div>
           <div className='flex w-full flex-[0_1_460px] justify-center gap-3 sm:w-auto sm:justify-start'>
             <div className='hidden self-end sm:block'><LogoTile size={120} radius={27} /></div>
-            <Image src='/website/app-parties-2026-12b.jpg' alt='Screenshot der Parties-Seite' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#1D1D1F]' />
-            <Image src='/website/app-detail-2026-12.jpg' alt='Screenshot einer Party' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#1D1D1F]' />
+            <Image src='/website/app-parties-2027-01.jpg' alt='Screenshot der Parties-Seite' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#3A3A3C]' />
+            <Image src='/website/app-detail-2027-01.jpg' alt='Screenshot einer Party' width={603} height={1311} sizes='130px' className='h-auto w-[min(130px,40vw)] rounded-[24px] border-[4px] border-[#3A3A3C]' />
           </div>
         </div>
       </section>
